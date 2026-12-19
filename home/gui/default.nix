@@ -15,8 +15,58 @@
   home.sessionVariables.TERMINAL = "ghostty";
 
   fonts.fontconfig.enable = true;
+
+  # GNOME extensions: the set Bluefin ships, plus Tiling Shell and Tailscale.
+  # (Bazaar and Gradia integrations are not in nixpkgs.)
   home.packages = with pkgs; [
     nerd-fonts.hack
     fira-code
+
+    gnomeExtensions.appindicator
+    gnomeExtensions.blur-my-shell
+    gnomeExtensions.caffeine
+    gnomeExtensions.dash-to-dock
+    gnomeExtensions.gsconnect
+    gnomeExtensions.logo-menu
+    gnomeExtensions.tiling-shell
+    gnomeExtensions.tailscale-qs
   ];
+
+  dconf.settings = {
+    "org/gnome/shell" = {
+      disable-user-extensions = false;
+      enabled-extensions = [
+        "appindicatorsupport@rgcjonas.gmail.com"
+        "blur-my-shell@aunetx"
+        "caffeine@patapon.info"
+        "dash-to-dock@micxgx.gmail.com"
+        "gsconnect@andyholmes.github.io"
+        "logomenu@aryan_k"
+        "tilingshell@ferrarodomenico.com"
+        "tailscale-gnome-qs@tailscale-qs.github.io"
+      ];
+    };
+
+    # Bluefin's Dash to Dock defaults.
+    "org/gnome/shell/extensions/dash-to-dock" = {
+      dock-fixed = true;
+      custom-theme-shrink = true;
+      disable-overview-on-startup = true;
+      transparency-mode = "DYNAMIC";
+      animation-time = 0.15;
+      background-color = "rgb(40,40,40)";
+      background-opacity = 0.8;
+      custom-background-color = true;
+      customize-alphas = true;
+      max-alpha = 0.8;
+      min-alpha = 0.5;
+      running-indicator-style = "DOTS";
+      apply-custom-theme = true;
+    };
+
+    # Bluefin disables Blur My Shell's popup blur by default.
+    "org/gnome/shell/extensions/blur-my-shell/popup" = {
+      blur = false;
+    };
+  };
 }
