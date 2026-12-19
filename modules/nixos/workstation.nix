@@ -1,0 +1,72 @@
+{ lib, pkgs, ... }:
+{
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.configurationLimit = 10;
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  networking.networkmanager.enable = true;
+
+  # Desktop: GNOME on GDM (Wayland).
+  services.displayManager.gdm.enable = true;
+  services.desktopManager.gnome.enable = true;
+  services.displayManager.defaultSession = "gnome";
+
+  # Audio.
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    pulse.enable = true;
+  };
+
+  # Input.
+  services.libinput.enable = true;
+
+  # Printing.
+  services.printing.enable = true;
+
+  # Bluetooth.
+  hardware.bluetooth.enable = true;
+  hardware.bluetooth.powerOnBoot = true;
+
+  # Storage / performance.
+  fileSystems = {
+    "/".options = [ "compress=zstd:3" "noatime" ];
+    "/home".options = [ "compress=zstd:3" "noatime" ];
+    "/nix".options = [ "compress=zstd:3" "noatime" ];
+    "/var/log".options = [ "compress=zstd:3" "noatime" ];
+    "/.snapshots".options = [ "compress=zstd:3" "noatime" ];
+  };
+  services.btrfs.autoScrub.enable = true;
+  services.fstrim.enable = true;
+  zramSwap.enable = true;
+
+  security.polkit.enable = true;
+
+  programs.dconf.enable = true;
+
+  environment.systemPackages = with pkgs; [
+    neovim
+    ghostty
+    btop
+    fastfetch
+    gnome-tweaks
+    dconf-editor
+    opencode
+    firefox
+    btrfs-progs
+    nushell
+  ];
+
+  environment.variables.EDITOR = "nvim";
+
+  # Keep the store tidy on this workstation.
+  programs.nh = {
+    enable = true;
+    clean = {
+      enable = true;
+      extraArgs = "--keep-since 14d --keep 5";
+    };
+  };
+  nix.gc.automatic = lib.mkForce false;
+}
