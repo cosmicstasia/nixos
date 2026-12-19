@@ -3,20 +3,61 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, ... }:
+  outputs = { self, nixpkgs, home-manager, ... }:
     let
       lib = nixpkgs.lib;
+      user = {
+        name = "anastasia";
+        fullName = "Anastasia Coffman";
+        email = "anastasiacoffman7@gmail.com";
+        signerKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII7NtXra0OpPLfysYZhtvKbTrS6mUnJya1vnI5LXl7yl"
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMyohazDDiCMZxIfTuHIU4m6FQDDt4DHO86Wc1QenvX anastasia@omarchy"
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDK1v4ijN1zWAgPFFAyPXVDTGjtw3ra2dRLTFGrnHKkX anastasia@macbook"
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICe+R0SCMgQ6OJb6I7nhT0QspmZqsSqj1l059xPf6QLO anastasia@dell-xps"
+        ];
+        sshAuthorizedKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMyohazDDiCMZxIfTuHIU4m6FQDDt4DHO86Wc1QenvX anastasia@omarchy"
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICe+R0SCMgQ6OJb6I7nhT0QspmZqsSqj1l059xPf6QLO anastasia@dell-xps"
+        ];
+      };
+
       mkNixos =
         { hostName, system ? "x86_64-linux" }:
         lib.nixosSystem {
           inherit system;
-          specialArgs = { inherit hostName; };
+          specialArgs = { inherit hostName user; };
           modules = [
+            home-manager.nixosModules.home-manager
             ./modules/nixos/common.nix
             ./modules/nixos/workstation.nix
             ./hosts/${hostName}
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                backupFileExtension = "pre-nix";
+                extraSpecialArgs = { inherit user; };
+                users.${user.name} = {
+                  imports = [
+                    ./home/cli
+                    ./home/gui
+                  ];
+                  dotfiles = {
+                    profile = "workstation";
+                    inherit hostName user;
+                    peers = [ ];
+                  };
+                  home.stateVersion = "26.11";
+                };
+              };
+            }
           ];
         };
     in

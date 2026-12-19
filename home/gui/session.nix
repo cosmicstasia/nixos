@@ -1,0 +1,49 @@
+# Desktop session defaults for GNOME.
+{ config, pkgs, lib, ... }:
+{
+  # GNOME/libadwaita apps follow dark preference.
+  dconf.settings."org/gnome/desktop/interface".color-scheme =
+    if (config.stylix.polarity or "dark") == "light" then "prefer-light" else "prefer-dark";
+
+  xdg.userDirs = {
+    enable = true;
+    createDirectories = true;
+  };
+
+  # Default apps.
+  xdg.mimeApps = {
+    enable = true;
+    defaultApplications =
+      let
+        browser = "firefox.desktop";
+        images = "org.gnome.Loupe.desktop";
+        video = "mpv.desktop";
+      in
+      {
+        "text/html" = browser;
+        "x-scheme-handler/http" = browser;
+        "x-scheme-handler/https" = browser;
+        "x-scheme-handler/about" = browser;
+        "x-scheme-handler/unknown" = browser;
+        "application/pdf" = "org.gnome.Evince.desktop";
+        "inode/directory" = "org.gnome.Nautilus.desktop";
+        "text/plain" = "nvim.desktop";
+        "image/png" = images;
+        "image/jpeg" = images;
+        "image/gif" = images;
+        "image/webp" = images;
+        "image/svg+xml" = images;
+        "video/mp4" = video;
+        "video/webm" = video;
+        "video/x-matroska" = video;
+        "audio/mpeg" = video;
+        "audio/flac" = video;
+      };
+  };
+
+  programs.mpv.enable = true;
+
+  home.packages = with pkgs; [
+    libnotify
+  ];
+}
