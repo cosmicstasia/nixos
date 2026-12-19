@@ -17,10 +17,13 @@
   fonts.fontconfig.enable = true;
 
   # GNOME extensions: the set Bluefin ships, plus Tiling Shell and Tailscale.
-  # (Bazaar and Gradia integrations are not in nixpkgs.)
   home.packages = with pkgs; [
     nerd-fonts.hack
     fira-code
+
+    # Screenshot annotation: Gradia app + Gradia Capture extension.
+    gradia
+    (callPackage ../../pkgs/gradia-capture.nix { })
 
     gnomeExtensions.appindicator
     gnomeExtensions.blur-my-shell
@@ -40,6 +43,7 @@
         "blur-my-shell@aunetx"
         "caffeine@patapon.info"
         "dash-to-dock@micxgx.gmail.com"
+        "gradia-integration@alexandervanhee.github.io"
         "gsconnect@andyholmes.github.io"
         "logomenu@aryan_k"
         "tilingshell@ferrarodomenico.com"
