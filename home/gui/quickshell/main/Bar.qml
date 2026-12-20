@@ -2,11 +2,13 @@
 //   left:   workspaces (live via Quickshell.Hyprland; click to switch) and
 //           the focused window's title
 //   centre: clock (click for the calendar)
-//   right:  (network/bluetooth click: quick settings; right-click: TUI)
-//           now playing (click play/pause, right-click next), tray, volume
-//           (click mutes, scroll adjusts), network, bluetooth, battery
-//           (laptops only), notifications bell (click: centre, right-click:
-//           do not disturb), power menu
+//   right:  now playing (click play/pause, right-click next), tray, volume
+//           (click: audio menu, right-click: mute, scroll adjusts), network
+//           (click: Wi-Fi menu, right-click: nmtui), bluetooth (click:
+//           Bluetooth menu, right-click: bluetui), Tailscale (click:
+//           Tailscale menu, right-click: toggle), battery (click: battery
+//           menu, laptops only), notifications bell (click: centre,
+//           right-click: do not disturb), power menu
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -195,7 +197,7 @@ Scope {
                             id: tagArea
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: Hyprland.dispatch("workspace " + wsId)
+                            onClicked: Hyprland.dispatch('hl.dsp.focus({ workspace = "' + wsId + '" })')
                         }
                     }
                 }
@@ -281,24 +283,39 @@ Scope {
                     }
                 }
 
-                // Tray: left click activates, right click opens its menu.
+                // System tray: left click activates, middle click secondary
+                // activates, right click opens its DBus menu; menu-only
+                // items open their menu on left click too.
                 Repeater {
                     model: SystemTray.items
                     Chip {
                         id: trayChip
                         required property var modelData
                         Image {
+                            id: trayIcon
                             width: 16
                             height: 16
                             sourceSize.width: 16
                             sourceSize.height: 16
+                            smooth: true
                             source: trayChip.modelData.icon
                         }
+                        Glyph {
+                            visible: trayIcon.status === Image.Error
+                            text: "\u{f108}"
+                            font.pixelSize: 13
+                        }
                         onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton && trayChip.modelData.hasMenu)
-                                trayChip.modelData.display(bar, trayChip.x, bar.height);
-                            else
+                            if (mouse.button === Qt.MiddleButton) {
+                                trayChip.modelData.secondaryActivate();
+                            } else if (mouse.button === Qt.RightButton || trayChip.modelData.onlyMenu) {
+                                if (trayChip.modelData.hasMenu)
+                                    trayChip.modelData.display(bar, trayChip.x, bar.height);
+                                else if (mouse.button === Qt.LeftButton)
+                                    trayChip.modelData.activate();
+                            } else {
                                 trayChip.modelData.activate();
+                            }
                         }
                     }
                 }
@@ -306,6 +323,7 @@ Scope {
                 // Volume
                 Chip {
                     visible: root.sink !== null
+                    color: Ui.detail === "audio" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     Glyph {
                         text: root.volumeIcon()
                         color: root.sink && root.sink.audio && root.sink.audio.muted ? Theme.base03 : Theme.base05
@@ -332,6 +350,7 @@ Scope {
                 // Network: wired or the connected Wi-Fi's strength.
                 Chip {
                     id: net
+                    color: Ui.detail === "network" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     readonly property var device: Networking.devices.values.find(d => d.connected) || null
                     readonly property var wifi: device && device.type === DeviceType.Wifi ? device.networks.values.find(n => n.connected) || null : null
                     Glyph {
@@ -345,6 +364,7 @@ Scope {
                 Chip {
                     id: bt
                     visible: Bluetooth.defaultAdapter !== null
+                    color: Ui.detail === "bluetooth" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     readonly property int connected: Bluetooth.devices.values.filter(d => d.connected).length
                     Glyph {
                         text: !Bluetooth.defaultAdapter || !Bluetooth.defaultAdapter.enabled ? "\u{f00b2}" : bt.connected > 0 ? "\u{f00b1}" : "\u{f00af}"
@@ -357,9 +377,30 @@ Scope {
                     onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "bluetui"]) : Ui.toggleDetail("bluetooth")
                 }
 
+                // Tailscale: 3x3 dot mark, dimmed/crossed when off.
+                Chip {
+                    id: tailscale
+                    visible: TailscaleState.installed
+                    color: Ui.detail === "tailscale" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    TailscaleIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconSize: 15
+                        color: TailscaleState.isActive ? Theme.base05 : Theme.base03
+                        crossed: !TailscaleState.isActive
+                        warning: TailscaleState.needsLogin
+                    }
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton)
+                            TailscaleState.toggle();
+                        else
+                            Ui.toggleDetail("tailscale");
+                    }
+                }
+
                 // Battery: laptops only.
                 Chip {
                     id: battery
+                    color: Ui.detail === "battery" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     readonly property var dev: UPower.displayDevice
                     readonly property real frac: dev ? (dev.percentage > 1 ? dev.percentage / 100 : dev.percentage) : 0
                     readonly property bool charging: dev && dev.state === UPowerDeviceState.Charging

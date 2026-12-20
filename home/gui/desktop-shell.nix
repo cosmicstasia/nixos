@@ -14,4 +14,7 @@
       target = "hyprland-session.target";
     };
   };
+
+  # Restarting Quickshell must not kill apps it launched (browser, terminals).
+  systemd.user.services.quickshell.Service.KillMode = "process";
 }

@@ -1,6 +1,6 @@
 // Shared popup container for the individual bar menus (Wi-Fi, Bluetooth,
-// battery, audio). Opened via Ui.detail from the bar; click outside or Esc
-// closes it.
+// battery, audio, Tailscale). Opened via Ui.detail from the bar; click
+// outside or Esc closes it.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -9,6 +9,7 @@ PanelWindow {
     id: root
 
     property string detailName: ""
+    property int panelWidth: 360
     readonly property bool opened: Ui.detail === detailName
     default property alias content: column.data
 
@@ -39,7 +40,7 @@ PanelWindow {
         anchors.right: parent.right
         anchors.topMargin: 42
         anchors.rightMargin: 10
-        width: 360
+        width: panelWidth
         height: column.implicitHeight + 32
         radius: 8
         color: Theme.base00

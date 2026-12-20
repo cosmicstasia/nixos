@@ -72,11 +72,15 @@
 
   networking.firewall.enable = true;
 
-  # Tailscale mesh VPN.
+  # Tailscale mesh VPN. The desktop user may control it from the bar widget
+  # (toggle, switch exit nodes) without sudo.
   services.tailscale = {
     enable = true;
     openFirewall = true;
+    extraSetFlags = [ "--operator=${user.name}" ];
   };
+  # Apply the operator grant on switch-to-configuration too, not only boot.
+  systemd.services.tailscaled-set.wantedBy = [ "multi-user.target" ];
 
   # T3 Code server, only reachable over the tailnet.
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 3773 ];

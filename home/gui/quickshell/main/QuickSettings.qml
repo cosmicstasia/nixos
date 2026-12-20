@@ -1,7 +1,7 @@
-// Quick settings (SUPER+C, or click the bar's network / bluetooth icons):
-// volume and brightness sliders, and tiles for Wi-Fi, Bluetooth, microphone,
-// do-not-disturb, night light, keep-awake and the power profile.
-// Click a tile to toggle it; right-click Wi-Fi / Bluetooth for their TUIs.
+// Quick settings (SUPER+C): volume and brightness sliders, and tiles for
+// Wi-Fi, Bluetooth, microphone, do-not-disturb, night light, keep-awake and
+// the power profile. Click a tile to toggle it; right-click Wi-Fi / Bluetooth
+// for their TUIs. The bar's status items open their own focused menus.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -31,6 +31,8 @@ Scope {
     IpcHandler {
         target: "quicksettings"
         function toggle(): void {
+            if (!Ui.quickOpen)
+                Ui.detail = "";
             Ui.quickOpen = !Ui.quickOpen;
         }
     }
