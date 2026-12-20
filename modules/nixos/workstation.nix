@@ -69,6 +69,7 @@
     opencode
     firefox
     btrfs-progs
+    efibootmgr
     nushell
   ];
 
