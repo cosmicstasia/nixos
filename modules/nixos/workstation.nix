@@ -12,6 +12,12 @@
   services.desktopManager.gnome.enable = true;
   services.displayManager.defaultSession = "gnome";
 
+  # Default terminal for GNOME apps / xdg-terminal-exec.
+  xdg.terminal-exec = {
+    enable = true;
+    settings.default = [ "com.mitchellh.ghostty.desktop" ];
+  };
+
   # Audio.
   services.pipewire = {
     enable = true;
