@@ -2,6 +2,9 @@
 # package's `t3 serve` (no browser); lingering is enabled system-wide so it
 # starts at boot. Update it through Nix instead of `t3 update`/`t3 service
 # install`.
+#
+# It uses its own T3 home (~/.t3-service) so the desktop app, which owns
+# ~/.t3 and starts its own local server, doesn't hit the home-ownership lock.
 { config, pkgs, ... }:
 {
   systemd.user.services.t3code = {
@@ -13,7 +16,7 @@
     Service = {
       Type = "simple";
       WorkingDirectory = config.home.homeDirectory;
-      Environment = [ "T3CODE_HOME=${config.home.homeDirectory}/.t3" ];
+      Environment = [ "T3CODE_HOME=${config.home.homeDirectory}/.t3-service" ];
       ExecStart = "${pkgs.t3code}/bin/t3 serve";
       Restart = "always";
       RestartSec = "5";
