@@ -20,12 +20,21 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    hyprexpo = {
+      url = "github:sandwichfarm/hyprexpo";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, hyprexpo, ... }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
+      hyprexpoOverlay = final: prev: {
+        hyprlandPlugins = (prev.hyprlandPlugins or { }) // {
+          hyprexpo = final.callPackage (hyprexpo + "/default.nix") { };
+        };
+      };
 
       mkNixos =
         { hostName, system ? "x86_64-linux", extraModules ? [ ] }:
@@ -39,6 +48,7 @@
             ./modules/nixos/workstation.nix
             ./hosts/${hostName}
             {
+              nixpkgs.overlays = [ hyprexpoOverlay ];
               home-manager = {
                 # Share the system nixpkgs + daemon build/download settings
                 # so Home Manager switches don't rebuild or re-fetch deps.

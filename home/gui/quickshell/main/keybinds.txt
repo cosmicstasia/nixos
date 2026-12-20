@@ -2,6 +2,7 @@ Apps and shell
   SUPER+Return               Terminal
   SUPER+Shift+Return         Default browser
   SUPER+Space                App launcher / root search
+  SUPER+G                    Workspace overview
   SUPER+Shift+V              Clipboard history
   SUPER+Slash                This cheat sheet
   SUPER+Ctrl+T               Theme picker
@@ -50,8 +51,9 @@ Touchpad gestures
   3-finger ↑                 App launcher
   3-finger ↓                 Quick settings
   4-finger ← / →             Move window to workspace left / right
-  4-finger ↑                 Toggle floating
+  4-finger ↑                 Workspace overview
   4-finger ↓                 Fullscreen
+  4-finger ↑ + Super         Toggle floating
   4-finger pinch             Cursor zoom (live)
 
 Media and brightness

@@ -23,9 +23,20 @@ in
     package = null;
     portalPackage = null;
     systemd.enable = true;
+    plugins = [ pkgs.hyprlandPlugins.hyprexpo ];
 
     extraConfig = ''
       local theme = dofile((os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/theme.lua")
+
+      -- hyprpm-style plugins are declared just above this block; on the first
+      -- config pass they are not loaded yet and Hyprland restarts the parse.
+      local hyprexpo_loaded = false
+      for _, plugin in ipairs(hl.get_loaded_plugins()) do
+        if plugin.name == "hyprexpo" then
+          hyprexpo_loaded = true
+          break
+        end
+      end
 
       hl.monitor({
         output = "",
@@ -121,11 +132,64 @@ in
       hl.animation({ leaf = "fade", enabled = true, speed = 3, bezier = "easeOut" })
       hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "easeOut" })
 
+      if hyprexpo_loaded then
+        hl.config({
+          plugin = {
+            hyprexpo = {
+              columns = 3,
+              rows = 3,
+              gaps_in = 6,
+              gaps_out = 14,
+              bg_col = theme.bg,
+              workspace_method = "center current",
+              wallpaper_bg = 1,
+              tile_rounding = 6,
+              border_width = 2,
+              border_color = theme.inactive,
+              border_color_current = theme.accent,
+              border_color_focus = theme.fg,
+              border_color_hover = theme.fg,
+              label_enable = 1,
+              label_text_mode = "id",
+              label_position = "top-right",
+              show_workspace_numbers = 1,
+              label_font_family = "JetBrainsMono Nerd Font",
+              label_font_size = 16,
+              label_font_bold = 1,
+              keynav_enable = 1,
+              number_key_mode = "workspace",
+              keynav_wrap_h = 1,
+              keynav_wrap_v = 1,
+              cancel_key = "escape",
+              show_cursor = 1,
+              drag_drop_enable = 1,
+            },
+          },
+        })
+      end
+
       local mod = "SUPER"
 
       -- Apps and shell
       hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd("${ghostty}"))
       hl.bind(mod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("zen-beta"))
+      if hyprexpo_loaded then
+        hl.bind(mod .. " + G", function()
+          hl.plugin.hyprexpo.expo("toggle")
+        end)
+        hl.define_submap("hyprexpo", function()
+          hl.bind("left", function() hl.plugin.hyprexpo.kb_focus("left") end)
+          hl.bind("right", function() hl.plugin.hyprexpo.kb_focus("right") end)
+          hl.bind("up", function() hl.plugin.hyprexpo.kb_focus("up") end)
+          hl.bind("down", function() hl.plugin.hyprexpo.kb_focus("down") end)
+          hl.bind("h", function() hl.plugin.hyprexpo.kb_focus("left") end)
+          hl.bind("l", function() hl.plugin.hyprexpo.kb_focus("right") end)
+          hl.bind("k", function() hl.plugin.hyprexpo.kb_focus("up") end)
+          hl.bind("j", function() hl.plugin.hyprexpo.kb_focus("down") end)
+          hl.bind("return", function() hl.plugin.hyprexpo.kb_confirm() end)
+          hl.bind("escape", function() hl.plugin.hyprexpo.expo("cancel") end)
+        end)
+      end
       hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("${qs} -c main ipc call launcher toggle"))
       hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("${qs} -c main ipc call launcher clipboard"))
       hl.bind(mod .. " + SLASH", hl.dsp.exec_cmd("${qs} -c main ipc call cheatsheet toggle"))
@@ -215,9 +279,17 @@ in
           hl.dispatch(hl.dsp.window.move({ workspace = "r+1" }))
         end,
       })
-      -- 4-finger vertical: fullscreen down, float/tile up (both animate live).
+      -- 4-finger vertical: fullscreen down, float/tile up with Super held.
       hl.gesture({ fingers = 4, direction = "down", action = "fullscreen" })
-      hl.gesture({ fingers = 4, direction = "up", action = "float", mode = "toggle" })
+      hl.gesture({ fingers = 4, direction = "up", mods = "SUPER", action = "float", mode = "toggle" })
+      if hyprexpo_loaded then
+        -- 4-finger swipe up opens the workspace overview.
+        hl.plugin.hyprexpo.gesture({
+          fingers = 4,
+          direction = "up",
+          action = "expo",
+        })
+      end
       -- 4-finger pinch: live cursor zoom anchored at the pointer.
       hl.gesture({
         fingers = 4,
