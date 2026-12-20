@@ -37,6 +37,7 @@
     gnomeExtensions.logo-menu
     gnomeExtensions.tiling-shell
     gnomeExtensions.tailscale-qs
+    gnomeExtensions.spotlight
   ];
 
   dconf.settings = {
@@ -52,6 +53,7 @@
         "logomenu@aryan_k"
         "tilingshell@ferrarodomenico.com"
         "tailscale-gnome-qs@tailscale-qs.github.io"
+        "spotlight@nin"
       ];
     };
 
