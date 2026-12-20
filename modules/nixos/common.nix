@@ -60,6 +60,12 @@
 
   networking.firewall.enable = true;
 
+  # Tailscale mesh VPN (also drives the GNOME tailscale-qs extension).
+  services.tailscale = {
+    enable = true;
+    openFirewall = true;
+  };
+
   environment.systemPackages = with pkgs; [
     git
     vim
