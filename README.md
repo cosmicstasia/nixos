@@ -24,7 +24,8 @@ hosts/
   framework/              # Framework Laptop 13 Pro (Intel Core Ultra Series 3)
   _template/              # copy this to add another machine
 pkgs/                     # local packages (Gradia Capture, workmux, ...)
-wallpapers/omarchy/       # Omarchy theme wallpapers
+wallpapers/               # theme wallpapers
+themes/                   # theme palettes
 ```
 
 ## Rebuilding
@@ -61,7 +62,7 @@ the placeholder hardware config on the laptop, then
 
 ## Themes
 
-Omarchy-style runtime theming: one palette themes GNOME/GTK/GTK4/libadwaita,
+Runtime theming: one palette themes GNOME/GTK/GTK4/libadwaita,
 Qt (GTK3 platform theme), Ghostty, kitty, tmux, Neovim, btop, Starship, yazi,
 bat, Emacs and the wallpaper.
 
@@ -70,9 +71,9 @@ theme                 # list themes (* marks active)
 theme tokyo-night     # switch everything now (persisted)
 ```
 
-Theme palettes live in `themes/omarchy/<name>/` (`colors.toml`,
+Theme palettes live in `themes/<name>/` (`colors.toml`,
 `btop.theme`, optional `light.mode`); the wallpaper comes from
-`wallpapers/omarchy/<name>/`. Add a theme by dropping its `colors.toml` (and
+`wallpapers/<name>/`. Add a theme by dropping its `colors.toml` (and
 optional `btop.theme` / `light.mode`) there and rebuilding.
 
 Runtime files are written under `~/.config/{ghostty,kitty,nvim,tmux,btop,gtk-4.0,yazi,bat,emacs}/`

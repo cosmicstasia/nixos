@@ -8,10 +8,10 @@ in
     maxGenerations = 10;
     # Don't allow editing kernel cmdline from the menu (init=/bin/sh).
     enableEditor = false;
-    # Omarchy Tokyo Night look: scenic Omarchy wallpaper, translucent terminal
-    # background, Tokyo Night palette, NixOS branding (no Omarchy branding).
+    # Tokyo Night look: scenic wallpaper, translucent terminal background,
+    # Tokyo Night palette, NixOS branding.
     style = {
-      wallpapers = [ ../../wallpapers/omarchy/tokyo-night/0-swirl-buck.jpg ];
+      wallpapers = [ ../../wallpapers/tokyo-night/0-swirl-buck.jpg ];
       backdrop = "1a1b26";
       interface = {
         branding = "NixOS";

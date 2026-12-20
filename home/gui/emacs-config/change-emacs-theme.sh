@@ -26,7 +26,7 @@ case "$THEME_NAME" in
     "flat") EMACS_THEME="doom-one" ;;
     "nord") EMACS_THEME="nord" ;;
     "tokyo-night"|"tokyonight") EMACS_THEME="tokyo-night" ;;
-    "omarchy") EMACS_THEME="omarchy" ;;
+    "desktop") EMACS_THEME="desktop" ;;
     *) EMACS_THEME="$THEME_NAME" ;;  # fallback to original name
 esac
 
@@ -36,8 +36,8 @@ if command -v emacsclient >/dev/null 2>&1; then
     if emacsclient -e '(server-running-p)' >/dev/null 2>&1; then
         echo "Changing Emacs theme to: $EMACS_THEME"
         # Use direct theme loading instead of custom function
-        if [ "$EMACS_THEME" = "omarchy" ]; then
-            emacsclient -e "(when (featurep 'omarchy-theme) (omarchy-theme-reload))" 2>/dev/null
+        if [ "$EMACS_THEME" = "desktop" ]; then
+            emacsclient -e "(when (featurep 'desktop-theme) (desktop-theme-reload))" 2>/dev/null
         else
             emacsclient -e "(when (featurep 'themes) (themes-load '$EMACS_THEME t))" 2>/dev/null
         fi

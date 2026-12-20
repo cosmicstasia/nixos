@@ -1,6 +1,6 @@
 -- Colours follow the dotfiles theme engine (theme.nix/theme.py).
 -- ~/.config/nvim/dotfiles-theme.lua either contains the theme's dedicated
--- colorscheme plugin spec (Omarchy neovim.lua), or a base16 palette painted
+-- colorscheme plugin spec (themes/<name>/neovim.lua), or a base16 palette painted
 -- with the Nix-pinned mini.nvim. Where that file doesn't exist (servers),
 -- her Catppuccin Mocha setup applies.
 local file = vim.fn.stdpath("config") .. "/dotfiles-theme.lua"
@@ -21,7 +21,7 @@ if theme then
       },
     }
   end
-  -- Dedicated colorscheme plugin spec from themes/omarchy/<name>/neovim.lua.
+  -- Dedicated colorscheme plugin spec from themes/<name>/neovim.lua.
   return theme
 end
 

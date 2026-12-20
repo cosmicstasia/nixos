@@ -1,9 +1,9 @@
-# Runtime Omarchy-style theme engine. `theme <name>` switches the palette for
+# Runtime theme engine. `theme <name>` switches the palette for
 # GNOME/GTK/Qt, Ghostty, kitty, tmux, Neovim, btop, Starship, yazi, bat, Emacs
 # and the GNOME wallpaper without a rebuild.
 { config, lib, pkgs, ... }:
 let
-  root = ../../themes/omarchy;
+  root = ../../themes;
   themeNames = builtins.attrNames (
     lib.filterAttrs (_: type: type == "directory") (builtins.readDir root)
   );

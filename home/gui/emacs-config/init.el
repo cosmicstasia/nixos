@@ -43,7 +43,7 @@
 ;; Get all the modules from lisp directory
 (require 'helpers)
 (dolist (m '(ui fonts themes theme-definitions pywal-bridge matugen-bridge themes-config
-                omarchy-theme external-theme-integration evil-setup minibuffer completion markdown-setup
+                desktop-theme external-theme-integration evil-setup minibuffer completion markdown-setup
                 wiki-links lsp powerline-setup tabs git pywal dashboard-setup vterm-setup pairing
                 scrolling wordcount clipboard-tty cache-management spell server-init dired-setup
                 claude-code-setup))

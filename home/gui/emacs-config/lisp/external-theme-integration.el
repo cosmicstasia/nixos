@@ -40,7 +40,7 @@
     ("nord" . nord)
     ("tokyo-night" . tokyo-night)
     ("tokyonight" . tokyo-night)
-    ("omarchy" . omarchy)
+    ("desktop" . desktop)
     ;; Matugen themes (Material You)
     ("matugen" . matugen)
     ("matugen_chadwm" . matugen)
@@ -55,9 +55,9 @@
   (let ((emacs-theme (alist-get theme-name external-theme-mapping nil nil #'string=)))
     (if emacs-theme
         (progn
-          (if (eq emacs-theme 'omarchy)
-              (if (fboundp 'omarchy-theme-reload)
-                  (omarchy-theme-reload)
+          (if (eq emacs-theme 'desktop)
+              (if (fboundp 'desktop-theme-reload)
+                  (desktop-theme-reload)
                 (themes-load emacs-theme t))
             (themes-load emacs-theme t))
           (message "External theme change: %s -> %s" theme-name emacs-theme))

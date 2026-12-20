@@ -21,9 +21,10 @@ let
     };
   };
   tailnetHosts = {
-    # Tailscale MagicDNS short name; shows up in T3 Code's SSH host picker.
-    omarchy = ownKey // {
+    # Remote workstation over Tailscale; shows up in T3 Code's SSH host picker.
+    arch = ownKey // {
       User = "anastasia";
+      HostName = "100.83.168.60";
     };
   };
   peerHosts = lib.listToAttrs (
