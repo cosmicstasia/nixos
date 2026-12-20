@@ -58,6 +58,7 @@ in
     ];
     exclude = [
       "/home/anastasia/.cache"
+      "/home/anastasia/.gvfs"
       "/home/anastasia/.local/share/Trash"
       "/home/anastasia/.local/share/nvim/lazy"
       "/home/anastasia/.local/share/Steam"
