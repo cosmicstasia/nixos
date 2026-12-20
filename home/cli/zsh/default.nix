@@ -58,6 +58,7 @@ in
       ls = "eza --icons=auto --color=auto";
       docker = "podman";
       cd = "z";
+      update = "sudo nixos-rebuild switch --flake ~/nixos#nixos";
     }
     // lib.optionalAttrs cfg.gui {
       emacs = "emacs -nw"; # emacs is desktop-only (shared/home/gui/emacs.nix)
