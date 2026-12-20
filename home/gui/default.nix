@@ -45,6 +45,15 @@
     # Weather app (replaces GNOME Weather).
     mousam
 
+    # Signal Desktop.
+    signal-desktop
+
+    # Extension Manager (replaces GNOME Extensions).
+    gnome-extension-manager
+
+    # Hermes Desktop (prebuilt AppImage).
+    (callPackage ../../pkgs/hermes-desktop.nix { })
+
     gnomeExtensions.appindicator
     gnomeExtensions.blur-my-shell
     gnomeExtensions.caffeine

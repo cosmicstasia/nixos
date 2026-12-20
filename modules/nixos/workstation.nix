@@ -53,8 +53,12 @@ in
   services.desktopManager.gnome.enable = true;
   services.displayManager.defaultSession = "gnome";
 
-  # GNOME Weather is replaced by Mousam (installed via Home Manager).
-  environment.gnome.excludePackages = with pkgs; [ gnome-weather ];
+  # GNOME Weather is replaced by Mousam, and GNOME Extensions by Extension
+  # Manager (both installed via Home Manager).
+  environment.gnome.excludePackages = with pkgs; [
+    gnome-weather
+    gnome-extensions-app
+  ];
 
   # Default terminal for GNOME apps / xdg-terminal-exec.
   xdg.terminal-exec = {
