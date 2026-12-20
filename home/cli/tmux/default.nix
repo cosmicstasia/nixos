@@ -78,9 +78,10 @@ in
         plugin = catppuccin-omerxx;
         extraConfig =
           ''
+              source-file ~/.config/tmux/theme.conf
               set -g @catppuccin_flavour "dotfiles"
-            set -g @catppuccin_window_left_separator ""
-            set -g @catppuccin_window_right_separator " "
+            set -g @catppuccin_window_left_separator ""
+            set -g @catppuccin_window_right_separator ""
             set -g @catppuccin_window_middle_separator " "
             set -g @catppuccin_window_number_position "left"
             set -g @catppuccin_window_default_fill "number"
@@ -88,7 +89,7 @@ in
             set -g @catppuccin_window_current_fill "all"
             set -g @catppuccin_window_current_text "#W#{?window_zoomed_flag, 󰁌,}"
             set -g @catppuccin_status_modules_left "session"
-            set -g @catppuccin_status_modules_right "application directory date_time"
+            set -g @catppuccin_status_modules_right "application directory battery date_time"
             set -g @catppuccin_status_left_separator " "
             set -g @catppuccin_status_right_separator " "
             set -g @catppuccin_status_right_separator_inverse "no"
@@ -99,6 +100,8 @@ in
             set -g @catppuccin_application_text "#{pane_current_command}"
             set -g @catppuccin_directory_icon ""
             set -g @catppuccin_directory_text "#{b:pane_current_path}"
+            set -g @catppuccin_battery_icon "#($HOME/.config/tmux/scripts/battery.sh icon)"
+            set -g @catppuccin_battery_text "#($HOME/.config/tmux/scripts/battery.sh text)"
             set -g @catppuccin_date_time_icon "󰥔"
             set -g @catppuccin_date_time_text "%a %d %b · %H:%M"
           ''
@@ -138,6 +141,8 @@ in
       set -g renumber-windows on
       set -g set-clipboard on
       set -g status-position top
+      setw -g automatic-rename on
+      setw -g automatic-rename-format '#{b:pane_current_path}'
       set-environment -g SHELL '${zsh}'
 
       # Bindings
@@ -183,6 +188,10 @@ in
     };
     "tmux/scripts/cal.sh" = {
       source = ./scripts/cal.sh;
+      executable = true;
+    };
+    "tmux/scripts/battery.sh" = {
+      source = ./scripts/battery.sh;
       executable = true;
     };
   };

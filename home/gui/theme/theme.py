@@ -121,7 +121,7 @@ def apply_theme(name, data, mini, reload_apps=True):
         f'thm_green="{c["color2"]}"',
         f'thm_yellow="{c["color3"]}"',
         f'thm_blue="{c["color4"]}"',
-        f'thm_orange="{c["color9"]}"',
+        f'thm_orange="{c["accent"]}"',
         f'thm_black4="{c["color8"]}"',
     ]
     write(
@@ -129,9 +129,11 @@ def apply_theme(name, data, mini, reload_apps=True):
         "\n".join(tmux_theme) + "\n",
     )
     tmux_conf = [
-        "set -gu @catppuccin_application_color",
-        "set -gu @catppuccin_directory_color",
-        "set -gu @catppuccin_date_time_color",
+        f'set -g @catppuccin_session_color "#{{?client_prefix,{c["color1"]},{c["color2"]}}}"',
+        f'set -g @catppuccin_application_color "{c["color4"]}"',
+        f'set -g @catppuccin_directory_color "{c["color5"]}"',
+        f'set -g @catppuccin_battery_color "{c["color2"]}"',
+        f'set -g @catppuccin_date_time_color "{c["color3"]}"',
         f'set -g status-style "bg={c["background"]},fg={c["foreground"]}"',
         f'set -g message-style "fg={c["color6"]},bg={c["color8"]},fill={c["color8"]},align=centre,width=50%"',
         f'set -g message-command-style "fg={c["color6"]},bg={c["color8"]},fill={c["color8"]},align=centre,width=50%"',
@@ -186,12 +188,6 @@ def apply_theme(name, data, mini, reload_apps=True):
     if reload_apps:
         run(["pkill", "-USR2", "-x", "ghostty"])
         run(["pkill", "-USR1", "-x", "kitty"])
-        for opt in (
-            "@catppuccin_application_color",
-            "@catppuccin_directory_color",
-            "@catppuccin_date_time_color",
-        ):
-            run(["tmux", "set-option", "-gu", opt])
         run(["tmux", "source-file", str(XDG_CONFIG / "tmux" / "tmux.conf")])
 
 
