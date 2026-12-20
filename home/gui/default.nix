@@ -113,6 +113,7 @@
     };
     "org/gnome/desktop/wm/keybindings" = {
       switch-input-source = [ ];
+      toggle-fullscreen = [ "F11" ];
     };
 
     # Blur the GNOME calendar and quick settings popovers (Blur My Shell's

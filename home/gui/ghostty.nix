@@ -32,13 +32,11 @@ in
       keybind =
         if darwin then
           [
-            "f11=toggle_fullscreen"
             "cmd+d=new_split:down"
             "cmd+shift+d=new_split:right"
           ]
         else
           [
-            "f11=toggle_fullscreen"
             "ctrl+shift+d=new_split:down"
             "ctrl+shift+alt+d=new_split:right"
           ];

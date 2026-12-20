@@ -51,7 +51,6 @@ in
     keybindings =
       if darwin then
         {
-          "f11" = "toggle_fullscreen";
           "cmd+c" = "copy_to_clipboard";
           "cmd+v" = "paste_from_clipboard";
           "cmd+w" = "close_window";
@@ -61,7 +60,6 @@ in
         }
       else
         {
-          "f11" = "toggle_fullscreen";
           "ctrl+shift+c" = "copy_to_clipboard";
           "ctrl+shift+v" = "paste_from_clipboard";
           "ctrl+shift+w" = "close_window";
