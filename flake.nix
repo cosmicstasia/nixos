@@ -40,6 +40,25 @@
           specialArgs = { inherit hostName user; };
           modules = [
             home-manager.nixosModules.home-manager
+            # T3 Code from nixpkgs is built without the public T3 Connect
+            # config. Bake in the same public identifiers official builds use
+            # (not secrets) so the desktop UI and CLI can use T3 Connect.
+            {
+              nixpkgs.overlays = [
+                (final: prev: {
+                  t3code = prev.t3code.override {
+                    t3code-unwrapped = prev.t3code.unwrapped.overrideAttrs (old: {
+                      preBuild = ''
+                        export T3CODE_CLERK_PUBLISHABLE_KEY=pk_live_Y2xlcmsudDMuY29kZXMk
+                        export T3CODE_CLERK_JWT_TEMPLATE=t3-relay
+                        export T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=hzxSgY2cH10sDU2r
+                        export T3CODE_RELAY_URL=https://relay.t3.codes
+                      '' + old.preBuild;
+                    });
+                  };
+                })
+              ];
+            }
             ./modules/nixos/common.nix
             ./modules/nixos/workstation.nix
             ./hosts/${hostName}
