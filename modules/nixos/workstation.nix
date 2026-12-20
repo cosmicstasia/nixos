@@ -9,6 +9,13 @@
   boot.loader.efi.canTouchEfiVariables = true;
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
+  # Animated boot splash (Catppuccin Macchiato theme with throbber).
+  boot.plymouth = {
+    enable = true;
+    theme = "catppuccin-macchiato";
+    themePackages = [ pkgs.catppuccin-plymouth ];
+  };
+
   networking.networkmanager.enable = true;
 
   # Desktop: GNOME on GDM (Wayland).

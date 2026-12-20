@@ -1,6 +1,7 @@
 { lib, pkgs, ... }:
 let
   resticBackupCtl = pkgs.callPackage ../../pkgs/restic-backup-ctl.nix { };
+  liminePrimary = pkgs.callPackage ../../pkgs/limine-set-primary.nix { };
 in
 {
   imports = [
@@ -109,7 +110,15 @@ in
     };
   };
 
-  environment.systemPackages = [ resticBackupCtl ];
+  # Keep Limine first in the UEFI boot order after bootloader installs / switches.
+  boot.loader.limine.extraInstallCommands = ''
+    ${liminePrimary}/bin/limine-set-primary || true
+  '';
+  system.activationScripts.liminePrimary = ''
+    ${liminePrimary}/bin/limine-set-primary || true
+  '';
+
+  environment.systemPackages = [ resticBackupCtl liminePrimary ];
 
   security.sudo.extraRules = [
     {
