@@ -45,6 +45,8 @@
     description = "Anastasia";
     extraGroups = [ "wheel" "networkmanager" ];
     shell = pkgs.bash;
+    # User systemd services (e.g. t3code) start at boot and survive logout.
+    linger = true;
   };
 
   services.openssh = {

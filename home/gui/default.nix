@@ -8,6 +8,7 @@
     ./rex.nix
     ./emacs.nix
     ./session.nix
+    ./t3code.nix
   ];
 
   dotfiles.gui = true;
