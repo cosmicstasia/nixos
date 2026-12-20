@@ -69,9 +69,12 @@
       apply-custom-theme = true;
     };
 
-    # Bluefin disables Blur My Shell's popup blur by default.
+    # Blur the GNOME calendar and quick settings popovers (Blur My Shell's
+    # popup blur; Bluefin ships it off by default).
     "org/gnome/shell/extensions/blur-my-shell/popup" = {
-      blur = false;
+      blur = true;
+      blur-calendar = true;
+      blur-quick-settings = true;
     };
   };
 }
