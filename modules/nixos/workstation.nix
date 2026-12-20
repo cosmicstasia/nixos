@@ -18,6 +18,14 @@
     settings.default = [ "com.mitchellh.ghostty.desktop" ];
   };
 
+  # 1Password app + CLI, with polkit unlock and Zen Browser extension support.
+  programs._1password.enable = true;
+  programs._1password-gui = {
+    enable = true;
+    polkitPolicyOwners = [ "anastasia" ];
+    customAllowedBrowsers = [ "zen" "zen-beta" ];
+  };
+
   # Audio.
   services.pipewire = {
     enable = true;
