@@ -4,7 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ ! -f /etc/restic/env ] || [ ! -f /etc/restic/password ]; then
+# /etc/restic is root-only (0700), so check readability with sudo, not as the user.
+if ! sudo test -f /etc/restic/env || ! sudo test -f /etc/restic/password; then
   echo "Missing /etc/restic/env or /etc/restic/password" >&2
   exit 1
 fi
