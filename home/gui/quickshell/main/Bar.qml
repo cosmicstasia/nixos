@@ -222,7 +222,11 @@ Scope {
                     font.bold: true
                     text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
                 }
-                onClicked: Ui.calendarOpen = !Ui.calendarOpen
+                onClicked: {
+                    Ui.detail = "";
+                    Ui.quickOpen = false;
+                    Ui.calendarOpen = !Ui.calendarOpen;
+                }
             }
 
             // ---- right: status -------------------------------------------
@@ -309,8 +313,14 @@ Scope {
                     Label {
                         text: root.sink && root.sink.audio ? Math.round(root.sink.audio.volume * 100) + "%" : ""
                     }
-                    onClicked: if (root.sink && root.sink.audio)
-                        root.sink.audio.muted = !root.sink.audio.muted
+                    onClicked: mouse => {
+                        if (!root.sink || !root.sink.audio)
+                            return;
+                        if (mouse.button === Qt.RightButton)
+                            root.sink.audio.muted = !root.sink.audio.muted;
+                        else
+                            Ui.toggleDetail("audio");
+                    }
                     onScrolled: wheel => {
                         if (!root.sink || !root.sink.audio)
                             return;
@@ -328,7 +338,7 @@ Scope {
                         text: !net.device ? "\u{f092e}" : net.device.type === DeviceType.Wired ? "\u{f0200}" : !net.wifi ? "\u{f092f}" : ["\u{f091f}", "\u{f0922}", "\u{f0925}", "\u{f0928}"][Math.min(3, Math.floor(net.wifi.signalStrength * 4))]
                         color: net.device ? Theme.base05 : Theme.base03
                     }
-                    onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "nmtui"]) : Ui.quickOpen = !Ui.quickOpen
+                    onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "nmtui"]) : Ui.toggleDetail("network")
                 }
 
                 // Bluetooth: shown when there's an adapter.
@@ -344,7 +354,7 @@ Scope {
                         visible: bt.connected > 0
                         text: bt.connected
                     }
-                    onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "bluetui"]) : Ui.quickOpen = !Ui.quickOpen
+                    onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "bluetui"]) : Ui.toggleDetail("bluetooth")
                 }
 
                 // Battery: laptops only.
@@ -361,6 +371,7 @@ Scope {
                     Label {
                         text: Math.round(battery.frac * 100) + "%"
                     }
+                    onClicked: Ui.toggleDetail("battery")
                 }
 
                 // Notifications: bell (struck through with do-not-disturb on)

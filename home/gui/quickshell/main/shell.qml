@@ -22,6 +22,10 @@ ShellRoot {
     Bar {}
     Calendar {}
     QuickSettings {}
+    NetworkMenu {}
+    BluetoothMenu {}
+    BatteryMenu {}
+    AudioMenu {}
     Launcher {}
     Notifications {}
     NotificationCenter {}

@@ -1,0 +1,64 @@
+// Shared popup container for the individual bar menus (Wi-Fi, Bluetooth,
+// battery, audio). Opened via Ui.detail from the bar; click outside or Esc
+// closes it.
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+
+PanelWindow {
+    id: root
+
+    property string detailName: ""
+    readonly property bool opened: Ui.detail === detailName
+    default property alias content: column.data
+
+    visible: opened
+    color: "transparent"
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "detail-" + detailName
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+
+    onVisibleChanged: if (visible)
+        card.forceActiveFocus()
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: Ui.detail = ""
+    }
+
+    Rectangle {
+        id: card
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 42
+        anchors.rightMargin: 10
+        width: 360
+        height: column.implicitHeight + 32
+        radius: 8
+        color: Theme.base00
+        border.width: 2
+        border.color: Theme.base0D
+        focus: true
+        Keys.onEscapePressed: Ui.detail = ""
+
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Column {
+            id: column
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 16
+            spacing: 10
+        }
+    }
+}
