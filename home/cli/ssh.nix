@@ -20,6 +20,12 @@ let
       User = "git";
     };
   };
+  tailnetHosts = {
+    # Tailscale MagicDNS short name; shows up in T3 Code's SSH host picker.
+    omarchy = ownKey // {
+      User = "anastasia";
+    };
+  };
   peerHosts = lib.listToAttrs (
     map (p: {
       name = "${p.name} ${p.addr}";
@@ -34,6 +40,6 @@ in
     enable = true;
     enableDefaultConfig = false;
     includes = [ "~/.ssh/config.local" ];
-    settings = peerHosts // gitHosts;
+    settings = peerHosts // gitHosts // tailnetHosts;
   };
 }
