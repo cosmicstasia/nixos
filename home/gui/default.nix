@@ -9,6 +9,7 @@
     ./emacs.nix
     ./session.nix
     ./t3code.nix
+    ./quickshell-launcher.nix
   ];
 
   dotfiles.gui = true;
@@ -75,6 +76,18 @@
       min-alpha = 0.5;
       running-indicator-style = "DOTS";
       apply-custom-theme = true;
+    };
+
+    # Quickshell launcher (Ctrl+Space).
+    "org/gnome/settings-daemon/plugins/media-keys" = {
+      custom-keybindings = [
+        "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/quickshell-launcher/"
+      ];
+    };
+    "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/quickshell-launcher" = {
+      name = "Quickshell Launcher";
+      command = "${pkgs.quickshell}/bin/qs -c launcher ipc call launcher toggle";
+      binding = "<Control>space";
     };
 
     # Blur the GNOME calendar and quick settings popovers (Blur My Shell's

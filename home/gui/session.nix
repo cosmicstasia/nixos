@@ -15,6 +15,9 @@
     XCURSOR_SIZE = "24";
   };
 
+  # Center new windows, so the Quickshell launcher opens mid-screen.
+  dconf.settings."org/gnome/mutter".center-new-windows = true;
+
   xdg.userDirs = {
     enable = true;
     createDirectories = true;
