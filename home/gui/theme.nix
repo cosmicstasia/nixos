@@ -1,0 +1,85 @@
+# Runtime Omarchy-style theme engine. `theme <name>` switches the palette for
+# GNOME/GTK, Qt (via GTK3 platform theme), Ghostty, kitty, tmux, Neovim, btop
+# and the GNOME wallpaper without a rebuild.
+{ config, lib, pkgs, ... }:
+let
+  root = ../../themes/omarchy;
+  themeNames = builtins.attrNames (
+    lib.filterAttrs (_: type: type == "directory") (builtins.readDir root)
+  );
+
+  parseColors =
+    name:
+    let
+      lines = lib.splitString "\n" (builtins.readFile (root + "/${name}/colors.toml"));
+      parseLine =
+        line:
+        let
+          m = builtins.match ''[[:space:]]*([a-zA-Z0-9_]+)[[:space:]]*=[[:space:]]*"?#?([0-9a-fA-F]{6})"?.*'' line;
+        in
+        if m == null then
+          null
+        else
+          lib.nameValuePair (lib.toLower (builtins.elemAt m 0)) (
+            "#" + lib.toLower (builtins.elemAt m 1)
+          );
+    in
+    lib.listToAttrs (builtins.filter (x: x != null) (map parseLine lines));
+
+  themes = lib.listToAttrs (
+    map (name: {
+      name = name;
+      value = {
+        light = builtins.pathExists (root + "/${name}/light.mode");
+        colors = parseColors name;
+        btop =
+          if builtins.pathExists (root + "/${name}/btop.theme") then
+            builtins.readFile (root + "/${name}/btop.theme")
+          else
+            "";
+      };
+    }) themeNames
+  );
+
+  themesJson = pkgs.writeText "themes.json" (
+    builtins.toJSON {
+      default = "catppuccin";
+      mini = "${pkgs.vimPlugins.mini-nvim}";
+      inherit themes;
+    }
+  );
+
+  theme = pkgs.writeShellApplication {
+    name = "theme";
+    runtimeInputs = [
+      pkgs.python3
+      pkgs.glib
+      pkgs.procps
+      pkgs.tmux
+    ];
+    text = ''
+      exec python3 ${./theme/theme.py} "$@"
+    '';
+  };
+in
+{
+  xdg.configFile."themes/themes.json".source = themesJson;
+
+  home.packages = [
+    theme
+    pkgs.adw-gtk3
+  ];
+
+  # Qt apps use the GTK3 platform theme so they follow the GNOME theme/accent.
+  qt = {
+    enable = true;
+    platformTheme.name = "gtk3";
+  };
+
+  # Seed/refresh the runtime theme files after Home Manager writes the config
+  # and dconf settings (runs after dconfSettings so it wins on color-scheme /
+  # icon-theme, and then restores the user's last chosen theme).
+  home.activation.themeInit = lib.hm.dag.entryAfter [ "writeBoundary" "dconfSettings" ] ''
+    run ${theme}/bin/theme --init --quiet || true
+  '';
+}

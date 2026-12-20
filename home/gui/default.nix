@@ -12,6 +12,7 @@
     ./quickshell-launcher.nix
     ./icons.nix
     ./wallpapers.nix
+    ./theme.nix
   ];
 
   dotfiles.gui = true;

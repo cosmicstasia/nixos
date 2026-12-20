@@ -57,9 +57,10 @@ in
           gtk-titlebar-style = "tabs";
           gtk-tabs-location = "top";
           gtk-wide-tabs = true;
-          # Follow GNOME's light/dark appearance (org.gnome.desktop.interface
-          # color-scheme) and the Adwaita palette.
+          # Fallback palette; the theme engine's palette overrides it via
+          # config-file when present.
           theme = "light:Adwaita,dark:Adwaita Dark";
+          config-file = "?${config.home.homeDirectory}/.config/ghostty/theme.conf";
           window-theme = "auto";
           font-family = "JetBrainsMono Nerd Font";
           font-size = 11;

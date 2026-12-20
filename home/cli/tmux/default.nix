@@ -42,6 +42,10 @@ let
         thm_orange="#fab387"
         thm_black4="#585b70"
       '')} catppuccin-dotfiles.tmuxtheme
+      # Prefer the runtime theme engine's flavour for the "dotfiles" theme.
+      substituteInPlace catppuccin.tmux \
+        --replace-fail 'done < "''${PLUGIN_DIR}/catppuccin-''${theme}.tmuxtheme"' \
+          'done < "$(if [ "$theme" = dotfiles ] && [ -f "$HOME/.config/tmux/themes/dotfiles.tmuxtheme" ]; then echo "$HOME/.config/tmux/themes/dotfiles.tmuxtheme"; else echo "''${PLUGIN_DIR}/catppuccin-''${theme}.tmuxtheme"; fi)"'
     '';
   };
 in
@@ -72,7 +76,7 @@ in
       }
       {
         plugin = catppuccin-omerxx;
-        extraConfig = recolor (
+        extraConfig =
           ''
               set -g @catppuccin_flavour "dotfiles"
             set -g @catppuccin_window_left_separator ""
@@ -92,19 +96,15 @@ in
             set -g @catppuccin_status_connect_separator "no"
             set -g @catppuccin_session_icon ""
             set -g @catppuccin_application_icon "󰆍"
-            set -g @catppuccin_application_color "#89b4fa"
             set -g @catppuccin_application_text "#{pane_current_command}"
             set -g @catppuccin_directory_icon ""
-            set -g @catppuccin_directory_color "#cba6f7"
             set -g @catppuccin_directory_text "#{b:pane_current_path}"
             set -g @catppuccin_date_time_icon "󰥔"
-            set -g @catppuccin_date_time_color "#f9e2af"
             set -g @catppuccin_date_time_text "%a %d %b · %H:%M"
           ''
           + lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
             set -g @catppuccin_meetings_text "#($HOME/.config/tmux/scripts/cal.sh)"
-          ''
-        );
+          '';
       }
       {
         plugin = tmuxPlugins.tmux-floax;
@@ -127,7 +127,7 @@ in
       }
     ];
 
-    extraConfig = recolor ''
+    extraConfig = ''
       source-file ~/.config/tmux/tmux.reset.conf
       set-option -as terminal-features ',xterm-ghostty:RGB:clipboard:ccolour:cstyle:extkeys:focus:hyperlinks:osc7:overline:strikethrough'
       set-option -as terminal-features ',xterm-kitty:RGB:clipboard:ccolour:cstyle:extkeys:focus:hyperlinks:osc7:overline:strikethrough'
@@ -139,8 +139,6 @@ in
       set -g set-clipboard on
       set -g status-position top
       set-environment -g SHELL '${zsh}'
-      set -g pane-active-border-style 'fg=magenta,bg=default'
-      set -g pane-border-style 'fg=brightblack,bg=default'
 
       # Bindings
       bind-key n command-prompt -p "New session name: " "new-session -s '%%'"
@@ -150,8 +148,6 @@ in
         -d "#{pane_current_path}" \
         -T " sesh " \
         -b rounded \
-        -s "fg=#cdd6f4,bg=#1e1e2e" \
-        -S "fg=#cba6f7,bg=#1e1e2e,bold" \
         ${pkgs.bash}/bin/bash "$HOME/.config/tmux/scripts/sesh-switcher.sh"
       bind - split-window -v -c "#{pane_current_path}"
       bind v split-window -h -c "#{pane_current_path}"
@@ -172,10 +168,10 @@ in
       set -g status-left-length 40
       set -g status-right-length 120
       set -g status-justify absolute-centre
-      set -g status-style "bg=#1e1e2e,fg=#cdd6f4"
-      set -g message-style "fg=#89dceb,bg=#313244,fill=#313244,align=centre,width=50%"
-      set -g message-command-style "fg=#89dceb,bg=#313244,fill=#313244,align=centre,width=50%"
       set -g message-format '#[#{?#{command_prompt},#{E:message-command-style},#{E:message-style}}]#[align=left]#{message}'
+
+      # Runtime theme colours (written by the theme engine).
+      source-file ~/.config/tmux/theme.conf
     '';
   };
 

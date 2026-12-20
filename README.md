@@ -57,3 +57,22 @@ Home Manager is integrated in the NixOS build, so one rebuild updates both.
 See [`hosts/framework/README.md`](hosts/framework/README.md). In short: replace
 the placeholder hardware config on the laptop, then
 `sudo nixos-rebuild switch --flake ~/nixos#framework`.
+
+## Themes
+
+Omarchy-style runtime theming: one palette themes GNOME/GTK, Qt (GTK3
+platform theme), Ghostty, kitty, tmux, Neovim, btop and the wallpaper.
+
+```sh
+theme                 # list themes (* marks active)
+theme tokyo-night     # switch everything now (persisted)
+```
+
+Theme palettes live in `themes/omarchy/<name>/` (`colors.toml`,
+`btop.theme`, optional `light.mode`); the wallpaper comes from
+`wallpapers/omarchy/<name>/`. Add a theme by dropping its `colors.toml` (and
+optional `btop.theme` / `light.mode`) there and rebuilding.
+
+Runtime files are written under `~/.config/{ghostty,kitty,nvim,tmux,btop}/`
+and GNOME gsettings; state is in `~/.local/state/themes/current`. Ghostty,
+kitty and tmux reload live; new Neovim/btop instances pick up the theme.

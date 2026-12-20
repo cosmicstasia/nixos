@@ -67,7 +67,7 @@ in
           "ctrl+shift+d" = "launch --location=hsplit --cwd=current";
           "ctrl+shift+alt+d" = "launch --location=vsplit --cwd=current";
         };
-    extraConfig = lib.optionalString darwin "include themes/noctalia.conf";
+    extraConfig = if darwin then "include themes/noctalia.conf" else "include theme.conf";
   };
 
   xdg.configFile."kitty/themes/noctalia.conf" = lib.mkIf darwin {

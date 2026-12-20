@@ -108,19 +108,8 @@ in
     '') mutable
   );
 
-  # Theme engine: the active palette for lua/plugins/colorscheme.lua (desktops
-  # only; servers keep her Catppuccin setup).
-  xdg.configFile."nvim/dotfiles-theme.lua" = lib.mkIf cfg.gui {
-    text = ''
-      return {
-        name = "${cfg.theme}",
-        mini = "${pkgs.vimPlugins.mini-nvim}",
-        palette = {
-          ${lib.concatStringsSep "\n      " (lib.mapAttrsToList (n: v: "${n} = \"#${v}\",") cfg.colors)}
-        },
-      }
-    '';
-  };
+  # Theme engine: ~/.config/nvim/dotfiles-theme.lua is written at runtime by
+  # the theme script (read by lua/plugins/colorscheme.lua).
 
   home.sessionVariables = lib.optionalAttrs (cfg.obsidianVault != "") {
     OBSIDIAN_VAULT = cfg.obsidianVault; # read by lua/plugins/obsidian.lua

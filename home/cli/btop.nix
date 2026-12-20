@@ -4,6 +4,9 @@
 {
   programs.btop = {
     enable = true;
-    settings.vim_keys = false;
+    settings = {
+      vim_keys = false;
+      color_theme = "current";
+    };
   };
 }
