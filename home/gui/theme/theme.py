@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 HOME = Path.home()
 XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
@@ -41,9 +42,11 @@ def nearest_accent(accent):
     )
 
 
-def run(cmd):
+def run(cmd, cwd=None):
     try:
-        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=cwd
+        )
     except Exception:
         pass
 
@@ -194,6 +197,297 @@ def render_starship(template, c):
     return "\n".join(out) + "\n"
 
 
+def tm_theme(c):
+    """Sublime Text .tmTheme shared by bat and yazi (syntect)."""
+    bg = c["background"]
+    fg = c["foreground"]
+    cursor = c.get("cursor", fg)
+    selection = c.get("selection_background", c["color0"])
+    selection_fg = c.get("selection_foreground", fg)
+
+    def rule(name, scope, foreground=None, background=None, font_style=None):
+        bits = [
+            "    <dict>",
+            f"      <key>name</key><string>{xml_escape(name)}</string>",
+            f"      <key>scope</key><string>{xml_escape(scope)}</string>",
+            "      <key>settings</key>",
+            "      <dict>",
+        ]
+        if foreground:
+            bits.append(
+                f"        <key>foreground</key><string>{xml_escape(foreground)}</string>"
+            )
+        if background:
+            bits.append(
+                f"        <key>background</key><string>{xml_escape(background)}</string>"
+            )
+        if font_style:
+            bits.append(
+                f"        <key>fontStyle</key><string>{xml_escape(font_style)}</string>"
+            )
+        bits += ["      </dict>", "    </dict>"]
+        return bits
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+        '<plist version="1.0">',
+        "<dict>",
+        "  <key>name</key><string>Omarchy</string>",
+        "  <key>settings</key>",
+        "  <array>",
+        "    <dict>",
+        "      <key>settings</key>",
+        "      <dict>",
+        f"        <key>background</key><string>{bg}</string>",
+        f"        <key>foreground</key><string>{fg}</string>",
+        f"        <key>caret</key><string>{cursor}</string>",
+        f"        <key>lineHighlight</key><string>{c['color0']}</string>",
+        f"        <key>selection</key><string>{selection}</string>",
+        f"        <key>selectionForeground</key><string>{selection_fg}</string>",
+        f"        <key>invisibles</key><string>{c['color8']}</string>",
+        f"        <key>gutter</key><string>{bg}</string>",
+        f"        <key>gutterForeground</key><string>{c['color8']}</string>",
+        "      </dict>",
+        "    </dict>",
+    ]
+    rules = [
+        ("Comment", "comment, punctuation.definition.comment", c["color8"], None, "italic"),
+        ("String", "string, punctuation.definition.string", c["color2"], None, None),
+        ("Number", "constant.numeric", c["color3"], None, None),
+        ("Language constant", "constant.language, constant.character, constant.other", c["color5"], None, None),
+        ("Keyword", "keyword, storage, storage.type, storage.modifier", c["color5"], None, "bold"),
+        ("Function", "entity.name.function, support.function", c["color4"], None, "bold"),
+        ("Type", "entity.name.type, entity.name.class, support.type, support.class", c["color3"], None, None),
+        ("Tag", "entity.name.tag", c["color5"], None, None),
+        ("Attribute", "entity.other.attribute-name", c["color6"], None, None),
+        ("Variable", "variable, variable.other", fg, None, None),
+        ("Parameter", "variable.parameter", c["color9"], None, None),
+        ("Operator", "keyword.operator", c["color6"], None, None),
+        ("Invalid", "invalid, invalid.illegal", c["color1"], None, None),
+        ("Heading", "markup.heading", c["color4"], None, "bold"),
+        ("Bold", "markup.bold", None, None, "bold"),
+        ("Italic", "markup.italic", None, None, "italic"),
+        ("Link", "markup.underline.link", c["color6"], None, "underline"),
+    ]
+    for name, scope, foreground, background, font_style in rules:
+        lines += rule(name, scope, foreground, background, font_style)
+    lines += ["  </array>", "</dict>", "</plist>", ""]
+    return "\n".join(lines)
+
+
+def yazi_theme(c, syntect_path):
+    """Generate yazi's theme.toml from the active palette."""
+    a = c["accent"]
+    bg = c["background"]
+    fg = c["foreground"]
+    c0 = c["color0"]
+    c1 = c["color1"]
+    c2 = c["color2"]
+    c3 = c["color3"]
+    c4 = c["color4"]
+    c5 = c["color5"]
+    c6 = c["color6"]
+    c7 = c["color7"]
+    c8 = c["color8"]
+    acc_fg = contrast_fg(a)
+
+    def q(value):
+        return json.dumps(value)
+
+    lines = [
+        "# Generated by the theme engine (`theme <name>`); do not edit.",
+        "",
+        "[app]",
+        f"overall = {{ bg = {q(bg)} }}",
+        "",
+        "[mgr]",
+        f"cwd = {{ fg = {q(a)}, bold = true }}",
+        f"find_keyword = {{ fg = {q(c3)}, bold = true }}",
+        f"find_position = {{ fg = {q(c6)}, bg = {q(c0)} }}",
+        f"symlink_target = {{ fg = {q(c6)} }}",
+        f"marker_copied = {{ fg = {q(c2)}, bold = true }}",
+        f"marker_cut = {{ fg = {q(c1)}, bold = true }}",
+        f"marker_marked = {{ fg = {q(c1)}, bold = true }}",
+        f"marker_selected = {{ fg = {q(c2)}, bold = true }}",
+        f"count_copied = {{ fg = {q(bg)}, bg = {q(c2)} }}",
+        f"count_cut = {{ fg = {q(bg)}, bg = {q(c1)} }}",
+        f"count_selected = {{ fg = {q(bg)}, bg = {q(c2)} }}",
+        'border_symbol = "│"',
+        f"border_style = {{ fg = {q(c8)} }}",
+        f"syntect_theme = {q(syntect_path)}",
+        "",
+        "[indicator]",
+        f"parent = {{ fg = {q(c8)}, bg = {q(c8)} }}",
+        f"current = {{ fg = {q(a)}, bg = {q(a)} }}",
+        f"preview = {{ fg = {q(c6)}, bg = {q(c6)} }}",
+        'padding = { open = "▐", close = "▌" }',
+        "",
+        "[tabs]",
+        f"active = {{ fg = {q(acc_fg)}, bg = {q(a)}, bold = true }}",
+        f"inactive = {{ fg = {q(c7)}, bg = {q(c0)} }}",
+        'sep_inner = { open = "[", close = "]" }',
+        'sep_outer = { open = "", close = "" }',
+        "",
+        "[mode]",
+        f"normal_main = {{ fg = {q(acc_fg)}, bg = {q(a)}, bold = true }}",
+        f"normal_alt = {{ fg = {q(a)}, bg = {q(c0)}, bold = true }}",
+        f"select_main = {{ fg = {q(bg)}, bg = {q(c2)}, bold = true }}",
+        f"select_alt = {{ fg = {q(c2)}, bg = {q(c0)}, bold = true }}",
+        f"unset_main = {{ fg = {q(bg)}, bg = {q(c1)}, bold = true }}",
+        f"unset_alt = {{ fg = {q(c1)}, bg = {q(c0)}, bold = true }}",
+        "",
+        "[status]",
+        f"overall = {{ fg = {q(fg)}, bg = {q(bg)} }}",
+        'sep_left = { open = "", close = "]" }',
+        'sep_right = { open = "[", close = "" }',
+        f"perm_type = {{ fg = {q(c4)}, bold = true }}",
+        f"perm_read = {{ fg = {q(c2)} }}",
+        f"perm_write = {{ fg = {q(c3)} }}",
+        f"perm_exec = {{ fg = {q(c1)} }}",
+        f"perm_sep = {{ fg = {q(c8)} }}",
+        f"progress_label = {{ fg = {q(fg)}, bold = true }}",
+        f"progress_normal = {{ fg = {q(a)}, bg = {q(c0)} }}",
+        f"progress_error = {{ fg = {q(c1)}, bg = {q(c0)} }}",
+        "",
+        "[which]",
+        f"border = {{ fg = {q(c8)} }}",
+        "cols = 3",
+        f"mask = {{ fg = {q(c8)} }}",
+        f"cand = {{ fg = {q(a)}, bold = true }}",
+        f"rest = {{ fg = {q(fg)} }}",
+        f"desc = {{ fg = {q(c7)} }}",
+        'separator = " -> "',
+        f"separator_style = {{ fg = {q(c8)} }}",
+        "",
+        "[confirm]",
+        f"border = {{ fg = {q(c8)} }}",
+        f"title = {{ fg = {q(a)}, bold = true }}",
+        f"body = {{ fg = {q(fg)} }}",
+        f"list = {{ fg = {q(c7)} }}",
+        f"btn_yes = {{ fg = {q(bg)}, bg = {q(c2)}, bold = true }}",
+        f"btn_no = {{ fg = {q(bg)}, bg = {q(c1)}, bold = true }}",
+        'btn_labels = ["  Yes  ", "  No  "]',
+        "",
+        "[spot]",
+        f"border = {{ fg = {q(c8)} }}",
+        f"title = {{ fg = {q(a)}, bold = true }}",
+        f"tbl_col = {{ fg = {q(a)}, bold = true }}",
+        f"tbl_cell = {{ fg = {q(c3)}, bg = {q(c0)} }}",
+        "",
+        "[notify]",
+        f"title_info = {{ fg = {q(c2)}, bold = true }}",
+        f"title_warn = {{ fg = {q(c3)}, bold = true }}",
+        f"title_error = {{ fg = {q(c1)}, bold = true }}",
+        "",
+        "[pick]",
+        f"border = {{ fg = {q(c8)} }}",
+        f"active = {{ fg = {q(acc_fg)}, bg = {q(a)} }}",
+        f"inactive = {{ fg = {q(fg)} }}",
+        "",
+        "[input]",
+        f"border = {{ fg = {q(c8)} }}",
+        f"title = {{ fg = {q(a)}, bold = true }}",
+        f"value = {{ fg = {q(fg)} }}",
+        f"selected = {{ fg = {q(acc_fg)}, bg = {q(a)} }}",
+        "",
+        "[cmp]",
+        f"border = {{ fg = {q(c8)} }}",
+        f"active = {{ fg = {q(acc_fg)}, bg = {q(a)} }}",
+        f"inactive = {{ fg = {q(fg)} }}",
+        'icon_file = "file"',
+        'icon_folder = "dir"',
+        'icon_command = "cmd"',
+        "",
+        "[tasks]",
+        f"border = {{ fg = {q(c8)} }}",
+        f"title = {{ fg = {q(a)}, bold = true }}",
+        f"hovered = {{ fg = {q(acc_fg)}, bg = {q(a)} }}",
+        "",
+        "[help]",
+        f"border = {{ fg = {q(c8)} }}",
+        f"chord = {{ fg = {q(a)}, bold = true }}",
+        f"action = {{ fg = {q(fg)} }}",
+        f"hovered = {{ fg = {q(acc_fg)}, bg = {q(a)} }}",
+        "",
+        "[filetype]",
+        "rules = [",
+        f'  {{ mime = "image/*", fg = {q(c3)} }},',
+        f'  {{ mime = "video/*", fg = {q(c5)} }},',
+        f'  {{ mime = "audio/*", fg = {q(c2)} }},',
+        f'  {{ mime = "inode/empty", fg = {q(c6)} }},',
+        f'  {{ url = "*", is = "orphan", fg = {q(c1)} }},',
+        f'  {{ url = "*/", fg = {q(a)}, bold = true }},',
+        "]",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def emacs_palette(c):
+    """Generate the omarchy theme definition for the Emacs theme system."""
+    bg = c["background"]
+    fg = c["foreground"]
+    accent = c["accent"]
+    acc_fg = contrast_fg(accent)
+    selection = c.get("selection_background", c["color0"])
+    core = [
+        ("bg", bg),
+        ("fg", fg),
+        ("accent", accent),
+        ("highlight", c["color0"]),
+        ("selection", selection),
+        ("comment", c["color8"]),
+        ("string", c["color2"]),
+        ("keyword", c["color5"]),
+        ("warning", c["color3"]),
+        ("error", c["color1"]),
+        ("success", c["color2"]),
+    ]
+    faces = [
+        f'(font-lock-builtin-face :foreground "{c["color4"]}")',
+        f'(font-lock-function-name-face :foreground "{accent}" :weight bold)',
+        f'(font-lock-variable-name-face :foreground "{fg}")',
+        f'(font-lock-type-face :foreground "{c["color3"]}")',
+        f'(font-lock-constant-face :foreground "{c["color5"]}")',
+        f'(font-lock-keyword-face :foreground "{c["color5"]}" :weight bold)',
+        f'(font-lock-string-face :foreground "{c["color2"]}")',
+        f'(font-lock-comment-face :foreground "{c["color8"]}" :slant italic)',
+        f'(line-number :foreground "{c["color8"]}" :background "{bg}")',
+        f'(line-number-current-line :foreground "{accent}" :background "{c["color0"]}" :weight bold)',
+        f'(org-level-1 :foreground "{accent}" :weight bold :height 1.3)',
+        f'(org-level-2 :foreground "{c["color5"]}" :weight bold :height 1.2)',
+        f'(org-level-3 :foreground "{c["color2"]}" :weight bold :height 1.1)',
+        f'(org-level-4 :foreground "{c["color3"]}" :weight bold)',
+        f'(tab-bar :background "{c["color0"]}" :foreground "{fg}" :box nil)',
+        f'(tab-bar-tab :background "{accent}" :foreground "{acc_fg}" :weight bold :box nil)',
+        f'(tab-bar-tab-inactive :background "{c["color0"]}" :foreground "{c["color7"]}" :box nil)',
+        f'(tab-bar-tab-group-current :background "{accent}" :foreground "{acc_fg}" :weight bold)',
+        f'(tab-bar-tab-group-inactive :background "{c["color0"]}" :foreground "{c["color8"]}")',
+        f'(tab-bar-tab-ungrouped :background "{c["color0"]}" :foreground "{fg}")',
+    ]
+    lines = [
+        ";;; omarchy-palette.el --- Generated by the theme CLI -*- lexical-binding: t; -*-",
+        ";; Do not edit; `theme <name>` regenerates this file.",
+        "",
+        "(require 'themes)",
+        "",
+        "(themes-register",
+        " (make-theme-def",
+        "  :name 'omarchy",
+        '  :display-name "Omarchy (desktop)"',
+        '  :description "Generated from the active desktop palette"',
+        "  :type 'static",
+        "  :colors '(",
+    ]
+    lines += [f'    ({key} . "{value}")' for key, value in core]
+    lines += ["   )", "  :faces '("]
+    lines += [f"    {face}" for face in faces]
+    lines += ["   )", "  )", ")", "", "(provide 'omarchy-palette)", ""]
+    return "\n".join(lines)
+
+
 def apply_theme(name, data, mini, starship_template, reload_apps=True):
     c = data["colors"]
     light = data["light"]
@@ -279,6 +573,21 @@ def apply_theme(name, data, mini, starship_template, reload_apps=True):
     if data.get("btop"):
         write(XDG_CONFIG / "btop" / "themes" / "current.theme", data["btop"])
 
+    # Yazi (theme.toml + syntect theme for the preview pane).
+    yazi_dir = XDG_CONFIG / "yazi"
+    tm = tm_theme(c)
+    write(yazi_dir / "omarchy.tmTheme", tm)
+    write(yazi_dir / "theme.toml", yazi_theme(c, str(yazi_dir / "omarchy.tmTheme")))
+
+    # bat (same tmTheme; rebuild its theme cache after writing it).
+    write(XDG_CONFIG / "bat" / "themes" / "omarchy.tmTheme", tm)
+    run(["bat", "cache", "--build"], cwd="/")
+
+    # Emacs: generated palette file registers/updates the `omarchy` theme via
+    # lisp/omarchy-theme.el; current-theme makes it load on next startup.
+    write(XDG_CONFIG / "emacs" / "omarchy-palette.el", emacs_palette(c))
+    write(XDG_CONFIG / "emacs" / "current-theme", "omarchy")
+
     # GTK4 / libadwaita: override the named colours the libadwaita stylesheet uses.
     # Written to both gtk.css and gtk-dark.css so it applies whichever variant
     # libadwaita selects from the GNOME light/dark setting.
@@ -317,6 +626,13 @@ def apply_theme(name, data, mini, starship_template, reload_apps=True):
         run(["pkill", "-USR2", "-x", "ghostty"])
         run(["pkill", "-USR1", "-x", "kitty"])
         run(["tmux", "source-file", str(XDG_CONFIG / "tmux" / "tmux.conf")])
+        run(
+            [
+                "emacsclient",
+                "-e",
+                "(when (featurep 'omarchy-theme) (omarchy-theme-reload))",
+            ]
+        )
 
 
 def main():

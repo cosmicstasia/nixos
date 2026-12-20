@@ -1,5 +1,5 @@
 # Runtime Omarchy-style theme engine. `theme <name>` switches the palette for
-# GNOME/GTK, Qt (via GTK3 platform theme), Ghostty, kitty, tmux, Neovim, btop
+# GNOME/GTK/Qt, Ghostty, kitty, tmux, Neovim, btop, Starship, yazi, bat, Emacs
 # and the GNOME wallpaper without a rebuild.
 { config, lib, pkgs, ... }:
 let
@@ -62,6 +62,7 @@ let
       pkgs.glib
       pkgs.procps
       pkgs.tmux
+      pkgs.bat
     ];
     text = ''
       exec python3 ${./theme/theme.py} "$@"
