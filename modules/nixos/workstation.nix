@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ lib, pkgs, user, ... }:
 {
   boot.loader.systemd-boot.enable = true;
   boot.loader.systemd-boot.configurationLimit = 10;
@@ -22,23 +22,13 @@
   programs._1password.enable = true;
   programs._1password-gui = {
     enable = true;
-    polkitPolicyOwners = [ "anastasia" ];
+    polkitPolicyOwners = [ user.name ];
     customAllowedBrowsers = [ "zen" "zen-beta" ];
   };
 
   # Steam (enables 32-bit graphics, Steam hardware udev rules, controller support).
-  # Run on the NVIDIA dGPU by default (same env as `nvidia-offload`).
-  programs.steam = {
-    enable = true;
-    package = pkgs.steam.override {
-      extraEnv = {
-        __NV_PRIME_RENDER_OFFLOAD = "1";
-        __NV_PRIME_RENDER_OFFLOAD_PROVIDER = "NVIDIA-G0";
-        __GLX_VENDOR_LIBRARY_NAME = "nvidia";
-        __VK_LAYER_NV_optimus = "NVIDIA_only";
-      };
-    };
-  };
+  # Hosts with a dGPU can override programs.steam.package in their host module.
+  programs.steam.enable = true;
 
   # Audio.
   services.pipewire = {
@@ -57,15 +47,7 @@
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;
 
-  # Storage / performance.
-  fileSystems = {
-    "/".options = [ "compress=zstd:3" "noatime" ];
-    "/home".options = [ "compress=zstd:3" "noatime" ];
-    "/nix".options = [ "compress=zstd:3" "noatime" ];
-    "/var/log".options = [ "compress=zstd:3" "noatime" ];
-    "/.snapshots".options = [ "compress=zstd:3" "noatime" ];
-  };
-  services.btrfs.autoScrub.enable = true;
+  # Performance / storage baselines (filesystem-specific bits live in hosts).
   services.fstrim.enable = true;
   zramSwap.enable = true;
 

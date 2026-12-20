@@ -1,5 +1,5 @@
 {
-  description = "NixOS configuration";
+  description = "NixOS configuration (multi-host flake)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -12,29 +12,19 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, ... }:
     let
       lib = nixpkgs.lib;
-      user = {
-        name = "anastasia";
-        fullName = "Anastasia Coffman";
-        email = "anastasiacoffman7@gmail.com";
-        signerKeys = [
-          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII7NtXra0OpPLfysYZhtvKbTrS6mUnJya1vnI5LXl7yl"
-          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMyohazDDiCMZxIfTuHIU4m6FQDDt4DHO86Wc1QenvX anastasia@omarchy"
-          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDK1v4ijN1zWAgPFFAyPXVDTGjtw3ra2dRLTFGrnHKkX anastasia@macbook"
-          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICe+R0SCMgQ6OJb6I7nhT0QspmZqsSqj1l059xPf6QLO anastasia@dell-xps"
-        ];
-        sshAuthorizedKeys = [
-          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMyohazDDiCMZxIfTuHIU4m6FQDDt4DHO86Wc1QenvX anastasia@omarchy"
-          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICe+R0SCMgQ6OJb6I7nhT0QspmZqsSqj1l059xPf6QLO anastasia@dell-xps"
-        ];
-      };
+      user = import ./users/anastasia.nix;
 
       mkNixos =
-        { hostName, system ? "x86_64-linux" }:
+        { hostName, system ? "x86_64-linux", extraModules ? [ ] }:
         lib.nixosSystem {
           inherit system;
           specialArgs = { inherit hostName user; };
@@ -87,12 +77,23 @@
                 };
               };
             }
-          ];
+          ]
+          ++ extraModules;
         };
     in
     {
       nixosConfigurations = {
+        # Current desktop (hybrid Intel + NVIDIA).
         nixos = mkNixos { hostName = "nixos"; };
+
+        # Framework Laptop 13 Pro (Intel Core Ultra Series 3). Replace
+        # hosts/framework/hardware-configuration.nix on the real machine.
+        # For the AMD Ryzen AI 300 variant, use nixos-hardware module
+        # `framework-amd-ai-300-series` instead.
+        framework = mkNixos {
+          hostName = "framework";
+          extraModules = [ nixos-hardware.nixosModules.framework-intel-core-ultra-series3 ];
+        };
       };
 
       formatter = lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (

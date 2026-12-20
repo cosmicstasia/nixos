@@ -1,0 +1,59 @@
+# NixOS flake
+
+Multi-host NixOS configuration with Home Manager (`nixos-unstable`).
+
+## Layout
+
+```text
+flake.nix                 # inputs, mkNixos helper, nixosConfigurations.*
+users/anastasia.nix       # public identity (name, email, SSH/signing keys)
+modules/nixos/
+  common.nix              # host-agnostic baseline: nix settings, user, SSH,
+                          # firewall, Tailscale, locale, stateVersion
+  workstation.nix         # GNOME desktop baseline and desktop apps (Steam,
+                          # 1Password, steam/graphics, audio, Bluetooth, ...)
+  nvidia.nix              # NVIDIA PRIME offload (imported by hosts/nixos only)
+home/
+  cli/                    # shell, terminals, editors, CLI tools (shared all hosts)
+  gui/                    # GNOME extensions, terminals, wallpapers, launcher,
+                          # T3 Code service, 1Password/Zen integration, ...
+  options.nix             # dotfiles.* options
+hosts/
+  nixos/                  # current desktop (Intel + NVIDIA, Btrfs)
+  framework/              # Framework Laptop 13 Pro (Intel Core Ultra Series 3)
+  _template/              # copy this to add another machine
+pkgs/                     # local packages (Gradia Capture, workmux, ...)
+wallpapers/omarchy/       # Omarchy theme wallpapers
+```
+
+## Rebuilding
+
+```sh
+update                       # alias for: sudo nixos-rebuild switch --flake ~/nixos#nixos
+sudo nixos-rebuild switch --flake ~/nixos#<host>
+```
+
+Home Manager is integrated in the NixOS build, so one rebuild updates both.
+
+## Adding a host
+
+1. `cp -r hosts/_template hosts/<name>`
+2. Generate its hardware config on the machine and replace
+   `hosts/<name>/hardware-configuration.nix`:
+   ```sh
+   nixos-generate-config --show-hardware-config > hosts/<name>/hardware-configuration.nix
+   ```
+3. Add a line to `nixosConfigurations` in `flake.nix`:
+   ```nix
+   <name> = mkNixos { hostName = "<name>"; };
+   ```
+   Pass host-specific profiles through `extraModules` (see the `framework`
+   host and `nixos-hardware`).
+4. Keep host-specific hardware bits (GPU modules, filesystem mount options,
+   Btrfs scrub) in the host folder, not in shared modules.
+
+## Framework 13 Pro
+
+See [`hosts/framework/README.md`](hosts/framework/README.md). In short: replace
+the placeholder hardware config on the laptop, then
+`sudo nixos-rebuild switch --flake ~/nixos#framework`.

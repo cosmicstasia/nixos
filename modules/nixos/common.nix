@@ -1,4 +1,4 @@
-{ lib, pkgs, hostName, ... }:
+{ lib, pkgs, hostName, user, ... }:
 {
   networking.hostName = hostName;
 
@@ -44,13 +44,14 @@
 
   users.groups.tailscale = { };
 
-  users.users.anastasia = {
+  users.users.${user.name} = {
     isNormalUser = true;
-    description = "Anastasia";
+    description = user.fullName;
     extraGroups = [ "wheel" "networkmanager" "tailscale" ];
     shell = pkgs.bash;
     # User systemd services (e.g. t3code) start at boot and survive logout.
     linger = true;
+    openssh.authorizedKeys.keys = user.sshAuthorizedKeys;
   };
 
   services.openssh = {
