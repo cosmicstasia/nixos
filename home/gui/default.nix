@@ -11,6 +11,7 @@
     ./t3code.nix
     ./quickshell-launcher.nix
     ./icons.nix
+    ./wallpapers.nix
   ];
 
   dotfiles.gui = true;
