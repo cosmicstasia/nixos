@@ -140,16 +140,21 @@ def apply_theme(name, data, mini, reload_apps=True):
     ]
     write(XDG_CONFIG / "tmux" / "theme.conf", "\n".join(tmux_conf) + "\n")
 
-    # Neovim (read by lua/plugins/colorscheme.lua)
-    lua = [
-        "return {",
-        f'  name = "{name}",',
-        f'  mini = "{mini}",',
-        "  palette = {",
-    ]
-    lua += [f'    {k} = "#{v.lstrip("#")}",' for k, v in pal.items()]
-    lua += ["  },", "}", ""]
-    write(XDG_CONFIG / "nvim" / "dotfiles-theme.lua", "\n".join(lua))
+    # Neovim (read by lua/plugins/colorscheme.lua): use the theme's dedicated
+    # colorscheme plugin spec when it has one, else fall back to mini.base16.
+    if data.get("neovim", "").strip():
+        nvim_lua = data["neovim"]
+    else:
+        lua = [
+            "return {",
+            f'  name = "{name}",',
+            f'  mini = "{mini}",',
+            "  palette = {",
+        ]
+        lua += [f'    {k} = "#{v.lstrip("#")}",' for k, v in pal.items()]
+        lua += ["  },", "}", ""]
+        nvim_lua = "\n".join(lua)
+    write(XDG_CONFIG / "nvim" / "dotfiles-theme.lua", nvim_lua)
 
     # btop
     if data.get("btop"):

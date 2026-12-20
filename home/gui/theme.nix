@@ -37,6 +37,11 @@ let
             builtins.readFile (root + "/${name}/btop.theme")
           else
             "";
+        neovim =
+          if builtins.pathExists (root + "/${name}/neovim.lua") then
+            builtins.readFile (root + "/${name}/neovim.lua")
+          else
+            "";
       };
     }) themeNames
   );
