@@ -7,7 +7,10 @@ in
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/nvidia.nix
+    ../../modules/nixos/limine-snapper-sync.nix
   ];
+
+  services.limine-snapper-sync.enable = true;
 
   boot.kernelModules = [ "fuse" ];
 

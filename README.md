@@ -13,6 +13,7 @@ modules/nixos/
   workstation.nix         # GNOME desktop baseline and desktop apps (Steam,
                           # 1Password, steam/graphics, audio, Bluetooth, ...)
   nvidia.nix              # NVIDIA PRIME offload (imported by hosts/nixos only)
+  limine-snapper-sync.nix # bootable Limine entries for Snapper root snapshots
 home/
   cli/                    # shell, terminals, editors, CLI tools (shared all hosts)
   gui/                    # GNOME extensions, terminals, wallpapers, launcher,
@@ -60,8 +61,9 @@ the placeholder hardware config on the laptop, then
 
 ## Themes
 
-Omarchy-style runtime theming: one palette themes GNOME/GTK, Qt (GTK3
-platform theme), Ghostty, kitty, tmux, Neovim, btop and the wallpaper.
+Omarchy-style runtime theming: one palette themes GNOME/GTK/GTK4/libadwaita,
+Qt (GTK3 platform theme), Ghostty, kitty, tmux, Neovim, btop, Starship, yazi,
+bat, Emacs and the wallpaper.
 
 ```sh
 theme                 # list themes (* marks active)
@@ -73,9 +75,10 @@ Theme palettes live in `themes/omarchy/<name>/` (`colors.toml`,
 `wallpapers/omarchy/<name>/`. Add a theme by dropping its `colors.toml` (and
 optional `btop.theme` / `light.mode`) there and rebuilding.
 
-Runtime files are written under `~/.config/{ghostty,kitty,nvim,tmux,btop}/`
-and GNOME gsettings; state is in `~/.local/state/themes/current`. Ghostty,
-kitty and tmux reload live; new Neovim/btop instances pick up the theme.
+Runtime files are written under `~/.config/{ghostty,kitty,nvim,tmux,btop,gtk-4.0,yazi,bat,emacs}/`
+(plus `starship.toml`) and GNOME gsettings; state is in
+`~/.local/state/themes/current`. Ghostty, kitty, tmux and a running Emacs
+server reload live; new Neovim/btop/yazi/bat instances pick up the theme.
 
 ## Backups & snapshots
 
@@ -83,6 +86,16 @@ kitty and tmux reload live; new Neovim/btop instances pick up the theme.
   `/home` (`/home/.snapshots`, created automatically on first activation), plus
   a root snapshot on boot. Inspect with `sudo snapper -c root list` /
   `snapper -c home list`.
+- **Bootable Limine snapshots**: `limine-snapper-sync` adds a Limine
+  `/+Snapshots` submenu with the root snapshots that have a matching kept NixOS
+  generation. Each entry boots a writable COW clone (`@limine-snapshot-boot/<id>`)
+  with the matching generation's kernel/initrd, leaving the read-only Snapper
+  snapshot untouched. Entries refresh after bootloader installs, on boot, when
+  Snapper creates/cleans snapshots, and every 10 minutes; run
+  `sudo limine-snapper-sync` manually to refresh immediately. Booting a snapshot
+  is for recovery/inspection (e.g. copying back `/etc` or `/var` files); for a
+  full system rollback use an older NixOS generation in Limine or
+  `sudo nixos-rebuild switch --rollback`.
 - **Restic**: daily at ~02:00 to
   `s3:https://s3.brookmimir.com/dell-xps-nixos-backups` (7 daily / 4 weekly /
   3 monthly, 10% read check). Secrets are encrypted with sops-nix in
@@ -93,4 +106,5 @@ kitty and tmux reload live; new Neovim/btop instances pick up the theme.
   `restic restore <snapshot> --target /some/dir`) with
   `RESTIC_REPOSITORY`/`RESTIC_PASSWORD_FILE` pointing at the secrets.
 - **Theme engine**: `theme <name>` updates GNOME/GTK3/GTK4/libadwaita, Qt,
-  Ghostty, kitty, tmux, Neovim, btop, Starship, icons and wallpaper.
+  Ghostty, kitty, tmux, Neovim, btop, Starship, yazi, bat, Emacs, icons and
+  wallpaper.
