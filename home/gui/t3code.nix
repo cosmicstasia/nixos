@@ -13,7 +13,7 @@
     Service = {
       Type = "simple";
       WorkingDirectory = config.home.homeDirectory;
-      Environment = [ "T3CODE_HOME=%h/.t3" ];
+      Environment = [ "T3CODE_HOME=${config.home.homeDirectory}/.t3" ];
       ExecStart = "${pkgs.t3code}/bin/t3 serve";
       Restart = "always";
       RestartSec = "5";
