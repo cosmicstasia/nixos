@@ -71,8 +71,8 @@
     openFirewall = true;
   };
 
-  # OpenCode background server, only reachable over the tailnet.
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 8097 ];
+  # T3 Code server, only reachable over the tailnet.
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 3773 ];
 
   environment.systemPackages = with pkgs; [
     git

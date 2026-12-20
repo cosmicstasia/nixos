@@ -16,7 +16,12 @@
     Service = {
       Type = "simple";
       WorkingDirectory = config.home.homeDirectory;
-      Environment = [ "T3CODE_HOME=${config.home.homeDirectory}/.t3-service" ];
+      Environment = [
+        "T3CODE_HOME=${config.home.homeDirectory}/.t3-service"
+        # Listen on all interfaces (0.0.0.0:3773); the firewall allows port
+        # 3773 only on tailscale0. Pair with `t3 pair --base-dir ~/.t3-service`.
+        "T3CODE_LAN=true"
+      ];
       ExecStart = "${pkgs.t3code}/bin/t3 serve";
       Restart = "always";
       RestartSec = "5";

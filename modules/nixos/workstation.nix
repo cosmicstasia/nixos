@@ -119,7 +119,6 @@ in
     fastfetch
     gnome-tweaks
     dconf-editor
-    opencode
     firefox
     btrfs-progs
     efibootmgr
