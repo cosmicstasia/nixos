@@ -5,15 +5,31 @@
     maxGenerations = 10;
     # Don't allow editing kernel cmdline from the menu (init=/bin/sh).
     enableEditor = false;
+    # Monochrome black/white look to match the Hexagon Plymouth splash.
+    style = {
+      wallpapers = [ ];
+      backdrop = "000000";
+      interface = {
+        branding = "NixOS";
+        brandingColor = "FFFFFF";
+        helpColor = "888888";
+        helpColorBright = "FFFFFF";
+      };
+      graphicalTerminal = {
+        enable = true;
+        foreground = "FFFFFF";
+        background = "000000";
+      };
+    };
   };
   boot.loader.efi.canTouchEfiVariables = true;
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
-  # Animated boot splash (Catppuccin Macchiato theme with throbber).
+  # Animated boot splash: adi1090x "hexagon" theme (preview 34).
   boot.plymouth = {
     enable = true;
-    theme = "catppuccin-macchiato";
-    themePackages = [ pkgs.catppuccin-plymouth ];
+    theme = "hexagon";
+    themePackages = [ pkgs.adi1090x-plymouth-themes ];
   };
 
   networking.networkmanager.enable = true;
