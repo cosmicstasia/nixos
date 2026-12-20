@@ -6,6 +6,13 @@
     color-scheme =
       if (config.stylix.polarity or "dark") == "light" then "prefer-light" else "prefer-dark";
     icon-theme = if (config.stylix.polarity or "dark") == "light" then "Papirus-Light" else "Papirus-Dark";
+    cursor-theme = "Bibata-Modern-Ice";
+    cursor-size = 24;
+  };
+
+  home.sessionVariables = {
+    XCURSOR_THEME = "Bibata-Modern-Ice";
+    XCURSOR_SIZE = "24";
   };
 
   xdg.userDirs = {

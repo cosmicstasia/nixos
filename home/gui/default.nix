@@ -21,6 +21,7 @@
     nerd-fonts.jetbrains-mono
     fira-code
     papirus-icon-theme
+    bibata-cursors
 
     # Screenshot annotation: Gradia app + Gradia Capture extension.
     gradia
