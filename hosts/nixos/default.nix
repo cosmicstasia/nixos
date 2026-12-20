@@ -17,6 +17,29 @@
   };
   services.btrfs.autoScrub.enable = true;
 
+  # Automatic Btrfs snapshots of / (stored on the @snapshots subvolume at
+  # /.snapshots): hourly timeline snapshots plus one on each boot.
+  services.snapper = {
+    snapshotRootOnBoot = true;
+    snapshotInterval = "hourly";
+    cleanupInterval = "1d";
+    persistentTimer = true;
+    configs.root = {
+      SUBVOLUME = "/";
+      FSTYPE = "btrfs";
+      ALLOW_USERS = [ "anastasia" ];
+      TIMELINE_CREATE = true;
+      TIMELINE_CLEANUP = true;
+      TIMELINE_LIMIT_HOURLY = 10;
+      TIMELINE_LIMIT_DAILY = 7;
+      TIMELINE_LIMIT_WEEKLY = 4;
+      TIMELINE_LIMIT_MONTHLY = 0;
+      TIMELINE_LIMIT_YEARLY = 0;
+      NUMBER_CLEANUP = true;
+      NUMBER_LIMIT = 10;
+    };
+  };
+
   # Run Steam on the NVIDIA dGPU by default (same env as `nvidia-offload`).
   programs.steam.package = pkgs.steam.override {
     extraEnv = {
