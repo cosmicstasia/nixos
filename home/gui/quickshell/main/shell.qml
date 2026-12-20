@@ -1,8 +1,9 @@
 //@ pragma IconTheme Papirus-Dark
 // Quickshell desktop shell (config "main", started by systemd). Each piece
 // lives in its own file next to this one:
-//   Bar           workspaces, window title, clock (+ Calendar), tray, volume,
-//                 network, bluetooth, Tailscale, battery, notifications, power
+//   Bar           NixOS menu, workspaces, window title, clock (+ Calendar),
+//                 tray, volume, network, bluetooth, Tailscale, battery,
+//                 notifications, power
 //   QuickSettings sliders + toggles (SUPER+C)
 //   NetworkMenu / BluetoothMenu / BatteryMenu / AudioMenu / TailscaleMenu
 //                 focused popup menus for each bar status item
@@ -22,6 +23,7 @@ import QtQuick
 
 ShellRoot {
     Bar {}
+    NixosMenu {}
     Calendar {}
     QuickSettings {}
     NetworkMenu {}

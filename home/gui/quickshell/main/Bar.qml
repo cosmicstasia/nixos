@@ -153,12 +153,23 @@ Scope {
                 enabled: Ui.caffeine
             }
 
-            // ---- left: tags + title --------------------------------------
+            // ---- left: NixOS menu, tags + title --------------------------
             Row {
                 anchors.left: parent.left
                 anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
+
+                Chip {
+                    id: nixosLogo
+                    color: Ui.detail === "nixos" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    Glyph {
+                        text: "\u{f313}"
+                        font.pixelSize: 16
+                        color: Ui.detail === "nixos" ? Theme.base0D : Theme.base05
+                    }
+                    onClicked: Ui.toggleDetail("nixos")
+                }
 
                 Repeater {
                     model: 9

@@ -10,6 +10,8 @@ PanelWindow {
 
     property string detailName: ""
     property int panelWidth: 360
+    // Left-aligned panels hang under the NixOS logo; the rest under their bar item.
+    property bool alignLeft: false
     readonly property bool opened: Ui.detail === detailName
     default property alias content: column.data
 
@@ -37,9 +39,8 @@ PanelWindow {
     Rectangle {
         id: card
         anchors.top: parent.top
-        anchors.right: parent.right
         anchors.topMargin: 42
-        anchors.rightMargin: 10
+        x: root.alignLeft ? 10 : root.width - width - 10
         width: Math.min(panelWidth, root.width - 20)
         height: column.implicitHeight + 32
         radius: 8
