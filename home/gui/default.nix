@@ -42,6 +42,9 @@
     # Zen Browser (from the zen-browser flake input).
     zenBrowser
 
+    # Weather app (replaces GNOME Weather).
+    mousam
+
     gnomeExtensions.appindicator
     gnomeExtensions.blur-my-shell
     gnomeExtensions.caffeine
