@@ -8,20 +8,27 @@ in
     maxGenerations = 10;
     # Don't allow editing kernel cmdline from the menu (init=/bin/sh).
     enableEditor = false;
-    # Monochrome black/white look to match the Hexagon Plymouth splash.
+    # Omarchy Tokyo Night look: scenic Omarchy wallpaper, translucent terminal
+    # background, Tokyo Night palette, NixOS branding (no Omarchy branding).
     style = {
-      wallpapers = [ ];
-      backdrop = "000000";
+      wallpapers = [ ../../wallpapers/omarchy/tokyo-night/0-swirl-buck.jpg ];
+      backdrop = "1a1b26";
       interface = {
         branding = "NixOS";
-        brandingColor = "FFFFFF";
-        helpColor = "888888";
-        helpColorBright = "FFFFFF";
+        brandingColor = "9ece6a";
+        helpColor = "9ece6a";
+        helpColorBright = "9ece6a";
       };
       graphicalTerminal = {
         enable = true;
-        foreground = "FFFFFF";
-        background = "000000";
+        foreground = "c0caf5";
+        brightForeground = "c0caf5";
+        background = "801a1b26";
+        brightBackground = "24283b";
+        palette = "15161e;f7768e;9ece6a;e0af68;7aa2f7;bb9af7;7dcfff;a9b1d6";
+        brightPalette = "414868;f7768e;9ece6a;e0af68;7aa2f7;bb9af7;7dcfff;c0caf5";
+        margin = 64;
+        marginGradient = 4;
       };
     };
   };

@@ -14,6 +14,7 @@
     ./wallpapers.nix
     ./theme.nix
     ./restic-tray.nix
+    ./opencode.nix
   ];
 
   dotfiles.gui = true;
