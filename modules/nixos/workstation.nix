@@ -44,6 +44,16 @@
   # Input.
   services.libinput.enable = true;
 
+  # Fingerprint auth (Goodix 27c6:63ac is supported by libfprint's goodixmoc).
+  # GDM / GNOME lock screen use their own gdm-fingerprint PAM stack; restrict
+  # the generic PAM integration to sudo and polkit.
+  services.fprintd = {
+    enable = true;
+    enablePam = false;
+  };
+  security.pam.services.sudo.fprintAuth = true;
+  security.pam.services.polkit-1.fprintAuth = true;
+
   # Printing.
   services.printing.enable = true;
 
