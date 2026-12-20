@@ -8,7 +8,28 @@
   nix = {
     settings = {
       experimental-features = [ "nix-command" "flakes" ];
-      auto-optimise-store = true;
+      # Hard-linking every new store path on write slows every build down.
+      # Dedupe weekly in the background instead.
+      auto-optimise-store = false;
+      max-jobs = "auto";
+      cores = 0;
+      # More parallel downloads and larger transfer buffers for faster
+      # substitutions on this 20-core box.
+      http-connections = 50;
+      max-substitution-jobs = 32;
+      download-buffer-size = 67108864;
+      substituters = [
+        "https://cache.nixos.org"
+        "https://nix-community.cachix.org"
+      ];
+      trusted-public-keys = [
+        "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+      ];
+    };
+    optimise = {
+      automatic = true;
+      dates = [ "Sun 03:45" ];
     };
     gc = {
       automatic = true;
