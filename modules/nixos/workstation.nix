@@ -1,4 +1,4 @@
-{ lib, pkgs, user, ... }:
+{ config, lib, pkgs, user, ... }:
 let
   jbConsoleFont = pkgs.callPackage ../../pkgs/jetbrains-mono-console-font.nix { };
 in
@@ -81,11 +81,19 @@ in
   # Electron/Chromium apps run as native Wayland clients.
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
-  # Secret Service unlocked by the login password; hyprlock needs PAM too.
+  # Secret Service unlocked by the login password.
   services.gnome.gnome-keyring.enable = true;
   security.pam.services.greetd.enableGnomeKeyring = true;
-  security.pam.services.hyprlock = { };
   programs.seahorse.enable = true;
+
+  # PAM configs for the Quickshell lock screen (pam_start_confdir reads its
+  # own directory, so fingerprint and password are separate conversations).
+  environment.etc."quickshell/lock-pam/fingerprint.conf".text = ''
+    auth required ${config.services.fprintd.package}/lib/security/pam_fprintd.so max-tries=1 timeout=20
+  '';
+  environment.etc."quickshell/lock-pam/password.conf".text = ''
+    auth required ${pkgs.linux-pam}/lib/security/pam_unix.so
+  '';
   services.udisks2.enable = true;
 
   # Default terminal for apps / xdg-terminal-exec.

@@ -1,0 +1,516 @@
+// Full-screen lock surface (one per monitor). A blurred wallpaper under a
+// glassy card, a live clock, a pulsing fingerprint scanner and a password
+// fallback. Colours follow the active theme palette.
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Io
+
+Item {
+    id: root
+
+    required property LockContext context
+
+    readonly property color accent: Theme.base0D
+    readonly property color ok: Theme.base0B
+    readonly property color bad: Theme.base08
+    readonly property bool fpSuccess: context.fpStatus === "success"
+    readonly property bool fpFailed: context.fpStatus === "failed"
+    readonly property bool fpBusy: context.fpStatus === "ready" || context.fpStatus === "scanning"
+    readonly property color fpColor: fpSuccess ? ok : fpFailed ? bad
+        : context.fpStatus === "unavailable" ? Theme.base03 : accent
+
+    property string wallpaper: ""
+    property real intro: 0
+
+    function tint(color, alpha) {
+        return Qt.rgba(color.r, color.g, color.b, alpha);
+    }
+
+    function greetingFor(h) {
+        if (h < 5)
+            return "Good night";
+        if (h < 12)
+            return "Good morning";
+        if (h < 18)
+            return "Good afternoon";
+        return "Good evening";
+    }
+
+    function cap(s) {
+        return s && s.length > 0 ? s[0].toUpperCase() + s.slice(1) : "";
+    }
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+    }
+
+    FileView {
+        id: wallpaperFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/themes/wallpaper"
+        printErrors: false
+        onLoaded: {
+            const p = text().trim();
+            if (p.length > 0)
+                root.wallpaper = p;
+        }
+    }
+
+    Component.onCompleted: introAnim.start()
+
+    ParallelAnimation {
+        id: introAnim
+        NumberAnimation {
+            target: root
+            property: "intro"
+            from: 0
+            to: 1
+            duration: 650
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    // ---- background ------------------------------------------------------
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.lighter(Theme.base00, 1.18) }
+            GradientStop { position: 0.55; color: Theme.base00 }
+            GradientStop { position: 1; color: Qt.darker(Theme.base00, 1.35) }
+        }
+    }
+
+    Image {
+        id: wallpaperImage
+        anchors.fill: parent
+        fillMode: Image.PreserveAspectCrop
+        source: root.wallpaper.length > 0 ? "file://" + root.wallpaper : ""
+        visible: false
+        asynchronous: true
+        cache: false
+    }
+
+    MultiEffect {
+        anchors.fill: parent
+        source: wallpaperImage
+        visible: wallpaperImage.status === Image.Ready
+        transformOrigin: Item.Center
+        scale: 1.08 + 0.04 * (1 - root.intro)
+        blurEnabled: true
+        blur: 1.0
+        blurMax: 96
+        saturation: 0.85
+        brightness: 0.55
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.22) }
+            GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.36) }
+            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.72) }
+        }
+    }
+
+    // Soft drifting glows add a little colour and motion to the backdrop.
+    Rectangle {
+        width: 520
+        height: 520
+        radius: 260
+        x: -180
+        y: root.height - 390
+        color: Theme.base0D
+        opacity: 0.10
+        SequentialAnimation on opacity {
+            loops: Animation.Infinite
+            NumberAnimation { to: 0.17; duration: 7000; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.08; duration: 7000; easing.type: Easing.InOutSine }
+        }
+    }
+    Rectangle {
+        width: 440
+        height: 440
+        radius: 220
+        x: root.width - 260
+        y: -140
+        color: Theme.base0E
+        opacity: 0.09
+        SequentialAnimation on opacity {
+            loops: Animation.Infinite
+            NumberAnimation { to: 0.16; duration: 8500; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.07; duration: 8500; easing.type: Easing.InOutSine }
+        }
+    }
+
+    // ---- clock -----------------------------------------------------------
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: Math.max(56, root.height * 0.12)
+        spacing: 6
+        opacity: root.intro
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: Qt.formatDateTime(clock.date, "HH:mm")
+            color: Theme.base05
+            font.family: Theme.font
+            font.pixelSize: Math.min(128, Math.max(84, root.height * 0.125))
+            font.weight: Font.Light
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: Qt.formatDateTime(clock.date, "dddd, d MMMM").toUpperCase()
+            color: root.tint(Theme.base05, 0.72)
+            font.family: Theme.font
+            font.pixelSize: 16
+            font.letterSpacing: 3
+        }
+    }
+
+    // ---- unlock card -----------------------------------------------------
+    Rectangle {
+        id: card
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: Math.max(76, root.height * 0.10)
+        width: Math.min(440, root.width - 48)
+        height: cardColumn.implicitHeight + 56
+        radius: 28
+        color: root.tint(Theme.base00, 0.72)
+        border.width: 1
+        border.color: root.tint(root.accent, 0.45)
+        opacity: root.intro
+        scale: 0.96 + 0.04 * root.intro
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.topMargin: 1
+            anchors.leftMargin: 44
+            anchors.rightMargin: 44
+            height: 1
+            color: root.tint(Theme.base05, 0.22)
+        }
+
+        Column {
+            id: cardColumn
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: 28
+            width: parent.width - 56
+            spacing: 14
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: root.greetingFor(clock.date.getHours()) + ", " + root.cap(Quickshell.env("USER"))
+                color: root.tint(Theme.base05, 0.8)
+                font.family: Theme.font
+                font.pixelSize: 13
+                font.letterSpacing: 0.5
+            }
+
+            // Fingerprint scanner: pulsing rings while active, a green burst
+            // on success and a red shake on a failed scan.
+            Item {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 132
+                height: 132
+
+                Repeater {
+                    model: 2
+
+                    Rectangle {
+                        id: pulseRing
+                        required property int index
+                        anchors.centerIn: parent
+                        width: 92
+                        height: 92
+                        radius: 46
+                        color: "transparent"
+                        border.width: 2
+                        border.color: root.fpColor
+                        scale: 0.74
+                        opacity: 0
+
+                        SequentialAnimation {
+                            running: root.fpBusy
+                            loops: Animation.Infinite
+                            PauseAnimation { duration: pulseRing.index * 850 }
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    target: pulseRing
+                                    property: "scale"
+                                    from: 0.74
+                                    to: 1.55
+                                    duration: 1700
+                                    easing.type: Easing.OutCubic
+                                }
+                                NumberAnimation {
+                                    target: pulseRing
+                                    property: "opacity"
+                                    from: 0.5
+                                    to: 0
+                                    duration: 1700
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: burstRing
+                    anchors.centerIn: parent
+                    width: 92
+                    height: 92
+                    radius: 46
+                    color: "transparent"
+                    border.width: 3
+                    border.color: root.ok
+                    opacity: 0
+                    scale: 0.9
+                }
+
+                SequentialAnimation {
+                    id: successBurst
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: burstRing
+                            property: "scale"
+                            from: 0.9
+                            to: 2.3
+                            duration: 550
+                            easing.type: Easing.OutCubic
+                        }
+                        NumberAnimation {
+                            target: burstRing
+                            property: "opacity"
+                            from: 0.85
+                            to: 0
+                            duration: 550
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                Item {
+                    anchors.centerIn: parent
+                    width: 92
+                    height: 92
+                    transform: Translate { id: fpShift; x: 0 }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 46
+                        color: root.tint(root.fpColor, 0.16)
+                        border.width: 2
+                        border.color: root.tint(root.fpColor, 0.85)
+                        Behavior on color { ColorAnimation { duration: 220 } }
+                        Behavior on border.color { ColorAnimation { duration: 220 } }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u{f0237}"
+                        color: root.fpColor
+                        font.family: Theme.font
+                        font.pixelSize: 40
+                        transformOrigin: Item.Center
+                        Behavior on color { ColorAnimation { duration: 220 } }
+
+                        SequentialAnimation on scale {
+                            running: root.fpBusy
+                            loops: Animation.Infinite
+                            NumberAnimation {
+                                from: 1.0
+                                to: 1.08
+                                duration: 1100
+                                easing.type: Easing.InOutSine
+                            }
+                            NumberAnimation {
+                                from: 1.08
+                                to: 1.0
+                                duration: 1100
+                                easing.type: Easing.InOutSine
+                            }
+                        }
+                    }
+                }
+
+                SequentialAnimation {
+                    id: failShake
+                    NumberAnimation { target: fpShift; property: "x"; from: 0; to: -7; duration: 55 }
+                    NumberAnimation { target: fpShift; property: "x"; from: -7; to: 7; duration: 80 }
+                    NumberAnimation { target: fpShift; property: "x"; from: 7; to: -5; duration: 80 }
+                    NumberAnimation { target: fpShift; property: "x"; from: -5; to: 4; duration: 80 }
+                    NumberAnimation { target: fpShift; property: "x"; from: 4; to: 0; duration: 60 }
+                }
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: {
+                    if (root.fpSuccess)
+                        return "Unlocked";
+                    switch (root.context.fpStatus) {
+                    case "unavailable":
+                        return "Use your password";
+                    case "failed":
+                        return "Not recognized — try again";
+                    case "scanning":
+                        return "Scanning fingerprint…";
+                    default:
+                        return "Touch the fingerprint sensor";
+                    }
+                }
+                color: root.fpSuccess ? root.ok : root.fpFailed ? root.bad : Theme.base05
+                font.family: Theme.font
+                font.pixelSize: 13
+                font.bold: root.fpSuccess
+                Behavior on color { ColorAnimation { duration: 200 } }
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 54
+                    height: 1
+                    color: root.tint(Theme.base05, 0.18)
+                }
+                Text {
+                    text: "or type your password"
+                    color: Theme.base04
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                    font.letterSpacing: 0.5
+                }
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 54
+                    height: 1
+                    color: root.tint(Theme.base05, 0.18)
+                }
+            }
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                height: 48
+                radius: 24
+                color: root.tint(Theme.base01, 0.78)
+                border.width: passwordInput.activeFocus ? 2 : 1
+                border.color: root.context.passwordError.length > 0 ? root.bad
+                    : passwordInput.activeFocus ? root.accent : root.tint(Theme.base05, 0.25)
+                Behavior on border.color { ColorAnimation { duration: 180 } }
+
+                TextInput {
+                    id: passwordInput
+                    anchors.fill: parent
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.base05
+                    selectionColor: root.tint(root.accent, 0.35)
+                    selectedTextColor: Theme.base05
+                    font.family: Theme.font
+                    font.pixelSize: 14
+                    echoMode: TextInput.Password
+                    passwordCharacter: "•"
+                    inputMethodHints: Qt.ImhSensitiveData
+                    readOnly: root.context.passwordBusy || root.context.unlocking
+                    focus: true
+                    activeFocusOnPress: true
+                    onTextChanged: {
+                        if (text !== root.context.password)
+                            root.context.password = text;
+                    }
+                    onAccepted: root.context.submitPassword()
+                    Keys.onEscapePressed: root.context.clearPassword()
+                    Component.onCompleted: forceActiveFocus()
+                }
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: passwordInput.text.length === 0
+                    text: root.context.passwordError.length > 0 ? root.context.passwordError : "Password"
+                    color: root.context.passwordError.length > 0 ? root.bad : Theme.base04
+                    font.family: Theme.font
+                    font.pixelSize: 13
+                    Behavior on color { ColorAnimation { duration: 180 } }
+                }
+
+                Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.context.passwordBusy
+                    text: "Checking…"
+                    color: Theme.base04
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                }
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: root.context.passwordBusy ? "Verifying password…"
+                    : root.context.passwordError.length > 0 ? "Try again or use your fingerprint"
+                    : "Press Enter to unlock"
+                color: root.context.passwordError.length > 0 ? root.bad : root.tint(Theme.base05, 0.45)
+                font.family: Theme.font
+                font.pixelSize: 11
+                Behavior on color { ColorAnimation { duration: 180 } }
+            }
+        }
+    }
+
+    // Clicking anywhere outside the field brings keyboard focus back to it.
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onClicked: passwordInput.forceActiveFocus()
+    }
+
+    // Fade to the theme background while unlocking.
+    Rectangle {
+        anchors.fill: parent
+        z: 10
+        color: Theme.base00
+        opacity: root.context.unlocking ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation { duration: 340; easing.type: Easing.InOutQuad }
+        }
+    }
+
+    Connections {
+        target: root.context
+
+        function onFpStatusChanged() {
+            if (root.context.fpStatus === "success")
+                successBurst.restart();
+            else if (root.context.fpStatus === "failed")
+                failShake.restart();
+        }
+
+        function onPasswordChanged() {
+            if (passwordInput.text !== root.context.password)
+                passwordInput.text = root.context.password;
+        }
+
+        function onPasswordBusyChanged() {
+            if (!root.context.passwordBusy && !root.context.unlocking)
+                passwordInput.forceActiveFocus();
+        }
+    }
+}

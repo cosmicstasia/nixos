@@ -4,7 +4,7 @@ let
   ghostty = "${pkgs.ghostty}/bin/ghostty";
   nautilus = "${pkgs.nautilus}/bin/nautilus";
   qs = "${pkgs.quickshell}/bin/qs";
-  hyprlock = "${pkgs.hyprlock}/bin/hyprlock";
+  lockScreen = "${pkgs.callPackage ../../pkgs/lock-screen.nix { }}/bin/lock-screen";
   screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { }}/bin/screenshot";
   screenrec = "${pkgs.callPackage ../../pkgs/screenrec.nix { }}/bin/screenrec";
   podman-tui = "${pkgs.podman-tui}/bin/podman-tui";
@@ -124,7 +124,7 @@ in
       hl.bind(mod .. " + W", hl.dsp.window.close())
       hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
       hl.bind(mod .. " + T", hl.dsp.window.float({ action = "toggle" }))
-      hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("${hyprlock}"))
+      hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("${lockScreen}"))
       hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("${qs} -c main ipc call power toggle"))
       hl.bind(mod .. " + SHIFT + Q", hl.dsp.exit())
       hl.bind("PRINT", hl.dsp.exec_cmd("${screenshot} edit"))

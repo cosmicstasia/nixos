@@ -1,7 +1,7 @@
 # Wayland desktop session services for Hyprland.
 { config, lib, pkgs, ... }:
 let
-  lock = "${pkgs.procps}/bin/pidof hyprlock || ${pkgs.hyprlock}/bin/hyprlock";
+  lock = "${pkgs.callPackage ../../pkgs/lock-screen.nix { }}/bin/lock-screen";
   wlopmExe = "${pkgs.wlopm}/bin/wlopm";
   screenshot = pkgs.callPackage ../../pkgs/screenshot.nix { };
   screenrec = pkgs.callPackage ../../pkgs/screenrec.nix { };
@@ -23,6 +23,8 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         lock_cmd = lock;
         before_sleep_cmd = "${pkgs.systemd}/bin/loginctl lock-session";
         after_sleep_cmd = "${wlopmExe} --on '*'";
+        # Wait until the Wayland session is actually locked before sleeping.
+        inhibit_sleep = 3;
       };
       listener = [
         {

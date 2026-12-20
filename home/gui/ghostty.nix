@@ -1,6 +1,5 @@
-# Ghostty, set up to look native on GNOME: client-side Adwaita titlebar,
-# Adwaita colours that follow the GNOME light/dark preference, the GNOME
-# monospace font (Adwaita Mono 11), and GNOME-style tabs in the headerbar.
+# Ghostty, borderless on Hyprland (no titlebar, no client-side decoration),
+# with the dynamic theme engine palette and JetBrains Mono.
 # - NixOS: package from nixpkgs.
 # - macOS: the app comes from the Homebrew cask (package = null); her Mac
 #   look (14pt, 0.90 opacity) is set here.
@@ -22,6 +21,8 @@ in
     settings = {
       command = "${zsh} --login";
       confirm-close-surface = false;
+      # No titlebar or window border; Hyprland draws only its own 2px border.
+      window-decoration = "none";
       # Tight, even padding that doesn't eat half the window on HiDPI.
       window-padding-x = 1;
       window-padding-y = 1;
@@ -44,19 +45,11 @@ in
     // (
       if darwin then
         {
-          window-decoration = "auto";
           font-size = 14;
           background-opacity = 0.9;
         }
       else
         {
-          # GNOME uses client-side Adwaita decorations; "server" is not
-          # supported by mutter.
-          window-decoration = "client";
-          # Tabs live in the headerbar, the way GNOME Console does it.
-          gtk-titlebar-style = "tabs";
-          gtk-tabs-location = "top";
-          gtk-wide-tabs = true;
           # Fallback palette; the theme engine's palette overrides it via
           # config-file when present.
           theme = "light:Adwaita,dark:Adwaita Dark";
