@@ -1,5 +1,5 @@
 # Desktop home: terminals, GUI apps, editor GUIs.
-{ pkgs, ... }:
+{ pkgs, zenBrowser, ... }:
 {
   imports = [
     ../options.nix
@@ -28,6 +28,9 @@
 
     # T3 Code desktop app + `t3` CLI.
     t3code
+
+    # Zen Browser (from the zen-browser flake input).
+    zenBrowser
 
     gnomeExtensions.appindicator
     gnomeExtensions.blur-my-shell

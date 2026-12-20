@@ -7,9 +7,13 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    zen-browser = {
+      url = "github:0xc000022070/zen-browser-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, ... }:
     let
       lib = nixpkgs.lib;
       user = {
@@ -43,7 +47,10 @@
                 useGlobalPkgs = true;
                 useUserPackages = true;
                 backupFileExtension = "pre-nix";
-                extraSpecialArgs = { inherit user; };
+                extraSpecialArgs = {
+                  inherit user;
+                  zenBrowser = zen-browser.packages.${system}.default;
+                };
                 users.${user.name} = {
                   imports = [
                     ./home/cli
