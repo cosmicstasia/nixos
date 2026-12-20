@@ -2,6 +2,7 @@
 {
   imports = [
     ./hardware-configuration.nix
+    ../../modules/nixos/nvidia.nix
   ];
 
   # Host-specific overrides go here.
