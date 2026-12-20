@@ -23,12 +23,17 @@ in
     enable = true;
     lfs.enable = true;
     settings = {
-      user.name = cfg.user.fullName;
-      user.email = cfg.user.email;
+      user =
+        {
+          name = cfg.user.fullName;
+          email = cfg.user.email;
+        }
+        // lib.optionalAttrs signing {
+          signingkey = cfg.gitSigningKeyFile;
+        };
       init.defaultBranch = "main";
     }
     // lib.optionalAttrs signing {
-      user.signingkey = cfg.gitSigningKeyFile;
       gpg.format = "ssh";
       "gpg \"ssh\"".allowedSignersFile = "~/.config/git/allowed_signers";
       commit.gpgsign = true;
