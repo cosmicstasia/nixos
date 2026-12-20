@@ -1,8 +1,7 @@
-// Full-screen lock surface (one per monitor). A blurred wallpaper under a
-// glassy card, a live clock, a pulsing fingerprint scanner and a password
-// fallback. Colours follow the active theme palette.
+// Full-screen lock surface (one per monitor). The active wallpaper under a
+// translucent theme wash and glassy card, a live clock, a pulsing fingerprint
+// scanner and a password fallback. Colours follow the active theme palette.
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 
@@ -86,30 +85,25 @@ Item {
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
         source: root.wallpaper.length > 0 ? "file://" + root.wallpaper : ""
-        visible: false
         asynchronous: true
         cache: false
-    }
-
-    MultiEffect {
-        anchors.fill: parent
-        source: wallpaperImage
-        visible: wallpaperImage.status === Image.Ready
         transformOrigin: Item.Center
-        scale: 1.08 + 0.04 * (1 - root.intro)
-        blurEnabled: true
-        blur: 1.0
-        blurMax: 96
-        saturation: 0.85
-        brightness: 0.55
+        scale: 1.04 + 0.04 * (1 - root.intro)
+        opacity: wallpaperImage.status === Image.Ready ? 1 : 0
     }
 
+    // Translucent theme-coloured wash over the wallpaper; a little extra
+    // darkening at the bottom keeps the card readable on bright wallpapers.
+    Rectangle {
+        anchors.fill: parent
+        color: root.tint(Theme.base00, 0.34)
+    }
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.22) }
-            GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.36) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.72) }
+            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.0) }
+            GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.08) }
+            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.42) }
         }
     }
 
@@ -121,11 +115,11 @@ Item {
         x: -180
         y: root.height - 390
         color: Theme.base0D
-        opacity: 0.10
+        opacity: 0.06
         SequentialAnimation on opacity {
             loops: Animation.Infinite
-            NumberAnimation { to: 0.17; duration: 7000; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 0.08; duration: 7000; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.11; duration: 7000; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.05; duration: 7000; easing.type: Easing.InOutSine }
         }
     }
     Rectangle {
@@ -135,11 +129,11 @@ Item {
         x: root.width - 260
         y: -140
         color: Theme.base0E
-        opacity: 0.09
+        opacity: 0.06
         SequentialAnimation on opacity {
             loops: Animation.Infinite
-            NumberAnimation { to: 0.16; duration: 8500; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 0.07; duration: 8500; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.11; duration: 8500; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.05; duration: 8500; easing.type: Easing.InOutSine }
         }
     }
 
@@ -178,7 +172,7 @@ Item {
         width: Math.min(440, root.width - 48)
         height: cardColumn.implicitHeight + 56
         radius: 28
-        color: root.tint(Theme.base00, 0.72)
+        color: root.tint(Theme.base00, 0.62)
         border.width: 1
         border.color: root.tint(root.accent, 0.45)
         opacity: root.intro
