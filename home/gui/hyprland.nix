@@ -124,6 +124,7 @@ in
 
       -- Apps and shell
       hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd("${ghostty}"))
+      hl.bind(mod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("zen-beta"))
       hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("${qs} -c main ipc call launcher toggle"))
       hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("${qs} -c main ipc call launcher clipboard"))
       hl.bind(mod .. " + SLASH", hl.dsp.exec_cmd("${qs} -c main ipc call cheatsheet toggle"))

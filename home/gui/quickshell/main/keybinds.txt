@@ -1,5 +1,6 @@
 Apps and shell
   SUPER+Return               Terminal
+  SUPER+Shift+Return         Default browser
   SUPER+Space                App launcher
   SUPER+Shift+V              Clipboard history
   SUPER+Slash                This cheat sheet
