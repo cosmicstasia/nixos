@@ -43,6 +43,7 @@
     gnomeExtensions.logo-menu
     gnomeExtensions.tiling-shell
     gnomeExtensions.tailscale-qs
+    (callPackage ../../pkgs/quickshell-hide.nix { })
   ];
 
   dconf.settings = {
@@ -58,6 +59,7 @@
         "logomenu@aryan_k"
         "tilingshell@ferrarodomenico.com"
         "tailscale-gnome-qs@tailscale-qs.github.io"
+        "quickshell-hide@anastasia.local"
       ];
     };
 
@@ -78,7 +80,8 @@
       apply-custom-theme = true;
     };
 
-    # Quickshell launcher (Ctrl+Space).
+    # Quickshell launcher (Super+Space; GNOME's input-source switcher is
+    # unbound below so it doesn't fight for the shortcut).
     "org/gnome/settings-daemon/plugins/media-keys" = {
       custom-keybindings = [
         "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/quickshell-launcher/"
@@ -87,7 +90,10 @@
     "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/quickshell-launcher" = {
       name = "Quickshell Launcher";
       command = "${pkgs.quickshell}/bin/qs -c launcher ipc call launcher toggle";
-      binding = "<Control>space";
+      binding = "<Super>space";
+    };
+    "org/gnome/desktop/wm/keybindings" = {
+      switch-input-source = [ ];
     };
 
     # Blur the GNOME calendar and quick settings popovers (Blur My Shell's

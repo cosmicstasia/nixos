@@ -26,6 +26,7 @@ in
       Environment = [
         "QT_QPA_PLATFORM=wayland"
         "QT_WAYLAND_DISABLE_WINDOWDECORATION=1"
+        "QS_APP_ID=quickshell-launcher"
       ];
     };
     Install.WantedBy = [ "graphical-session.target" ];
