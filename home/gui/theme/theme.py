@@ -661,7 +661,9 @@ def apply_theme(name, data, mini, starship_template, reload_apps=True):
         )
         run(["hyprctl", "reload"])
         if wallpaper is not None and os.environ.get("WAYLAND_DISPLAY"):
+            # The wrapped binary's comm is ".swaybg-wrapped".
             run(["pkill", "-x", "swaybg"])
+            run(["pkill", "-x", ".swaybg-wrapped"])
             try:
                 subprocess.Popen(
                     ["swaybg", "-m", "fill", "-i", str(wallpaper)],

@@ -11,7 +11,7 @@ in
     # Tokyo Night look: scenic wallpaper, translucent terminal background,
     # Tokyo Night palette, NixOS branding.
     style = {
-      wallpapers = [ ../../wallpapers/tokyo-night/0-swirl-buck.jpg ];
+      wallpapers = [ ../../wallpapers/tokyo-night/0-beach-tokyo-night.jpg ];
       backdrop = "1a1b26";
       interface = {
         branding = "NixOS";
