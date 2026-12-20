@@ -97,6 +97,18 @@ in
         animations = {
           enabled = true,
         },
+        gestures = {
+          workspace_swipe_distance = 300,
+          workspace_swipe_invert = true,
+          workspace_swipe_cancel_ratio = 0.5,
+          workspace_swipe_create_new = true,
+          workspace_swipe_direction_lock = true,
+          workspace_swipe_direction_lock_threshold = 10,
+          workspace_swipe_min_speed_to_force = 30,
+          workspace_swipe_forever = false,
+          workspace_swipe_use_r = false,
+          close_max_timeout = 1000,
+        },
       })
 
       hl.curve("easeOut", { type = "bezier", points = { { 0.16, 1 }, { 0.3, 1 } } })
@@ -167,6 +179,51 @@ in
       -- Mouse
       hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
       hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+      -- Touchpad gestures
+      -- 3-finger horizontal: 1:1 workspace swipe.
+      hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+      -- 3-finger up/down: launcher / quick settings.
+      hl.gesture({
+        fingers = 3,
+        direction = "up",
+        action = function()
+          hl.dispatch(hl.dsp.exec_cmd("${qs} -c main ipc call launcher toggle"))
+        end,
+      })
+      hl.gesture({
+        fingers = 3,
+        direction = "down",
+        action = function()
+          hl.dispatch(hl.dsp.exec_cmd("${qs} -c main ipc call quicksettings toggle"))
+        end,
+      })
+      -- 4-finger horizontal: carry the active window to the neighbour workspace.
+      hl.gesture({
+        fingers = 4,
+        direction = "left",
+        action = function()
+          hl.dispatch(hl.dsp.window.move({ workspace = "r-1" }))
+        end,
+      })
+      hl.gesture({
+        fingers = 4,
+        direction = "right",
+        action = function()
+          hl.dispatch(hl.dsp.window.move({ workspace = "r+1" }))
+        end,
+      })
+      -- 4-finger vertical: fullscreen down, float/tile up (both animate live).
+      hl.gesture({ fingers = 4, direction = "down", action = "fullscreen" })
+      hl.gesture({ fingers = 4, direction = "up", action = "float", mode = "toggle" })
+      -- 4-finger pinch: live cursor zoom anchored at the pointer.
+      hl.gesture({
+        fingers = 4,
+        direction = "pinch",
+        action = "cursor_zoom",
+        zoom_level = 1,
+        mode = "live",
+      })
 
       -- Media and brightness keys
       hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
