@@ -42,13 +42,6 @@
     gnomeExtensions.logo-menu
     gnomeExtensions.tiling-shell
     gnomeExtensions.tailscale-qs
-    # Spotlight v15 still sets St.BoxLayout's `vertical`, removed in GNOME 51.
-    (gnomeExtensions.spotlight.overrideAttrs (old: {
-      postPatch = (old.postPatch or "") + ''
-        substituteInPlace lib/popup/widget/spotlightPopup.js \
-          --replace-fail "vertical: true," "orientation: Clutter.Orientation.VERTICAL,"
-      '';
-    }))
   ];
 
   dconf.settings = {
@@ -64,7 +57,6 @@
         "logomenu@aryan_k"
         "tilingshell@ferrarodomenico.com"
         "tailscale-gnome-qs@tailscale-qs.github.io"
-        "spotlight@nin"
       ];
     };
 
