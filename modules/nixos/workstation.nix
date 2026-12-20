@@ -1,7 +1,11 @@
 { lib, pkgs, user, ... }:
 {
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.systemd-boot.configurationLimit = 10;
+  boot.loader.limine = {
+    enable = true;
+    maxGenerations = 10;
+    # Don't allow editing kernel cmdline from the menu (init=/bin/sh).
+    enableEditor = false;
+  };
   boot.loader.efi.canTouchEfiVariables = true;
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
