@@ -1,13 +1,21 @@
 Apps and shell
   SUPER+Return               Terminal
   SUPER+Shift+Return         Default browser
-  SUPER+Space                App launcher
+  SUPER+Space                App launcher / root search
   SUPER+Shift+V              Clipboard history
   SUPER+Slash                This cheat sheet
   SUPER+Ctrl+T               Theme picker
   SUPER+C                    Quick settings
   SUPER+N                    Notification centre
   SUPER+Shift+N              Do not disturb
+
+Launcher (while open)
+  Ctrl+K                     Action panel for selected result
+  Ctrl+Shift+F               Pin / unpin selected result
+  Ctrl+Shift+C               Copy selected result
+  Ctrl+1…9                   Quick-pick result
+  PageUp / PageDown          Jump through results
+  ↑ on empty search          Recall last search
 
 Windows and session
   SUPER+W                    Close window
