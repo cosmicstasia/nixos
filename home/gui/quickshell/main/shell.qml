@@ -1,0 +1,34 @@
+//@ pragma IconTheme Papirus-Dark
+// Quickshell desktop shell (config "main", started by systemd). Each piece
+// lives in its own file next to this one:
+//   Bar           workspaces, window title, clock (+ Calendar), tray, volume,
+//                 network, bluetooth, battery, power button
+//   QuickSettings sliders + toggles (SUPER+C)
+//   Launcher      apps (SUPER+Space), clipboard history (SUPER+Shift+V),
+//                 theme picker (SUPER+Ctrl+T)
+//   Notifications popups, top right; history in NotificationCenter (SUPER+N)
+//   Osd           volume / brightness
+//   PolkitDialog  admin password prompts
+//   PowerMenu     lock / suspend / log out / reboot / shut down
+//   Cheatsheet    keybinds (SUPER+/)
+//   Welcome       first-login card with the essential keys (once)
+//   BatteryWatch  low-battery notifications (15%, critical at 5%)
+// Colours come from Theme.qml (the active theme's base16 palette):
+// base00 = background, base05 = text, base0D = accent, base08 = alert...
+import Quickshell
+import QtQuick
+
+ShellRoot {
+    Bar {}
+    Calendar {}
+    QuickSettings {}
+    Launcher {}
+    Notifications {}
+    NotificationCenter {}
+    Osd {}
+    PolkitDialog {}
+    PowerMenu {}
+    Cheatsheet {}
+    Welcome {}
+    BatteryWatch {}
+}

@@ -48,19 +48,47 @@ in
 
   networking.networkmanager.enable = true;
 
-  # Desktop: GNOME on GDM (Wayland).
-  services.displayManager.gdm.enable = true;
-  services.desktopManager.gnome.enable = true;
-  services.displayManager.defaultSession = "gnome";
+  # Desktop: Hyprland (Wayland tiling compositor) with greetd/tuigreet login.
+  programs.hyprland = {
+    enable = true;
+    xwayland.enable = true;
+    withUWSM = false;
+  };
+  services.greetd = {
+    enable = true;
+    settings.default_session.command = lib.concatStringsSep " " [
+      "${pkgs.tuigreet}/bin/tuigreet"
+      "--time"
+      "--remember"
+      "--asterisks"
+      "--cmd"
+      "start-hyprland"
+      "--theme"
+      "'border=magenta;title=blue;greet=blue;prompt=magenta;input=white;time=blue;action=blue;button=magenta'"
+    ];
+  };
 
-  # GNOME Weather is replaced by Mousam, and GNOME Extensions by Extension
-  # Manager (both installed via Home Manager).
-  environment.gnome.excludePackages = with pkgs; [
-    gnome-weather
-    gnome-extensions-app
-  ];
+  # Portals for Hyprland: screenshots/screen sharing + GTK file pickers.
+  xdg.portal = {
+    enable = true;
+    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+    config.common.default = [
+      "hyprland"
+      "gtk"
+    ];
+  };
 
-  # Default terminal for GNOME apps / xdg-terminal-exec.
+  # Electron/Chromium apps run as native Wayland clients.
+  environment.sessionVariables.NIXOS_OZONE_WL = "1";
+
+  # Secret Service unlocked by the login password; hyprlock needs PAM too.
+  services.gnome.gnome-keyring.enable = true;
+  security.pam.services.greetd.enableGnomeKeyring = true;
+  security.pam.services.hyprlock = { };
+  programs.seahorse.enable = true;
+  services.udisks2.enable = true;
+
+  # Default terminal for apps / xdg-terminal-exec.
   xdg.terminal-exec = {
     enable = true;
     settings.default = [ "com.mitchellh.ghostty.desktop" ];
@@ -130,8 +158,7 @@ in
   services.libinput.enable = true;
 
   # Fingerprint auth (Goodix 27c6:63ac is supported by libfprint's goodixmoc).
-  # GDM / GNOME lock screen use their own gdm-fingerprint PAM stack; restrict
-  # the generic PAM integration to sudo and polkit.
+  # Use it for sudo and polkit prompts.
   services.fprintd = {
     enable = true;
     enablePam = false;
@@ -153,13 +180,13 @@ in
   security.polkit.enable = true;
 
   programs.dconf.enable = true;
+  services.gvfs.enable = true;
 
   environment.systemPackages = with pkgs; [
     neovim
     ghostty
     btop
     fastfetch
-    gnome-tweaks
     dconf-editor
     opencode
     firefox

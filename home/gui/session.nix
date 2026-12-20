@@ -1,30 +1,62 @@
-# Desktop session defaults for GNOME.
-{ config, pkgs, lib, ... }:
-{
-  dconf.settings."org/gnome/desktop/interface" = {
-    # GNOME/libadwaita apps follow dark preference.
-    color-scheme =
-      if (config.stylix.polarity or "dark") == "light" then "prefer-light" else "prefer-dark";
-    icon-theme = if (config.stylix.polarity or "dark") == "light" then "Papirus-Light" else "Papirus-Dark";
-    cursor-theme = "Bibata-Modern-Ice";
-    cursor-size = 24;
+# Wayland desktop session services for Hyprland.
+{ config, lib, pkgs, ... }:
+let
+  lock = "${pkgs.procps}/bin/pidof hyprlock || ${pkgs.hyprlock}/bin/hyprlock";
+  wlopmExe = "${pkgs.wlopm}/bin/wlopm";
+  screenshot = pkgs.callPackage ../../pkgs/screenshot.nix { };
+  screenrec = pkgs.callPackage ../../pkgs/screenrec.nix { };
+in
+lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+  # Clipboard history (SUPER+SHIFT+V opens it in the launcher).
+  services.cliphist = {
+    enable = true;
+    allowImages = true;
   };
 
-  home.sessionVariables = {
-    XCURSOR_THEME = "Bibata-Modern-Ice";
-    XCURSOR_SIZE = "24";
+  # Idle: lock after 5 min, screens off after 6, suspend after 30. Always
+  # lock before sleep (lid close included).
+  services.hypridle = {
+    enable = true;
+    systemdTarget = "hyprland-session.target";
+    settings = {
+      general = {
+        lock_cmd = lock;
+        before_sleep_cmd = "${pkgs.systemd}/bin/loginctl lock-session";
+        after_sleep_cmd = "${wlopmExe} --on '*'";
+      };
+      listener = [
+        {
+          timeout = 300;
+          on-timeout = "${pkgs.systemd}/bin/loginctl lock-session";
+        }
+        {
+          timeout = 360;
+          on-timeout = "${wlopmExe} --off '*'";
+          on-resume = "${wlopmExe} --on '*'";
+        }
+        {
+          timeout = 1800;
+          on-timeout = "${pkgs.systemd}/bin/systemctl suspend";
+        }
+      ];
+    };
   };
-
-  # Center new windows, so the Quickshell launcher opens mid-screen.
-  dconf.settings."org/gnome/mutter".center-new-windows = true;
 
   # Night light in the evening.
-  dconf.settings."org/gnome/settings-daemon/plugins/color" = {
-    night-light-enabled = true;
-    night-light-schedule-automatic = false;
-    night-light-schedule-from = 19.0;
-    night-light-schedule-to = 7.0;
-    night-light-temperature = lib.hm.gvariant.mkUint32 4000;
+  services.wlsunset = {
+    enable = true;
+    systemdTarget = "hyprland-session.target";
+    sunrise = "07:00";
+    sunset = "19:30";
+    temperature.night = 4000;
+  };
+
+  # Plugged-in USB drives mount themselves.
+  services.udiskie = {
+    enable = true;
+    automount = true;
+    notify = true;
+    tray = "never";
   };
 
   xdg.userDirs = {
@@ -65,7 +97,31 @@
 
   programs.mpv.enable = true;
 
+  # satty (screenshot editor, `screenshot edit`): Enter copies, saves and
+  # closes; Esc just closes.
+  xdg.configFile."satty/config.toml".text = ''
+    [general]
+    early-exit = true
+    initial-tool = "arrow"
+    copy-command = "wl-copy"
+    annotation-size-factor = 1.5
+    actions-on-enter = ["save-to-clipboard", "save-to-file", "exit"]
+    actions-on-escape = ["exit"]
+  '';
+
   home.packages = with pkgs; [
+    screenshot
+    screenrec
+    satty
+    grim
+    slurp
+    wl-clipboard
+    cliphist
+    wf-recorder
+    wlopm
+    brightnessctl
+    playerctl
+    bluetui
     libnotify
   ];
 }

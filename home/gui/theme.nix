@@ -63,6 +63,8 @@ let
       pkgs.procps
       pkgs.tmux
       pkgs.bat
+      pkgs.swaybg
+      pkgs.hyprland
     ];
     text = ''
       exec python3 ${./theme/theme.py} "$@"
@@ -89,4 +91,20 @@ in
   home.activation.themeInit = lib.hm.dag.entryAfter [ "writeBoundary" "dconfSettings" ] ''
     run ${theme}/bin/theme --init --quiet || true
   '';
+
+  # Start the wallpaper and reload Hyprland colours once the session is up.
+  systemd.user.services.theme-restore = {
+    Unit = {
+      Description = "Restore the saved desktop theme and wallpaper";
+      PartOf = [ "hyprland-session.target" ];
+      After = [ "hyprland-session.target" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${theme}/bin/theme --restore --quiet";
+      # swaybg is started detached from this oneshot and must outlive it.
+      KillMode = "process";
+    };
+    Install.WantedBy = [ "hyprland-session.target" ];
+  };
 }

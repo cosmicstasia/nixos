@@ -1,0 +1,47 @@
+Apps and shell
+  SUPER+Return               Terminal
+  SUPER+Space                App launcher
+  SUPER+Shift+V              Clipboard history
+  SUPER+Slash                This cheat sheet
+  SUPER+Ctrl+T               Theme picker
+  SUPER+C                    Quick settings
+  SUPER+N                    Notification centre
+  SUPER+Shift+N              Do not disturb
+
+Windows and session
+  SUPER+W                    Close window
+  SUPER+F                    Fullscreen
+  SUPER+T                    Toggle floating
+  SUPER+Escape               Lock screen
+  SUPER+Shift+Escape         Power menu
+  SUPER+Shift+Q              Log out
+  Print                      Screenshot a region (annotate)
+  SUPER+Print                Screenshot a region (save + copy)
+  SHIFT+Print                Screenshot the whole screen
+
+Workspaces
+  SUPER+1…9                  Go to workspace
+  SUPER+Shift+1…9            Send window to workspace
+
+Focus and layout
+  SUPER+H / J / K / L        Focus left / down / up / right
+  SUPER+Shift+H / J / K / L  Swap window left / down / up / right
+  SUPER+Alt+J                Toggle split
+
+Tools
+  SUPER+Alt+Return           Terminal in the Work tmux session
+  SUPER+Shift+F              File manager
+  SUPER+Shift+D              Podman TUI
+  SUPER+Ctrl+W               Wi-Fi
+  SUPER+Ctrl+B               Bluetooth
+  SUPER+Shift+R              Start/stop screen recording
+
+Media and brightness
+  XF86AudioRaiseVolume       Volume up
+  XF86AudioLowerVolume       Volume down
+  XF86AudioMute              Mute
+  XF86AudioPlay              Play / pause
+  XF86AudioNext              Next track
+  XF86AudioPrev              Previous track
+  XF86MonBrightnessUp        Brightness up
+  XF86MonBrightnessDown      Brightness down

@@ -10,20 +10,20 @@ users/anastasia.nix       # public identity (name, email, SSH/signing keys)
 modules/nixos/
   common.nix              # host-agnostic baseline: nix settings, user, SSH,
                           # firewall, Tailscale, locale, stateVersion
-  workstation.nix         # GNOME desktop baseline and desktop apps (Steam,
-                          # 1Password, steam/graphics, audio, Bluetooth, ...)
+  workstation.nix         # Hyprland + greetd desktop baseline and apps (Steam,
+                          # 1Password, graphics, audio, Bluetooth, ...)
   nvidia.nix              # NVIDIA PRIME offload (imported by hosts/nixos only)
   limine-snapper-sync.nix # bootable Limine entries for Snapper root snapshots
 home/
   cli/                    # shell, terminals, editors, CLI tools (shared all hosts)
-  gui/                    # GNOME extensions, terminals, wallpapers, launcher,
+  gui/                    # Hyprland + Quickshell, terminals, wallpapers,
                           # T3 Code service, 1Password/Zen integration, ...
   options.nix             # dotfiles.* options
 hosts/
   nixos/                  # current desktop (Intel + NVIDIA, Btrfs)
   framework/              # Framework Laptop 13 Pro (Intel Core Ultra Series 3)
   _template/              # copy this to add another machine
-pkgs/                     # local packages (Gradia Capture, workmux, ...)
+pkgs/                     # local packages (workmux, hermes-desktop, ...)
 wallpapers/               # theme wallpapers
 themes/                   # theme palettes
 ```
@@ -60,9 +60,18 @@ See [`hosts/framework/README.md`](hosts/framework/README.md). In short: replace
 the placeholder hardware config on the laptop, then
 `sudo nixos-rebuild switch --flake ~/nixos#framework`.
 
+## Desktop
+
+Hyprland (Lua config in `home/gui/hyprland.nix`) with a Quickshell shell
+(`home/gui/quickshell/main`: bar, launcher, notifications, OSD, polkit prompt,
+power menu, cheat sheet) and greetd/tuigreet login. `SUPER+/` shows the
+keybind cheat sheet; keybinds follow the previous tiling setup
+(`SUPER+Return` terminal, `SUPER+Space` launcher, `SUPER+H/J/K/L` focus,
+`SUPER+1…9` workspaces, `SUPER+Shift+H/J/K/L` swap windows, etc.).
+
 ## Themes
 
-Runtime theming: one palette themes GNOME/GTK/GTK4/libadwaita,
+Runtime theming: one palette themes Hyprland, Quickshell, GTK/GTK4/libadwaita,
 Qt (GTK3 platform theme), Ghostty, kitty, tmux, Neovim, btop, Starship, yazi,
 bat, Emacs and the wallpaper.
 
@@ -76,10 +85,11 @@ Theme palettes live in `themes/<name>/` (`colors.toml`,
 `wallpapers/<name>/`. Add a theme by dropping its `colors.toml` (and
 optional `btop.theme` / `light.mode`) there and rebuilding.
 
-Runtime files are written under `~/.config/{ghostty,kitty,nvim,tmux,btop,gtk-4.0,yazi,bat,emacs}/`
-(plus `starship.toml`) and GNOME gsettings; state is in
-`~/.local/state/themes/current`. Ghostty, kitty, tmux and a running Emacs
-server reload live; new Neovim/btop/yazi/bat instances pick up the theme.
+Runtime files are written under `~/.config/{hypr,quickshell,ghostty,kitty,nvim,tmux,btop,gtk-4.0,yazi,bat,emacs}/`
+(plus `starship.toml`) and GTK gsettings; state is in
+`~/.local/state/themes/current`. Hyprland, Quickshell, Ghostty, kitty, tmux and
+a running Emacs server reload live; new Neovim/btop/yazi/bat instances pick up
+the theme.
 
 ## Backups & snapshots
 
@@ -106,6 +116,6 @@ server reload live; new Neovim/btop/yazi/bat instances pick up the theme.
 - **Restore**: mount snapshots from the Restic tray or run `restic mount` (or
   `restic restore <snapshot> --target /some/dir`) with
   `RESTIC_REPOSITORY`/`RESTIC_PASSWORD_FILE` pointing at the secrets.
-- **Theme engine**: `theme <name>` updates GNOME/GTK3/GTK4/libadwaita, Qt,
-  Ghostty, kitty, tmux, Neovim, btop, Starship, yazi, bat, Emacs, icons and
-  wallpaper.
+- **Theme engine**: `theme <name>` updates Hyprland, Quickshell,
+  GTK3/GTK4/libadwaita, Qt, Ghostty, kitty, tmux, Neovim, btop, Starship, yazi,
+  bat, Emacs, icons and wallpaper.

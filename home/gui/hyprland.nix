@@ -1,0 +1,182 @@
+# Hyprland tiling compositor configuration and key bindings (Lua config).
+{ config, lib, pkgs, ... }:
+let
+  ghostty = "${pkgs.ghostty}/bin/ghostty";
+  nautilus = "${pkgs.nautilus}/bin/nautilus";
+  qs = "${pkgs.quickshell}/bin/qs";
+  hyprlock = "${pkgs.hyprlock}/bin/hyprlock";
+  screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { }}/bin/screenshot";
+  screenrec = "${pkgs.callPackage ../../pkgs/screenrec.nix { }}/bin/screenrec";
+  podman-tui = "${pkgs.podman-tui}/bin/podman-tui";
+  nmtui = "${pkgs.networkmanager}/bin/nmtui";
+  bluetui = "${pkgs.bluetui}/bin/bluetui";
+  wpctl = "${pkgs.wireplumber}/bin/wpctl";
+  brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
+  playerctl = "${pkgs.playerctl}/bin/playerctl";
+in
+{
+  wayland.systemd.target = "hyprland-session.target";
+
+  wayland.windowManager.hyprland = {
+    enable = true;
+    configType = "lua";
+    package = null;
+    portalPackage = null;
+    systemd.enable = true;
+
+    extraConfig = ''
+      local theme = dofile((os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/theme.lua")
+
+      hl.monitor({
+        output = "",
+        mode = "preferred",
+        position = "auto",
+        scale = "auto",
+      })
+
+      hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
+      hl.env("XCURSOR_SIZE", "24")
+      hl.env("NIXOS_OZONE_WL", "1")
+      hl.env("QT_QPA_PLATFORM", "wayland")
+      hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+
+      hl.config({
+        general = {
+          gaps_in = 5,
+          gaps_out = 10,
+          border_size = 2,
+          col = {
+            active_border = theme.accent,
+            inactive_border = theme.inactive,
+          },
+          resize_on_border = true,
+          layout = "dwindle",
+        },
+        decoration = {
+          rounding = 6,
+          active_opacity = 1.0,
+          inactive_opacity = 0.97,
+          blur = {
+            enabled = true,
+            size = 8,
+            passes = 2,
+            new_optimizations = true,
+            xray = false,
+            noise = 0.01,
+            contrast = 1.0,
+            brightness = 0.9,
+            vibrancy = 0.1,
+          },
+          shadow = {
+            enabled = true,
+            range = 12,
+            render_power = 3,
+            color = "rgba(00000066)",
+          },
+        },
+        dwindle = {
+          preserve_split = true,
+          smart_split = false,
+        },
+        misc = {
+          force_default_wallpaper = 0,
+          disable_hyprland_logo = true,
+          disable_splash_rendering = true,
+          focus_on_activate = true,
+        },
+        input = {
+          kb_layout = "us",
+          follow_mouse = 1,
+          sensitivity = 0,
+          touchpad = {
+            natural_scroll = true,
+            tap_to_click = true,
+            clickfinger_behavior = true,
+          },
+        },
+        animations = {
+          enabled = true,
+        },
+      })
+
+      hl.curve("easeOut", { type = "bezier", points = { { 0.16, 1 }, { 0.3, 1 } } })
+      hl.curve("easeIn", { type = "bezier", points = { { 0.7, 0 }, { 0.84, 0 } } })
+      hl.animation({ leaf = "global", enabled = true, speed = 10, bezier = "default" })
+      hl.animation({ leaf = "border", enabled = true, speed = 5, bezier = "easeOut" })
+      hl.animation({ leaf = "windows", enabled = true, speed = 3, bezier = "easeOut" })
+      hl.animation({ leaf = "windowsOut", enabled = true, speed = 2, bezier = "easeIn" })
+      hl.animation({ leaf = "fade", enabled = true, speed = 3, bezier = "easeOut" })
+      hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "easeOut" })
+
+      local mod = "SUPER"
+
+      -- Apps and shell
+      hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd("${ghostty}"))
+      hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("${qs} -c main ipc call launcher toggle"))
+      hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("${qs} -c main ipc call launcher clipboard"))
+      hl.bind(mod .. " + SLASH", hl.dsp.exec_cmd("${qs} -c main ipc call cheatsheet toggle"))
+      hl.bind(mod .. " + CTRL + T", hl.dsp.exec_cmd("${qs} -c main ipc call launcher themes"))
+      hl.bind(mod .. " + C", hl.dsp.exec_cmd("${qs} -c main ipc call quicksettings toggle"))
+      hl.bind(mod .. " + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications center"))
+      hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications dnd"))
+
+      -- Windows and session
+      hl.bind(mod .. " + W", hl.dsp.window.close())
+      hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
+      hl.bind(mod .. " + T", hl.dsp.window.float({ action = "toggle" }))
+      hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("${hyprlock}"))
+      hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("${qs} -c main ipc call power toggle"))
+      hl.bind(mod .. " + SHIFT + Q", hl.dsp.exit())
+      hl.bind("PRINT", hl.dsp.exec_cmd("${screenshot} edit"))
+      hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("${screenshot} region"))
+      hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("${screenshot} screen"))
+
+      -- Workspaces
+      for i = 1, 9 do
+        hl.bind(mod .. " + " .. i, hl.dsp.focus({ workspace = tostring(i) }))
+        hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = tostring(i), follow = false }))
+      end
+
+      -- Focus
+      hl.bind(mod .. " + H", hl.dsp.focus({ direction = "l" }))
+      hl.bind(mod .. " + J", hl.dsp.focus({ direction = "d" }))
+      hl.bind(mod .. " + K", hl.dsp.focus({ direction = "u" }))
+      hl.bind(mod .. " + L", hl.dsp.focus({ direction = "r" }))
+
+      -- Swap windows
+      hl.bind(mod .. " + SHIFT + H", hl.dsp.window.swap({ direction = "l" }))
+      hl.bind(mod .. " + SHIFT + J", hl.dsp.window.swap({ direction = "d" }))
+      hl.bind(mod .. " + SHIFT + K", hl.dsp.window.swap({ direction = "u" }))
+      hl.bind(mod .. " + SHIFT + L", hl.dsp.window.swap({ direction = "r" }))
+
+      -- Layout
+      hl.bind(mod .. " + ALT + J", hl.dsp.layout("togglesplit"))
+
+      -- Terminals and tools
+      hl.bind(mod .. " + ALT + RETURN", hl.dsp.exec_cmd("${ghostty} -e tmux new-session -A -s Work"))
+      hl.bind(mod .. " + SHIFT + F", hl.dsp.exec_cmd("${nautilus}"))
+      hl.bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd("${ghostty} -e ${podman-tui}"))
+
+      -- Wi-Fi and Bluetooth
+      hl.bind(mod .. " + CTRL + W", hl.dsp.exec_cmd("${ghostty} -e ${nmtui}"))
+      hl.bind(mod .. " + CTRL + B", hl.dsp.exec_cmd("${ghostty} -e ${bluetui}"))
+
+      -- Screen recording
+      hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("${screenrec}"))
+
+      -- Mouse
+      hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+      hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+      -- Media and brightness keys
+      hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+      hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("${wpctl} set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
+      hl.bind("XF86AudioMute", hl.dsp.exec_cmd("${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+      hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("${brightnessctl} set +5% && ${qs} -c main ipc call osd brightness"), { locked = true, repeating = true })
+      hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("${brightnessctl} set 5%- && ${qs} -c main ipc call osd brightness"), { locked = true, repeating = true })
+      hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("${playerctl} play-pause"), { locked = true })
+      hl.bind("XF86AudioNext", hl.dsp.exec_cmd("${playerctl} next"), { locked = true })
+      hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("${playerctl} previous"), { locked = true })
+    '';
+  };
+}

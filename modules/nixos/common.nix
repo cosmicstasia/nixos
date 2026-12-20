@@ -47,7 +47,14 @@
   users.users.${user.name} = {
     isNormalUser = true;
     description = user.fullName;
-    extraGroups = [ "wheel" "networkmanager" "tailscale" ];
+    extraGroups = [
+      "wheel"
+      "networkmanager"
+      "tailscale"
+      "video"
+      "input"
+      "dialout"
+    ];
     shell = pkgs.bash;
     # User systemd services (e.g. t3code) start at boot and survive logout.
     linger = true;
@@ -65,7 +72,7 @@
 
   networking.firewall.enable = true;
 
-  # Tailscale mesh VPN (also drives the GNOME tailscale-qs extension).
+  # Tailscale mesh VPN.
   services.tailscale = {
     enable = true;
     openFirewall = true;
