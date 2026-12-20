@@ -40,7 +40,7 @@ PanelWindow {
         anchors.right: parent.right
         anchors.topMargin: 42
         anchors.rightMargin: 10
-        width: panelWidth
+        width: Math.min(panelWidth, root.width - 20)
         height: column.implicitHeight + 32
         radius: 8
         color: Theme.base00

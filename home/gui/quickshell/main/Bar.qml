@@ -225,6 +225,7 @@ Scope {
                     text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
                 }
                 onClicked: {
+                    Ui.closeTrayMenu();
                     Ui.detail = "";
                     Ui.quickOpen = false;
                     Ui.calendarOpen = !Ui.calendarOpen;
@@ -309,10 +310,17 @@ Scope {
                             if (mouse.button === Qt.MiddleButton) {
                                 trayChip.modelData.secondaryActivate();
                             } else if (mouse.button === Qt.RightButton || trayChip.modelData.onlyMenu) {
-                                if (trayChip.modelData.hasMenu)
-                                    trayChip.modelData.display(bar, trayChip.x, bar.height);
-                                else if (mouse.button === Qt.LeftButton)
+                                if (trayChip.modelData.hasMenu && trayChip.modelData.menu) {
+                                    const p = trayChip.mapToItem(null, 0, 0);
+                                    Ui.openTrayMenu(
+                                        trayChip.modelData,
+                                        bar.screen,
+                                        p.x + trayChip.width,
+                                        bar.height + 4
+                                    );
+                                } else if (mouse.button === Qt.LeftButton) {
                                     trayChip.modelData.activate();
+                                }
                             } else {
                                 trayChip.modelData.activate();
                             }

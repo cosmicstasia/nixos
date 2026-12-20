@@ -31,6 +31,7 @@ Scope {
     IpcHandler {
         target: "quicksettings"
         function toggle(): void {
+            Ui.closeTrayMenu();
             if (!Ui.quickOpen)
                 Ui.detail = "";
             Ui.quickOpen = !Ui.quickOpen;

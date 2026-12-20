@@ -8,10 +8,33 @@ Singleton {
     property bool quickOpen: false
     // "network" | "bluetooth" | "battery" | "audio" | "tailscale" | ""
     property string detail: ""
+    // Themed system-tray context menu, anchored under its bar icon.
+    property bool trayMenuOpen: false
+    property var trayItem: null
+    property var trayScreen: null
+    property real trayAnchorX: 0
+    property real trayAnchorY: 0
     // Keep awake: the bar holds an idle inhibitor while this is on.
     property bool caffeine: false
 
+    function closeTrayMenu() {
+        trayMenuOpen = false;
+        trayItem = null;
+    }
+
+    function openTrayMenu(item, screen, anchorX, anchorY) {
+        detail = "";
+        calendarOpen = false;
+        quickOpen = false;
+        trayItem = item;
+        trayScreen = screen;
+        trayAnchorX = anchorX;
+        trayAnchorY = anchorY;
+        trayMenuOpen = true;
+    }
+
     function toggleDetail(name) {
+        closeTrayMenu();
         const open = detail !== name;
         detail = open ? name : "";
         if (open) {

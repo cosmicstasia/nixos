@@ -1,5 +1,4 @@
 //@ pragma IconTheme Papirus-Dark
-//@ pragma UseQApplication
 // Quickshell desktop shell (config "main", started by systemd). Each piece
 // lives in its own file next to this one:
 //   Bar           workspaces, window title, clock (+ Calendar), tray, volume,
@@ -30,6 +29,7 @@ ShellRoot {
     BatteryMenu {}
     AudioMenu {}
     TailscaleMenu {}
+    TrayMenu {}
     Launcher {}
     Notifications {}
     NotificationCenter {}

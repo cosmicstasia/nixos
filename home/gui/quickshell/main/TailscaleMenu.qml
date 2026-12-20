@@ -36,7 +36,8 @@ DetailPanel {
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 96
+            // Icon (22) + refresh (26) + toggle (42) + three 10px gaps.
+            width: parent.width - 120
             spacing: 1
 
             Text {
