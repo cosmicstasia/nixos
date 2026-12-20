@@ -40,10 +40,12 @@
 
   nixpkgs.config.allowUnfree = true;
 
+  users.groups.tailscale = { };
+
   users.users.anastasia = {
     isNormalUser = true;
     description = "Anastasia";
-    extraGroups = [ "wheel" "networkmanager" ];
+    extraGroups = [ "wheel" "networkmanager" "tailscale" ];
     shell = pkgs.bash;
     # User systemd services (e.g. t3code) start at boot and survive logout.
     linger = true;
