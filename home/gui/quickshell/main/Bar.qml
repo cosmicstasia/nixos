@@ -220,7 +220,7 @@ Scope {
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, bar.width / 2 - 260)
+                    width: Math.min(implicitWidth, Math.min(280, bar.width / 4))
                     elide: Text.ElideRight
                     color: Theme.base04
                     text: root.focusedTitle
