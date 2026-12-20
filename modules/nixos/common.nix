@@ -72,6 +72,24 @@
 
   networking.firewall.enable = true;
 
+  # Default DNS: Cloudflare. NetworkManager applies these globally to every
+  # connection (overriding DHCP DNS), so Tailscale's MagicDNS forwarder also
+  # uses Cloudflare as its upstream resolver.
+  networking.nameservers = [
+    "1.1.1.1"
+    "1.0.0.1"
+    "2606:4700:4700::1111"
+    "2606:4700:4700::1001"
+  ];
+  networking.networkmanager.settings = {
+    global-dns = {
+      resolve-mode = "backup";
+    };
+    "global-dns-domain-*" = {
+      servers = "1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001";
+    };
+  };
+
   # Tailscale mesh VPN. The desktop user may control it from the bar widget
   # (toggle, switch exit nodes) without sudo.
   services.tailscale = {
