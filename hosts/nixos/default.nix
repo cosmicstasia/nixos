@@ -11,7 +11,22 @@ in
 
   boot.kernelModules = [ "fuse" ];
 
-  # Host-specific overrides go here.
+  # Secrets (Restic credentials/password) are encrypted in secrets/nixos.yaml
+  # with the host's SSH ed25519 key as the age identity.
+  sops = {
+    defaultSopsFile = ../../secrets/nixos.yaml;
+    age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+    secrets = {
+      restic_password = {
+        owner = "root";
+        mode = "0400";
+      };
+      restic_environment = {
+        owner = "root";
+        mode = "0400";
+      };
+    };
+  };
 
   # Btrfs storage layout (subvolumes are defined in hardware-configuration.nix).
   fileSystems = {
@@ -44,15 +59,40 @@ in
       NUMBER_CLEANUP = true;
       NUMBER_LIMIT = 10;
     };
+    configs.home = {
+      SUBVOLUME = "/home";
+      FSTYPE = "btrfs";
+      ALLOW_USERS = [ "anastasia" ];
+      TIMELINE_CREATE = true;
+      TIMELINE_CLEANUP = true;
+      TIMELINE_LIMIT_HOURLY = 10;
+      TIMELINE_LIMIT_DAILY = 7;
+      TIMELINE_LIMIT_WEEKLY = 4;
+      TIMELINE_LIMIT_MONTHLY = 0;
+      TIMELINE_LIMIT_YEARLY = 0;
+    };
   };
 
-  # Restic backups to S3 (s3.brookmimir.com). Credentials live in the
-  # root-only /etc/restic/env and /etc/restic/password files, not in Nix.
+  # /home/.snapshots must be a nested Btrfs subvolume for snapper's home
+  # config; create it once on activation if missing.
+  system.activationScripts.homeSnapshotsSubvolume = ''
+    if [ -d /home ] && ! ${pkgs.btrfs-progs}/bin/btrfs subvolume show /home/.snapshots >/dev/null 2>&1; then
+      mkdir -p /home/.snapshots
+      ${pkgs.btrfs-progs}/bin/btrfs subvolume create /home/.snapshots || true
+    fi
+    if [ -d /home/.snapshots ]; then
+      chown root:root /home/.snapshots 2>/dev/null || true
+      chmod 750 /home/.snapshots 2>/dev/null || true
+    fi
+  '';
+
+  # Restic backups to S3 (s3.brookmimir.com). Credentials come from sops-nix
+  # (secrets/nixos.yaml) at /run/secrets/restic_{password,environment}.
   services.restic.backups.daily = {
     initialize = true;
     repository = "s3:https://s3.brookmimir.com/dell-xps-nixos-backups";
-    passwordFile = "/etc/restic/password";
-    environmentFile = "/etc/restic/env";
+    passwordFile = "/run/secrets/restic_password";
+    environmentFile = "/run/secrets/restic_environment";
     paths = [
       "/home/anastasia"
       "/etc"
@@ -98,17 +138,37 @@ in
     wants = [ "network-online.target" ];
     environment = {
       RESTIC_REPOSITORY = "s3:https://s3.brookmimir.com/dell-xps-nixos-backups";
-      RESTIC_PASSWORD_FILE = "/etc/restic/password";
+      RESTIC_PASSWORD_FILE = "/run/secrets/restic_password";
       RESTIC_CACHE_DIR = "/var/cache/restic-backups-daily";
     };
     serviceConfig = {
       Type = "simple";
-      EnvironmentFile = "/etc/restic/env";
+      EnvironmentFile = "/run/secrets/restic_environment";
       ExecStart = "${pkgs.restic}/bin/restic mount /run/restic-mount --allow-other --no-default-permissions --no-lock";
       RuntimeDirectory = "restic-mount";
       RuntimeDirectoryMode = "0755";
     };
   };
+
+  # Desktop notification when the scheduled Restic backup fails.
+  systemd.services.restic-backup-notify = {
+    description = "Notify anastasia about a failed Restic backup";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.writeShellScript "restic-backup-notify" ''
+        if [ -S /run/user/1000/bus ]; then
+          ${pkgs.util-linux}/bin/runuser -u anastasia -- \\
+            ${pkgs.coreutils}/bin/env \\
+            XDG_RUNTIME_DIR=/run/user/1000 \\
+            DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \\
+            ${pkgs.libnotify}/bin/notify-send -u critical -a Restic \\
+              "Restic backup failed" \\
+              "Check: sudo journalctl -u restic-backups-daily.service -n 80"
+        fi
+      ''}";
+    };
+  };
+  systemd.services."restic-backups-daily".onFailure = [ "restic-backup-notify.service" ];
 
   # Keep Limine first in the UEFI boot order after bootloader installs / switches.
   boot.loader.limine.extraInstallCommands = ''
@@ -118,7 +178,7 @@ in
     ${liminePrimary}/bin/limine-set-primary || true
   '';
 
-  environment.systemPackages = [ resticBackupCtl liminePrimary ];
+  environment.systemPackages = [ resticBackupCtl liminePrimary pkgs.sops pkgs.age pkgs.ssh-to-age ];
 
   security.sudo.extraRules = [
     {

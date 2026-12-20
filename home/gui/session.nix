@@ -18,6 +18,15 @@
   # Center new windows, so the Quickshell launcher opens mid-screen.
   dconf.settings."org/gnome/mutter".center-new-windows = true;
 
+  # Night light in the evening.
+  dconf.settings."org/gnome/settings-daemon/plugins/color" = {
+    night-light-enabled = true;
+    night-light-schedule-automatic = false;
+    night-light-schedule-from = 19.0;
+    night-light-schedule-to = 7.0;
+    night-light-temperature = lib.hm.gvariant.mkUint32 4000;
+  };
+
   xdg.userDirs = {
     enable = true;
     createDirectories = true;

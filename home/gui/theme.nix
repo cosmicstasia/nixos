@@ -50,6 +50,7 @@ let
     builtins.toJSON {
       default = "catppuccin";
       mini = "${pkgs.vimPlugins.mini-nvim}";
+      starshipTemplate = builtins.readFile ../cli/starship.toml;
       inherit themes;
     }
   );

@@ -16,9 +16,13 @@
       url = "github:NixOS/nixos-hardware";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, ... }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
@@ -30,6 +34,7 @@
           specialArgs = { inherit hostName user; };
           modules = [
             home-manager.nixosModules.home-manager
+            sops-nix.nixosModules.sops
             ./modules/nixos/common.nix
             ./modules/nixos/workstation.nix
             ./hosts/${hostName}

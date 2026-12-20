@@ -1,0 +1,19 @@
+name: flake-check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - name: Evaluate flake and both hosts
+        run: |
+          nix flake check --no-build --print-build-logs
+          nix eval .#nixosConfigurations.nixos.config.system.build.toplevel.drvPath
+          nix eval .#nixosConfigurations.framework.config.system.build.toplevel.drvPath
+          nix build --dry-run .#nixosConfigurations.nixos.config.system.build.toplevel
+          nix build --dry-run .#nixosConfigurations.framework.config.system.build.toplevel

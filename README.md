@@ -76,3 +76,21 @@ optional `btop.theme` / `light.mode`) there and rebuilding.
 Runtime files are written under `~/.config/{ghostty,kitty,nvim,tmux,btop}/`
 and GNOME gsettings; state is in `~/.local/state/themes/current`. Ghostty,
 kitty and tmux reload live; new Neovim/btop instances pick up the theme.
+
+## Backups & snapshots
+
+- **Snapper**: hourly timeline snapshots of `/` (stored in `/.snapshots`) and
+  `/home` (`/home/.snapshots`, created automatically on first activation), plus
+  a root snapshot on boot. Inspect with `sudo snapper -c root list` /
+  `snapper -c home list`.
+- **Restic**: daily at ~02:00 to
+  `s3:https://s3.brookmimir.com/dell-xps-nixos-backups` (7 daily / 4 weekly /
+  3 monthly, 10% read check). Secrets are encrypted with sops-nix in
+  `secrets/nixos.yaml` (age identity from the host SSH ed25519 key).
+  `scripts/migrate-restic-secrets.sh` migrates existing `/etc/restic` files into
+  that encrypted file.
+- **Restore**: mount snapshots from the Restic tray or run `restic mount` (or
+  `restic restore <snapshot> --target /some/dir`) with
+  `RESTIC_REPOSITORY`/`RESTIC_PASSWORD_FILE` pointing at the secrets.
+- **Theme engine**: `theme <name>` updates GNOME/GTK3/GTK4/libadwaita, Qt,
+  Ghostty, kitty, tmux, Neovim, btop, Starship, icons and wallpaper.

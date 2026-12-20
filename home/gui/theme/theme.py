@@ -3,6 +3,7 @@
 Qt (via GTK), Ghostty, kitty, tmux, Neovim, btop and the wallpaper."""
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -144,7 +145,56 @@ def gtk4_css(c):
     )
 
 
-def apply_theme(name, data, mini, reload_apps=True):
+def starship_palette(c):
+    return {
+        "rosewater": c["color15"],
+        "flamingo": c["color15"],
+        "pink": c["color13"],
+        "mauve": c["color5"],
+        "red": c["color1"],
+        "maroon": c["color9"],
+        "peach": c["color9"],
+        "yellow": c["color3"],
+        "green": c["color2"],
+        "teal": c["color6"],
+        "sky": c["color14"],
+        "sapphire": c["color12"],
+        "blue": c["color4"],
+        "lavender": c["color12"],
+        "text": c["foreground"],
+        "subtext1": c["color7"],
+        "subtext0": c["color7"],
+        "overlay2": c["color7"],
+        "overlay1": c["color8"],
+        "overlay0": c["color8"],
+        "surface2": c["color8"],
+        "surface1": c["color0"],
+        "surface0": c["color0"],
+        "base": c["background"],
+        "mantle": c["background"],
+        "crust": c["background"],
+    }
+
+
+def render_starship(template, c):
+    pal = starship_palette(c)
+    out = []
+    in_palette = False
+    for line in template.splitlines():
+        if line.strip().startswith("["):
+            in_palette = line.strip() == "[palettes.catppuccin_mocha]"
+            out.append(line)
+            continue
+        if in_palette:
+            m = re.match(r'^(\w+)\s*=\s*"#[0-9a-fA-F]{6}"', line)
+            if m and m.group(1) in pal:
+                out.append(f'{m.group(1)} = "{pal[m.group(1)]}"')
+                continue
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def apply_theme(name, data, mini, starship_template, reload_apps=True):
     c = data["colors"]
     light = data["light"]
     pal = base16(c)
@@ -236,6 +286,10 @@ def apply_theme(name, data, mini, reload_apps=True):
     write(XDG_CONFIG / "gtk-4.0" / "gtk.css", css)
     write(XDG_CONFIG / "gtk-4.0" / "gtk-dark.css", css)
 
+    # Starship prompt.
+    if starship_template:
+        write(XDG_CONFIG / "starship.toml", render_starship(starship_template, c))
+
     # GNOME / GTK / Qt (Qt uses the GTK3 platform theme)
     mode = "prefer-light" if light else "prefer-dark"
     gtk_theme = "adw-gtk3" if light else "adw-gtk3-dark"
@@ -265,18 +319,17 @@ def apply_theme(name, data, mini, reload_apps=True):
         run(["tmux", "source-file", str(XDG_CONFIG / "tmux" / "tmux.conf")])
 
 
-def load_themes():
-    doc = json.loads(THEMES_FILE.read_text())
-    return doc["themes"], doc["default"], doc["mini"]
-
-
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     init = "--init" in sys.argv
     quiet = "--quiet" in sys.argv or init
     restore = "--restore" in sys.argv
 
-    themes, default, mini = load_themes()
+    doc = json.loads(THEMES_FILE.read_text())
+    themes = doc["themes"]
+    default = doc["default"]
+    mini = doc["mini"]
+    starship_template = doc.get("starshipTemplate", "")
     saved = default
     if STATE_FILE.exists():
         saved = STATE_FILE.read_text().strip() or default
@@ -286,7 +339,7 @@ def main():
     if init or restore:
         STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
         STATE_FILE.write_text(saved + "\n")
-        apply_theme(saved, themes[saved], mini, reload_apps=not init)
+        apply_theme(saved, themes[saved], mini, starship_template, reload_apps=not init)
         if not quiet:
             print(f"theme: {saved}")
         return
@@ -307,7 +360,7 @@ def main():
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(name + "\n")
-    apply_theme(name, themes[name], mini, reload_apps=True)
+    apply_theme(name, themes[name], mini, starship_template, reload_apps=True)
     if not quiet:
         print(f"theme: {name}")
 
