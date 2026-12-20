@@ -23,8 +23,8 @@ in
       command = "${zsh} --login";
       confirm-close-surface = false;
       # Tight, even padding that doesn't eat half the window on HiDPI.
-      window-padding-x = 6;
-      window-padding-y = 6;
+      window-padding-x = 1;
+      window-padding-y = 1;
       window-padding-balance = true;
       cursor-style = "bar";
       scrollback-limit = 20000000;
@@ -61,8 +61,7 @@ in
           # color-scheme) and the Adwaita palette.
           theme = "light:Adwaita,dark:Adwaita Dark";
           window-theme = "auto";
-          # GNOME's default monospace font (monospace-font-name).
-          font-family = "Adwaita Mono";
+          font-family = "JetBrainsMono Nerd Font";
           font-size = 11;
         }
     );

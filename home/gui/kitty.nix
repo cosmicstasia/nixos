@@ -21,6 +21,7 @@ in
       editor = "nvim";
       confirm_os_window_close = 0;
       shell = "${zsh} --login";
+      font_family = "JetBrainsMono Nerd Font";
       # Same feel as ghostty: breathing room, beam cursor, no bell, no
       # title bar (mango draws the border), slanted tabs.
       window_padding_width = 10;

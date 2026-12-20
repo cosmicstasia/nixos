@@ -18,8 +18,9 @@
 
   # GNOME extensions: the set Bluefin ships, plus Tiling Shell and Tailscale.
   home.packages = with pkgs; [
-    nerd-fonts.hack
+    nerd-fonts.jetbrains-mono
     fira-code
+    papirus-icon-theme
 
     # Screenshot annotation: Gradia app + Gradia Capture extension.
     gradia

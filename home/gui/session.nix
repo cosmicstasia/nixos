@@ -1,9 +1,12 @@
 # Desktop session defaults for GNOME.
 { config, pkgs, lib, ... }:
 {
-  # GNOME/libadwaita apps follow dark preference.
-  dconf.settings."org/gnome/desktop/interface".color-scheme =
-    if (config.stylix.polarity or "dark") == "light" then "prefer-light" else "prefer-dark";
+  dconf.settings."org/gnome/desktop/interface" = {
+    # GNOME/libadwaita apps follow dark preference.
+    color-scheme =
+      if (config.stylix.polarity or "dark") == "light" then "prefer-light" else "prefer-dark";
+    icon-theme = if (config.stylix.polarity or "dark") == "light" then "Papirus-Light" else "Papirus-Dark";
+  };
 
   xdg.userDirs = {
     enable = true;
