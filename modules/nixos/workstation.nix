@@ -1,4 +1,7 @@
 { lib, pkgs, user, ... }:
+let
+  jbConsoleFont = pkgs.callPackage ../../pkgs/jetbrains-mono-console-font.nix { };
+in
 {
   boot.loader.limine = {
     enable = true;
@@ -32,6 +35,10 @@
     themePackages = [ pkgs.adi1090x-plymouth-themes ];
   };
 
+  # Load the Intel KMS drivers in initrd so Plymouth runs on the DRM renderer
+  # (i915 for current gen, xe for newer Intel / Framework 13 Pro).
+  boot.initrd.kernelModules = [ "i915" "xe" ];
+
   networking.networkmanager.enable = true;
 
   # Desktop: GNOME on GDM (Wayland).
@@ -62,6 +69,12 @@
     enable = true;
     alsa.enable = true;
     pulse.enable = true;
+  };
+
+  # Virtual console (TTY) font: JetBrainsMono Nerd Font Mono.
+  console = {
+    font = "${jbConsoleFont}/share/consolefonts/JetBrainsMonoNerdFontMono.psf";
+    packages = [ jbConsoleFont ];
   };
 
   # Input.
