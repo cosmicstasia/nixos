@@ -53,6 +53,13 @@
       disable-user-extensions = false;
       # Show "Log Out" in the power menu even with a single user.
       always-show-log-out = true;
+      # Pinned defaults: Files, Zen, Ghostty, T3 Code.
+      favorite-apps = [
+        "org.gnome.Nautilus.desktop"
+        "zen-beta.desktop"
+        "com.mitchellh.ghostty.desktop"
+        "t3code.desktop"
+      ];
       enabled-extensions = [
         "appindicatorsupport@rgcjonas.gmail.com"
         "blur-my-shell@aunetx"
@@ -67,9 +74,12 @@
       ];
     };
 
-    # Bluefin's Dash to Dock defaults.
+    # Bluefin's Dash to Dock defaults, with intelligent autohide.
     "org/gnome/shell/extensions/dash-to-dock" = {
-      dock-fixed = true;
+      dock-fixed = false;
+      autohide = true;
+      intellihide = true;
+      intellihide-mode = "FOCUS_APPLICATION_WINDOWS";
       custom-theme-shrink = true;
       disable-overview-on-startup = true;
       transparency-mode = "DYNAMIC";
