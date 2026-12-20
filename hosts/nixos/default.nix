@@ -40,6 +40,45 @@
     };
   };
 
+  # Restic backups to S3 (s3.brookmimir.com). Credentials live in the
+  # root-only /etc/restic/env and /etc/restic/password files, not in Nix.
+  services.restic.backups.daily = {
+    initialize = true;
+    repository = "s3:https://s3.brookmimir.com/dell-xps-nixos-backups";
+    passwordFile = "/etc/restic/password";
+    environmentFile = "/etc/restic/env";
+    paths = [
+      "/home/anastasia"
+      "/etc"
+    ];
+    exclude = [
+      "/home/anastasia/.cache"
+      "/home/anastasia/.local/share/Trash"
+      "/home/anastasia/.local/share/nvim/lazy"
+      "/home/anastasia/.local/share/Steam"
+      "/home/anastasia/.local/share/flatpak"
+      "/home/anastasia/.local/share/containers"
+      "/home/anastasia/.cargo/registry"
+      "/home/anastasia/.rustup"
+      "/home/anastasia/.bun/install/cache"
+      "/home/anastasia/.npm"
+      "/home/anastasia/.local/share/pnpm/store"
+      "node_modules"
+    ];
+    timerConfig = {
+      OnCalendar = "*-*-* 02:00:00";
+      Persistent = true;
+      RandomizedDelaySec = "15m";
+    };
+    pruneOpts = [
+      "--keep-daily 7"
+      "--keep-weekly 4"
+      "--keep-monthly 3"
+    ];
+    checkOpts = [ "--read-data-subset=10%" ];
+    inhibitsSleep = true;
+  };
+
   # Run Steam on the NVIDIA dGPU by default (same env as `nvidia-offload`).
   programs.steam.package = pkgs.steam.override {
     extraEnv = {
