@@ -476,17 +476,6 @@ Item {
         onClicked: passwordInput.forceActiveFocus()
     }
 
-    // Fade to the theme background while unlocking.
-    Rectangle {
-        anchors.fill: parent
-        z: 10
-        color: Theme.base00
-        opacity: root.context.unlocking ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation { duration: 340; easing.type: Easing.InOutQuad }
-        }
-    }
-
     Connections {
         target: root.context
 

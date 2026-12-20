@@ -8,6 +8,7 @@ Scope {
     id: root
 
     signal unlocked()
+    signal fadeFinished()
 
     // "ready" | "scanning" | "failed" | "success" | "unavailable"
     property string fpStatus: "ready"
@@ -19,6 +20,8 @@ Scope {
     property bool passwordBusy: false
     property string passwordError: ""
     property bool unlocking: false
+    // Fade-out opacity of the layer-shell copy that bridges into the desktop.
+    property real fadeOpacity: 1
     // Disabled by the visual test harness.
     property bool autoFingerprint: true
 
@@ -35,6 +38,11 @@ Scope {
         fingerprintPam.abort();
         passwordPam.abort();
         unlockTimer.restart();
+    }
+
+    function startFade() {
+        root.fadeOpacity = 1;
+        fadeAnim.restart();
     }
 
     function startFingerprint() {
@@ -77,6 +85,17 @@ Scope {
         id: unlockTimer
         interval: 550
         onTriggered: root.unlocked()
+    }
+
+    NumberAnimation {
+        id: fadeAnim
+        target: root
+        property: "fadeOpacity"
+        from: 1
+        to: 0
+        duration: 450
+        easing.type: Easing.OutCubic
+        onFinished: root.fadeFinished()
     }
 
     Timer {
@@ -140,6 +159,8 @@ Scope {
             root.passwordBusy = false;
             if (result === PamResult.Success) {
                 root.passwordError = "";
+                root.fpStatus = "success";
+                root.fpMessage = "Authenticated";
                 root.unlock();
             } else {
                 root.password = "";
