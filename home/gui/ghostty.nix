@@ -22,9 +22,9 @@ in
     settings = {
       command = "${zsh} --login";
       confirm-close-surface = false;
-      # Same feel as kitty: breathing room, beam cursor, deep scrollback.
-      window-padding-x = 10;
-      window-padding-y = 10;
+      # Tight, even padding that doesn't eat half the window on HiDPI.
+      window-padding-x = 6;
+      window-padding-y = 6;
       window-padding-balance = true;
       cursor-style = "bar";
       scrollback-limit = 20000000;
