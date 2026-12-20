@@ -10,6 +10,7 @@
     ./session.nix
     ./t3code.nix
     ./quickshell-launcher.nix
+    ./icons.nix
   ];
 
   dotfiles.gui = true;
