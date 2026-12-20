@@ -10,6 +10,7 @@
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
     };
   };
 
@@ -44,6 +45,8 @@
             ./hosts/${hostName}
             {
               home-manager = {
+                # Share the system nixpkgs + daemon build/download settings
+                # so Home Manager switches don't rebuild or re-fetch deps.
                 useGlobalPkgs = true;
                 useUserPackages = true;
                 backupFileExtension = "pre-nix";
