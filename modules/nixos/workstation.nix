@@ -26,6 +26,9 @@
     customAllowedBrowsers = [ "zen" "zen-beta" ];
   };
 
+  # Steam (enables 32-bit graphics, Steam hardware udev rules, controller support).
+  programs.steam.enable = true;
+
   # Audio.
   services.pipewire = {
     enable = true;

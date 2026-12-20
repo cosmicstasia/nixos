@@ -16,6 +16,9 @@
 
   dotfiles.gui = true;
 
+  # Minecraft launcher.
+  programs.prismlauncher.enable = true;
+
   home.sessionVariables.TERMINAL = "ghostty";
 
   fonts.fontconfig.enable = true;
