@@ -233,7 +233,7 @@ Scope {
                 color: Ui.calendarOpen ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                 Label {
                     font.bold: true
-                    text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+                    text: Qt.formatDateTime(clock.date, "ddd MMM d  h:mm AP")
                 }
                 onClicked: {
                     Ui.closeTrayMenu();
