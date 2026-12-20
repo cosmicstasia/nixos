@@ -52,6 +52,9 @@
     # Signal Desktop.
     signal-desktop
 
+    # AirDrop-style local file transfer.
+    localsend
+
     # Hermes Desktop (prebuilt AppImage).
     (callPackage ../../pkgs/hermes-desktop.nix { })
   ];

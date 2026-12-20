@@ -48,6 +48,10 @@ in
 
   networking.networkmanager.enable = true;
 
+  # LocalSend: LAN discovery (UDP multicast) and HTTP file transfer port.
+  networking.firewall.allowedTCPPorts = [ 53317 ];
+  networking.firewall.allowedUDPPorts = [ 53317 ];
+
   # Desktop: Hyprland (Wayland tiling compositor) with greetd/tuigreet login.
   programs.hyprland = {
     enable = true;
