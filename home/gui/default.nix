@@ -49,6 +49,8 @@
   dconf.settings = {
     "org/gnome/shell" = {
       disable-user-extensions = false;
+      # Show "Log Out" in the power menu even with a single user.
+      always-show-log-out = true;
       enabled-extensions = [
         "appindicatorsupport@rgcjonas.gmail.com"
         "blur-my-shell@aunetx"
