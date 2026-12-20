@@ -1,9 +1,14 @@
 { lib, pkgs, ... }:
+let
+  resticBackupCtl = pkgs.callPackage ../../pkgs/restic-backup-ctl.nix { };
+in
 {
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/nvidia.nix
   ];
+
+  boot.kernelModules = [ "fuse" ];
 
   # Host-specific overrides go here.
 
@@ -77,7 +82,45 @@
     ];
     checkOpts = [ "--read-data-subset=10%" ];
     inhibitsSleep = true;
+    # Emit JSON progress lines for the tray indicator.
+    extraBackupArgs = [ "--json" ];
+    progressFps = 0.2;
   };
+
+  # On-demand read-only FUSE mount of snapshots for restoring files from the
+  # tray. Started/stopped via restic-backup-ctl (passwordless sudo for that
+  # one helper only).
+  systemd.services.restic-mount = {
+    description = "Mount Restic snapshots for restore";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    environment = {
+      RESTIC_REPOSITORY = "s3:https://s3.brookmimir.com/dell-xps-nixos-backups";
+      RESTIC_PASSWORD_FILE = "/etc/restic/password";
+      RESTIC_CACHE_DIR = "/var/cache/restic-backups-daily";
+    };
+    serviceConfig = {
+      Type = "simple";
+      EnvironmentFile = "/etc/restic/env";
+      ExecStart = "${pkgs.restic}/bin/restic mount /run/restic-mount --allow-other --no-default-permissions --no-lock";
+      RuntimeDirectory = "restic-mount";
+      RuntimeDirectoryMode = "0755";
+    };
+  };
+
+  environment.systemPackages = [ resticBackupCtl ];
+
+  security.sudo.extraRules = [
+    {
+      users = [ "anastasia" ];
+      commands = [
+        {
+          command = "/run/current-system/sw/bin/restic-backup-ctl";
+          options = [ "NOPASSWD" ];
+        }
+      ];
+    }
+  ];
 
   # Run Steam on the NVIDIA dGPU by default (same env as `nvidia-offload`).
   programs.steam.package = pkgs.steam.override {
