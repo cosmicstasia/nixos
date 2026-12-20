@@ -26,6 +26,9 @@
     gradia
     (callPackage ../../pkgs/gradia-capture.nix { })
 
+    # T3 Code desktop app + `t3` CLI.
+    t3code
+
     gnomeExtensions.appindicator
     gnomeExtensions.blur-my-shell
     gnomeExtensions.caffeine
