@@ -66,7 +66,20 @@ in
     };
   };
   boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.timeout = 2;
   boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  # Silent graphical boot: hide kernel, udev and systemd text (and the tty1
+  # cursor) so only the Plymouth animation shows from Limine to the greeter.
+  boot.consoleLogLevel = 0;
+  boot.kernelParams = [
+    "quiet"
+    "rd.systemd.show_status=auto"
+    "systemd.show_status=auto"
+    "rd.udev.log_level=3"
+    "udev.log_level=3"
+    "vt.global_cursor_default=0"
+  ];
 
   # Animated boot splash: adi1090x "hexagon" theme (preview 34).
   boot.plymouth = {
@@ -78,6 +91,16 @@ in
   # Load the Intel KMS drivers in initrd so Plymouth runs on the DRM renderer
   # (i915 for current gen, xe for newer Intel / Framework 13 Pro).
   boot.initrd.kernelModules = [ "i915" "xe" ];
+
+  # Keep the last Plymouth frame on screen while greetd starts cage (no flash
+  # back to tty1), launch greetd immediately instead of waiting on Type=idle,
+  # and don't block boot waiting for Wi-Fi to associate.
+  systemd.services.plymouth-quit.serviceConfig.ExecStart = [
+    ""
+    "-${config.boot.plymouth.package}/bin/plymouth quit --retain-splash"
+  ];
+  systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
+  systemd.services.NetworkManager-wait-online.enable = false;
 
   networking.networkmanager.enable = true;
 
