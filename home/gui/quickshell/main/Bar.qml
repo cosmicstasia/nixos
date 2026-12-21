@@ -5,8 +5,10 @@
 //   right:  now playing (click play/pause, right-click next), tray, volume
 //           (click: audio menu, right-click: mute, scroll adjusts), network
 //           (click: Wi-Fi menu, right-click: nmtui), bluetooth (click:
-//           Bluetooth menu, right-click: bluetui), Tailscale (click:
-//           Tailscale menu, right-click: toggle), battery (click: battery
+//           Bluetooth menu, right-click: bluetui), AirPods (shown while
+//           connected, click: battery and listening modes, right-click:
+//           cycle mode), Tailscale (click: Tailscale menu, right-click:
+//           toggle), battery (click: battery
 //           menu, laptops only), notifications bell (click: centre,
 //           right-click: do not disturb), power menu
 import QtQuick
@@ -394,6 +396,31 @@ Scope {
                         text: bt.connected
                     }
                     onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "bluetui"]) : Ui.toggleDetail("bluetooth")
+                }
+
+                // AirPods: shown only while connected or reporting battery nearby.
+                Chip {
+                    id: podsChip
+                    visible: PodsState.available
+                    color: Ui.detail === "pods" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    PodsIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconSize: 15
+                        color: PodsState.lowBattery ? Theme.base08
+                            : PodsState.hasAirPods ? Theme.base05 : Theme.base03
+                        variant: PodsState.variant
+                    }
+                    Label {
+                        visible: PodsState.lowestLevel >= 0
+                        text: PodsState.lowestLevel + "%"
+                        color: PodsState.lowBattery ? Theme.base08 : Theme.base05
+                    }
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton)
+                            PodsState.cycleNoiseMode();
+                        else
+                            Ui.toggleDetail("pods");
+                    }
                 }
 
                 // Tailscale: 3x3 dot mark, dimmed/crossed when off.

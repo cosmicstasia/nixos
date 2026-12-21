@@ -2,11 +2,11 @@
 // Quickshell desktop shell (config "main", started by systemd). Each piece
 // lives in its own file next to this one:
 //   Bar           NixOS menu, workspaces, window title, clock (+ Calendar),
-//                 tray, volume, network, bluetooth, Tailscale, battery,
-//                 notifications, power
+//                 tray, volume, network, bluetooth, AirPods, Tailscale,
+//                 battery, notifications, power
 //   QuickSettings sliders + toggles (SUPER+C)
-//   NetworkMenu / BluetoothMenu / BatteryMenu / AudioMenu / TailscaleMenu
-//                 focused popup menus for each bar status item
+//   NetworkMenu / BluetoothMenu / PodsMenu / BatteryMenu / AudioMenu /
+//   TailscaleMenu focused popup menus for each bar status item
 //   Launcher      apps (SUPER+Space), clipboard history (SUPER+Shift+V),
 //                 theme picker (SUPER+Ctrl+T)
 //   Notifications popups, top right; history in NotificationCenter (SUPER+N)
@@ -28,6 +28,7 @@ ShellRoot {
     QuickSettings {}
     NetworkMenu {}
     BluetoothMenu {}
+    PodsMenu {}
     BatteryMenu {}
     AudioMenu {}
     TailscaleMenu {}

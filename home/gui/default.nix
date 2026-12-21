@@ -25,6 +25,15 @@
   # Dictation daemon; ALT+SPACE is bound to `superwhisper record` in Hyprland.
   services.superwhisper.enable = true;
 
+  # AirPods daemon + CLI; the Quickshell bar widget reads its status file and
+  # controls listening modes through `pods set`.
+  services.pods.enable = true;
+  # Our bar has its own AirPods widget, so don't add a duplicate tray icon.
+  xdg.configFile."systemd/user/podsd.service.d/bar.conf".text = ''
+    [Service]
+    Environment=PODS_TRAY=0
+  '';
+
   home.sessionVariables.TERMINAL = "ghostty";
 
   fonts.fontconfig.enable = true;

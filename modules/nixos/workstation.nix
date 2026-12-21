@@ -181,9 +181,11 @@ in
   # Printing.
   services.printing.enable = true;
 
-  # Bluetooth.
+  # Bluetooth. Experimental enables BlueZ's advertisement monitor, which Pods
+  # uses for case battery, lid state and auto-connect while AirPods are nearby.
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;
+  hardware.bluetooth.settings.General.Experimental = true;
 
   # Performance / storage baselines (filesystem-specific bits live in hosts).
   services.fstrim.enable = true;

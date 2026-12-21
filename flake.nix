@@ -28,9 +28,13 @@
       url = "github:superultrainc/superwhisper-linux-releases";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    pods = {
+      url = "github:superultrainc/pods";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, hyprexpo, superwhisper, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, hyprexpo, superwhisper, pods, ... }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
@@ -68,6 +72,7 @@
                     ./home/cli
                     ./home/gui
                     superwhisper.homeManagerModules.default
+                    pods.homeManagerModules.default
                   ];
                   dotfiles = {
                     profile = "workstation";

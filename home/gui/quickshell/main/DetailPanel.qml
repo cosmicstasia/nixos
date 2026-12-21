@@ -10,6 +10,8 @@ PanelWindow {
 
     property string detailName: ""
     property int panelWidth: 360
+    // Optional panel-specific keyboard shortcut handler; return true when handled.
+    property var keyHandler: null
     // Left-aligned panels hang under the NixOS logo; the rest under their bar item.
     property bool alignLeft: false
     readonly property bool opened: Ui.detail === detailName
@@ -48,7 +50,16 @@ PanelWindow {
         border.width: 2
         border.color: Theme.base0D
         focus: true
-        Keys.onEscapePressed: Ui.detail = ""
+        Keys.onPressed: event => {
+            if (root.keyHandler && root.keyHandler(event)) {
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_Escape) {
+                Ui.detail = "";
+                event.accepted = true;
+            }
+        }
 
         MouseArea {
             anchors.fill: parent
