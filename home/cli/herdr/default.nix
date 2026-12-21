@@ -60,7 +60,12 @@ in
       text = config.lib.dotfiles.recolor (builtins.readFile ./herdr-sesh.sh);
       executable = true;
     };
-    "herdr/plugins/config".source = ./plugins/config;
+    # Link individual files so ~/.config/herdr/plugins/config stays writable
+    # when other plugins create their own config directories.
+    "herdr/plugins/config/cloudmanic.herdr-plus/config.toml".source =
+      ./plugins/config/cloudmanic.herdr-plus/config.toml;
+    "herdr/plugins/config/cloudmanic.herdr-plus/projects/dev.toml".source =
+      ./plugins/config/cloudmanic.herdr-plus/projects/dev.toml;
   };
 
   home.activation.herdrPeers = lib.mkIf (cfg.peers != [ ]) (
