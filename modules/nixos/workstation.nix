@@ -283,7 +283,15 @@ in
     enable = true;
     enablePam = false;
   };
-  security.pam.services.polkit-1.fprintAuth = true;
+  security.pam.services.polkit-1 = {
+    fprintAuth = true;
+    # Stay well inside run0's 25s D-Bus timeout so an untouched sensor falls
+    # back to password instead of aborting `update` / `sudo`.
+    rules.auth.fprintd.args = [
+      "max-tries=1"
+      "timeout=10"
+    ];
+  };
 
   # Route `sudo` through systemd's `run0` so privilege prompts go through the
   # Quickshell polkit dialog (fingerprint + password fallback) with cached auth.
