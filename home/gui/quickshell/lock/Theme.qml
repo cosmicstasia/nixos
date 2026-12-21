@@ -1,5 +1,6 @@
 // Active theme's base16 palette, shared with the lock screen.
 // The palette is written to ~/.config/quickshell/theme.json by `theme`.
+// Colours cross-fade smoothly whenever the theme switches.
 pragma Singleton
 import Quickshell
 import Quickshell.Io
@@ -11,40 +12,57 @@ Singleton {
     readonly property string font: "JetBrainsMono Nerd Font"
 
     property var palette: ({
-        base00: "#1e1e2e",
-        base01: "#313244",
-        base02: "#45475a",
-        base03: "#6c7086",
-        base04: "#a6adc8",
-        base05: "#cdd6f4",
-        base06: "#f5e0dc",
-        base07: "#b4befe",
-        base08: "#f38ba8",
-        base09: "#fab387",
-        base0A: "#f9e2af",
-        base0B: "#a6e3a1",
-        base0C: "#94e2d5",
-        base0D: "#89b4fa",
-        base0E: "#cba6f7",
-        base0F: "#f2cdcd"
+        base00: "#1a1b26",
+        base01: "#272936",
+        base02: "#353746",
+        base03: "#5a5f78",
+        base04: "#7d83a2",
+        base05: "#a9b1d6",
+        base06: "#acb0d0",
+        base07: "#acb0d0",
+        base08: "#f7768e",
+        base09: "#e0af68",
+        base0A: "#e0af68",
+        base0B: "#9ece6a",
+        base0C: "#449dab",
+        base0D: "#7aa2f7",
+        base0E: "#ad8ee6",
+        base0F: "#ff7a93"
     })
 
-    readonly property color base00: palette.base00 || "#1e1e2e"
-    readonly property color base01: palette.base01 || "#313244"
-    readonly property color base02: palette.base02 || "#45475a"
-    readonly property color base03: palette.base03 || "#6c7086"
-    readonly property color base04: palette.base04 || "#a6adc8"
-    readonly property color base05: palette.base05 || "#cdd6f4"
-    readonly property color base06: palette.base06 || "#f5e0dc"
-    readonly property color base07: palette.base07 || "#b4befe"
-    readonly property color base08: palette.base08 || "#f38ba8"
-    readonly property color base09: palette.base09 || "#fab387"
-    readonly property color base0A: palette.base0A || "#f9e2af"
-    readonly property color base0B: palette.base0B || "#a6e3a1"
-    readonly property color base0C: palette.base0C || "#94e2d5"
-    readonly property color base0D: palette.base0D || "#89b4fa"
-    readonly property color base0E: palette.base0E || "#cba6f7"
-    readonly property color base0F: palette.base0F || "#f2cdcd"
+    property color base00: palette.base00 || "#1a1b26"
+    property color base01: palette.base01 || "#272936"
+    property color base02: palette.base02 || "#353746"
+    property color base03: palette.base03 || "#5a5f78"
+    property color base04: palette.base04 || "#7d83a2"
+    property color base05: palette.base05 || "#a9b1d6"
+    property color base06: palette.base06 || "#acb0d0"
+    property color base07: palette.base07 || "#acb0d0"
+    property color base08: palette.base08 || "#f7768e"
+    property color base09: palette.base09 || "#e0af68"
+    property color base0A: palette.base0A || "#e0af68"
+    property color base0B: palette.base0B || "#9ece6a"
+    property color base0C: palette.base0C || "#449dab"
+    property color base0D: palette.base0D || "#7aa2f7"
+    property color base0E: palette.base0E || "#ad8ee6"
+    property color base0F: palette.base0F || "#ff7a93"
+
+    Behavior on base00 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base01 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base02 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base03 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base04 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base05 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base06 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base07 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base08 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base09 { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base0A { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base0B { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base0C { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base0D { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base0E { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on base0F { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
     FileView {
         id: themeFile

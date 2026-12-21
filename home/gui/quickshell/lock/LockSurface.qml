@@ -147,15 +147,15 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(clock.date, "HH:mm")
+            text: Qt.formatDateTime(clock.date, "h:mm AP")
             color: Theme.base05
             font.family: Theme.font
-            font.pixelSize: Math.min(128, Math.max(84, root.height * 0.125))
+            font.pixelSize: Math.min(112, Math.max(76, root.height * 0.11))
             font.weight: Font.Light
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(clock.date, "dddd, d MMMM").toUpperCase()
+            text: Qt.formatDateTime(clock.date, "dddd, MMMM d").toUpperCase()
             color: root.tint(Theme.base05, 0.72)
             font.family: Theme.font
             font.pixelSize: 16
