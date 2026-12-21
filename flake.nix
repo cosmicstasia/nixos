@@ -24,9 +24,13 @@
       url = "github:sandwichfarm/hyprexpo";
       flake = false;
     };
+    superwhisper = {
+      url = "github:superultrainc/superwhisper-linux-releases";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, hyprexpo, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, hyprexpo, superwhisper, ... }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
@@ -63,6 +67,7 @@
                   imports = [
                     ./home/cli
                     ./home/gui
+                    superwhisper.homeManagerModules.default
                   ];
                   dotfiles = {
                     profile = "workstation";

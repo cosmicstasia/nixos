@@ -22,6 +22,9 @@
   # Minecraft launcher.
   programs.prismlauncher.enable = true;
 
+  # Dictation daemon; ALT+SPACE is bound to `superwhisper record` in Hyprland.
+  services.superwhisper.enable = true;
+
   home.sessionVariables.TERMINAL = "ghostty";
 
   fonts.fontconfig.enable = true;

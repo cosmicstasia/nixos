@@ -1,6 +1,7 @@
 Apps and shell
   SUPER+Return               Terminal
   SUPER+Shift+Return         Default browser
+  Alt+Space                  Toggle Superwhisper dictation
   SUPER+Space                App launcher / root search
   SUPER+G                    Workspace overview
   SUPER+Shift+V              Clipboard history

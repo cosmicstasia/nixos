@@ -171,6 +171,7 @@ in
       local mod = "SUPER"
 
       -- Apps and shell
+      hl.bind("ALT + SPACE", hl.dsp.exec_cmd("superwhisper record"))
       hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd("${ghostty}"))
       hl.bind(mod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("zen-beta"))
       if hyprexpo_loaded then
