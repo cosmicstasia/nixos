@@ -67,6 +67,9 @@
     # AirDrop-style local file transfer.
     localsend
 
+    # Google Calendar CLI (backs the Quickshell calendar popup).
+    gcalcli
+
     # Hermes Desktop (prebuilt AppImage).
     (callPackage ../../pkgs/hermes-desktop.nix { })
   ];
