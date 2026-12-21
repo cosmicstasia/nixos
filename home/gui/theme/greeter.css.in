@@ -1,0 +1,227 @@
+/* Generated for ReGreet from the active desktop palette. */
+@define-color greeter_bg __BG__;
+@define-color greeter_fg __FG__;
+@define-color greeter_bright __BRIGHT__;
+@define-color greeter_muted __MUTED__;
+@define-color greeter_surface __SURFACE__;
+@define-color greeter_border __BORDER__;
+@define-color greeter_accent __ACCENT__;
+@define-color greeter_accent_fg __ACCENT_FG__;
+@define-color greeter_red __RED__;
+@define-color greeter_green __GREEN__;
+@define-color greeter_yellow __YELLOW__;
+
+window {
+  background-color: @greeter_bg;
+  color: @greeter_fg;
+  font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+}
+
+/* Frames stay clear; the login grid itself is the translucent card, while
+   the clock frame floats directly over the wallpaper. */
+frame.background {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  color: @greeter_fg;
+  padding: 0;
+}
+
+frame.background > grid {
+  background-color: alpha(@greeter_bg, 0.82);
+  border: 1px solid alpha(@greeter_accent, 0.38);
+  border-radius: 18px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  padding: 20px;
+}
+
+frame.background label {
+  color: @greeter_fg;
+  font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+}
+
+/* The clock label is the direct child of its frame, not inside the login grid. */
+frame.background > label {
+  margin-top: 22px;
+  color: @greeter_bright;
+  font-size: 34px;
+  font-weight: bold;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.65);
+}
+
+/* The first label in the login grid is ReGreet's greeting message. */
+frame.background grid > label:first-child {
+  color: @greeter_bright;
+  font-size: 22px;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+entry,
+combobox,
+combobox button,
+passwordentry {
+  background-color: alpha(@greeter_surface, 0.82);
+  color: @greeter_fg;
+  border: 1px solid @greeter_border;
+  border-radius: 9px;
+  min-height: 38px;
+  padding: 0 12px;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+entry:focus,
+combobox button:focus,
+passwordentry:focus {
+  border-color: @greeter_accent;
+  box-shadow: 0 0 0 2px alpha(@greeter_accent, 0.25);
+}
+
+entry selection {
+  background-color: alpha(@greeter_accent, 0.55);
+  color: @greeter_bright;
+}
+
+combobox arrow {
+  color: @greeter_muted;
+  min-width: 12px;
+  min-height: 12px;
+  margin-right: 10px;
+}
+
+combobox popover,
+popover {
+  background-color: @greeter_bg;
+  color: @greeter_fg;
+  border: 1px solid @greeter_border;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+combobox popover listview row,
+popover listview row {
+  color: @greeter_fg;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+combobox popover listview row:hover,
+combobox popover listview row:selected,
+popover listview row:hover,
+popover listview row:selected {
+  background-color: alpha(@greeter_accent, 0.22);
+  color: @greeter_bright;
+}
+
+button {
+  background-color: alpha(@greeter_surface, 0.86);
+  background-image: none;
+  color: @greeter_fg;
+  border: 1px solid @greeter_border;
+  border-radius: 9px;
+  padding: 8px 15px;
+  min-height: 36px;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+button:hover {
+  background-color: alpha(@greeter_border, 0.60);
+  background-image: none;
+  color: @greeter_bright;
+}
+
+button:active {
+  background-color: alpha(@greeter_accent, 0.25);
+  background-image: none;
+}
+
+button.suggested-action {
+  background-color: @greeter_accent;
+  background-image: none;
+  color: @greeter_accent_fg;
+  border-color: transparent;
+  font-weight: bold;
+}
+
+button.suggested-action:hover {
+  background-color: alpha(@greeter_accent, 0.88);
+  background-image: none;
+  color: @greeter_accent_fg;
+}
+
+button.suggested-action:active {
+  background-color: alpha(@greeter_accent, 0.78);
+  background-image: none;
+}
+
+button.destructive-action {
+  background-color: alpha(@greeter_bg, 0.72);
+  background-image: none;
+  color: @greeter_red;
+  border: 1px solid alpha(@greeter_red, 0.42);
+  border-radius: 999px;
+  padding: 8px 24px;
+  min-height: 36px;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+button.destructive-action:hover {
+  background-color: alpha(@greeter_red, 0.18);
+  background-image: none;
+  color: @greeter_red;
+  border-color: alpha(@greeter_red, 0.76);
+}
+
+button.destructive-action:active {
+  background-color: alpha(@greeter_red, 0.28);
+  background-image: none;
+}
+
+togglebutton {
+  background-color: alpha(@greeter_surface, 0.70);
+  color: @greeter_muted;
+  border: 1px solid @greeter_border;
+  border-radius: 9px;
+  min-height: 38px;
+  min-width: 38px;
+  padding: 0;
+  box-shadow: none;
+}
+
+togglebutton:hover {
+  background-color: alpha(@greeter_border, 0.55);
+  color: @greeter_bright;
+}
+
+togglebutton:checked {
+  background-color: alpha(@greeter_accent, 0.24);
+  color: @greeter_accent;
+  border-color: @greeter_accent;
+}
+
+infobar {
+  background-color: alpha(@greeter_surface, 0.88);
+  color: @greeter_fg;
+  border: 1px solid alpha(@greeter_accent, 0.30);
+  border-radius: 10px;
+}
+
+infobar label {
+  color: @greeter_fg;
+}
+
+tooltip {
+  background-color: @greeter_bg;
+  color: @greeter_fg;
+  border: 1px solid @greeter_border;
+  border-radius: 6px;
+}
+
+/* Keep the stock GTK focus ring and button outlines from clashing. */
+*:focus {
+  outline: none;
+}

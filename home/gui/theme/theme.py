@@ -5,6 +5,7 @@ wallpaper."""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -147,6 +148,54 @@ def gtk4_css(c):
             "",
         ]
     )
+
+
+def render_greeter_css(c):
+    template_path = os.environ.get("GREETER_CSS_TEMPLATE", "")
+    if not template_path or not Path(template_path).is_file():
+        template_path = str(Path(__file__).with_name("greeter.css.in"))
+    template = Path(template_path).read_text()
+    values = {
+        "__BG__": c["background"],
+        "__FG__": c["foreground"],
+        "__BRIGHT__": c["color15"],
+        "__MUTED__": c["color7"],
+        "__SURFACE__": c["color0"],
+        "__BORDER__": c["color8"],
+        "__ACCENT__": c["accent"],
+        "__ACCENT_FG__": contrast_fg(c["accent"]),
+        "__RED__": c["color1"],
+        "__GREEN__": c["color2"],
+        "__YELLOW__": c["color3"],
+    }
+    for token, value in values.items():
+        template = template.replace(token, value)
+    return template
+
+
+def write_greeter_theme(c, wallpaper):
+    target_dir = Path("/var/lib/greetd-theme")
+    if not target_dir.is_dir():
+        return
+    try:
+        tmp = target_dir / ".style.css.tmp"
+        tmp.write_text(render_greeter_css(c))
+        tmp.chmod(0o644)
+        tmp.replace(target_dir / "style.css")
+        if wallpaper is not None:
+            suffix = wallpaper.suffix.lower()
+            bg_name = "background.png" if suffix == ".png" else "background.jpg"
+            tmp_bg = target_dir / ".background.tmp"
+            shutil.copyfile(wallpaper, tmp_bg)
+            tmp_bg.chmod(0o644)
+            tmp_bg.replace(target_dir / bg_name)
+            stale = "background.jpg" if bg_name == "background.png" else "background.png"
+            try:
+                (target_dir / stale).unlink()
+            except FileNotFoundError:
+                pass
+    except Exception:
+        pass
 
 
 def starship_palette(c):
@@ -647,6 +696,9 @@ def apply_theme(name, data, mini, starship_template, reload_apps=True):
         if imgs:
             wallpaper = imgs[0]
             write(XDG_STATE / "themes" / "wallpaper", str(wallpaper) + "\n")
+
+    # Keep the login greeter in sync with the chosen palette and wallpaper.
+    write_greeter_theme(c, wallpaper)
 
     if reload_apps:
         run(["pkill", "-USR2", "-x", "ghostty"])
