@@ -1,6 +1,7 @@
 { config, lib, pkgs, user, ... }:
 let
   jbConsoleFont = pkgs.callPackage ../../pkgs/jetbrains-mono-console-font.nix { };
+  batteryThresholdCtl = pkgs.callPackage ../../pkgs/battery-threshold-ctl.nix { };
 
   # Default Tokyo Night base16 palette for the login screen; theme.py rewrites
   # /var/lib/greetd-theme/{theme.json,wallpaper,background.*} on theme changes.
@@ -167,7 +168,9 @@ in
     fi
   '';
 
-  # The greeter's Reboot / Power Off pills run as the unprivileged greeter user.
+  # The greeter's Reboot / Power Off pills run as the unprivileged greeter user,
+  # and the desktop user may adjust battery charge thresholds via the validated
+  # template unit without an interactive prompt.
   security.polkit.extraConfig = ''
     polkit.addRule(function(action, subject) {
       if (subject.user == "greeter" &&
@@ -175,6 +178,15 @@ in
            action.id == "org.freedesktop.login1.reboot-multiple-sessions" ||
            action.id == "org.freedesktop.login1.power-off" ||
            action.id == "org.freedesktop.login1.power-off-multiple-sessions")) {
+        return polkit.Result.YES;
+      }
+    });
+
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          subject.user == "${user.name}" &&
+          subject.local && subject.active &&
+          /^battery-threshold-apply@\d{1,3}-\d{1,3}\.service$/.test(action.lookup("unit"))) {
         return polkit.Result.YES;
       }
     });
@@ -245,31 +257,26 @@ in
   services.thermald.enable = true;
   services.fwupd.enable = true;
 
-  # Keep the battery capped at 100% and start charging below 90%.
-  # Write end before start when raising thresholds so the Dell EC accepts the
-  # pair on the first try, verify both values, and retry during boot.
+  # Restore the saved battery charge thresholds on boot (default 90-100%).
+  # Threshold changes from the battery menu run battery-threshold-apply@S-E.
   systemd.services.battery-charge-thresholds = {
-    description = "Set battery charge thresholds (90-100%)";
+    description = "Restore battery charge thresholds";
     wantedBy = [ "multi-user.target" ];
     after = [ "systemd-udevd.service" "power-profiles-daemon.service" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${pkgs.writeShellScript "battery-charge-thresholds" ''
-        for b in /sys/class/power_supply/BAT*; do
-          [ -w "$b/charge_control_end_threshold" ] || continue
-          for _ in 1 2 3 4 5; do
-            echo 100 > "$b/charge_control_end_threshold" 2>/dev/null || true
-            echo 90 > "$b/charge_control_start_threshold" 2>/dev/null || true
-            start=$(cat "$b/charge_control_start_threshold" 2>/dev/null || true)
-            end=$(cat "$b/charge_control_end_threshold" 2>/dev/null || true)
-            if [ "$start" = "90" ] && [ "$end" = "100" ]; then
-              break
-            fi
-            sleep 1
-          done
-        done
-      ''}";
+      StateDirectory = "battery-thresholds";
+      ExecStart = "${batteryThresholdCtl}/bin/battery-threshold-ctl apply";
+    };
+  };
+
+  systemd.services."battery-threshold-apply@" = {
+    description = "Apply battery charge thresholds (%i)";
+    serviceConfig = {
+      Type = "oneshot";
+      StateDirectory = "battery-thresholds";
+      ExecStart = "${batteryThresholdCtl}/bin/battery-threshold-ctl set %i";
     };
   };
 
@@ -320,6 +327,7 @@ in
   services.gvfs.enable = true;
 
   environment.systemPackages = with pkgs; [
+    batteryThresholdCtl
     bibata-cursors
     neovim
     ghostty

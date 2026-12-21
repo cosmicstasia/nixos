@@ -6,7 +6,7 @@ import QtQuick
 Singleton {
     property bool calendarOpen: false
     property bool quickOpen: false
-    // "nixos" | "network" | "bluetooth" | "pods" | "battery" | "audio" | "tailscale" | "media" | "tray-manage" | ""
+    // "nixos" | "network" | "bluetooth" | "pods" | "battery" | "screentime" | "audio" | "tailscale" | "media" | "tray-manage" | ""
     property string detail: ""
     // Themed system-tray context menu, anchored under its bar icon.
     property bool trayMenuOpen: false

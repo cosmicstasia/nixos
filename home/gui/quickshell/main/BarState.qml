@@ -14,7 +14,7 @@ Singleton {
         center: ["clock"],
         right: [
             "recording", "media", "tray", "volume", "network", "bluetooth",
-            "pods", "tailscale", "battery", "notifications", "power"
+            "pods", "tailscale", "screentime", "battery", "notifications", "power"
         ]
     })
     readonly property string statePath: (Quickshell.env("XDG_STATE_HOME")
@@ -25,7 +25,7 @@ Singleton {
         center: ["clock"],
         right: [
             "recording", "media", "tray", "volume", "network", "bluetooth",
-            "pods", "tailscale", "battery", "notifications", "power"
+            "pods", "tailscale", "screentime", "battery", "notifications", "power"
         ]
     })
     readonly property var leftOrder: sections.left || []

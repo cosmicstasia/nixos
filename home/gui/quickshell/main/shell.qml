@@ -5,8 +5,8 @@
 //                 tray, volume, network, bluetooth, AirPods, Tailscale,
 //                 battery, notifications, power
 //   QuickSettings sliders + toggles (SUPER+C)
-//   NetworkMenu / BluetoothMenu / PodsMenu / BatteryMenu / AudioMenu /
-//   TailscaleMenu focused popup menus for each bar status item
+//   NetworkMenu / BluetoothMenu / PodsMenu / BatteryMenu / ScreenTimeMenu /
+//   AudioMenu / TailscaleMenu focused popup menus for each bar status item
 //   Launcher      apps (SUPER+Space), clipboard history (SUPER+Shift+V),
 //                 theme picker (SUPER+Ctrl+T)
 //   Notifications popups, top right; history in NotificationCenter (SUPER+N)
@@ -30,6 +30,7 @@ ShellRoot {
     BluetoothMenu {}
     PodsMenu {}
     BatteryMenu {}
+    ScreenTimeMenu {}
     AudioMenu {}
     TailscaleMenu {}
     MediaMenu {}

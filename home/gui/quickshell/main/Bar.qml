@@ -10,7 +10,8 @@
 //           nmtui), bluetooth (click: Bluetooth menu, right-click: bluetui),
 //           AirPods (shown while connected, click: battery and listening
 //           modes, right-click: cycle mode), Tailscale (click: Tailscale
-//           menu, right-click: toggle), battery (click: battery menu,
+//           menu, right-click: toggle), screen time (click: usage menu,
+//           right-click: pause/resume), battery (click: battery menu,
 //           laptops only), notifications bell (click: centre, right-click:
 //           do not disturb), power menu. Hold SUPER while dragging any of
 //           these items or an open tray icon to reorder it.
@@ -1004,6 +1005,34 @@ Scope {
             }
 
             Component {
+                id: screentimeComponent
+                WidgetChip {
+                    id: stChip
+                    widgetKey: "screentime"
+                    readonly property bool overGoal: ScreenTimeState.goalMinutes > 0 &&
+                        ScreenTimeState.todaySeconds > ScreenTimeState.goalMinutes * 60
+                    color: Ui.detail === "screentime" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    Glyph {
+                        text: ScreenTimeState.paused ? "\u{f03e4}" : "\u{f051b}"
+                        color: ScreenTimeState.paused ? Theme.base03
+                            : stChip.overGoal ? Theme.base09 : Theme.base05
+                        font.pixelSize: 13
+                    }
+                    Label {
+                        text: ScreenTimeState.formatShort(ScreenTimeState.todaySeconds)
+                        color: ScreenTimeState.paused ? Theme.base03
+                            : stChip.overGoal ? Theme.base09 : Theme.base05
+                    }
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton)
+                            ScreenTimeState.togglePaused();
+                        else
+                            Ui.toggleDetail("screentime");
+                    }
+                }
+            }
+
+            Component {
                 id: batteryComponent
                 WidgetChip {
                     id: battery
@@ -1072,6 +1101,7 @@ Scope {
                 case "bluetooth": return bluetoothComponent;
                 case "pods": return podsComponent;
                 case "tailscale": return tailscaleComponent;
+                case "screentime": return screentimeComponent;
                 case "battery": return batteryComponent;
                 case "notifications": return notificationsComponent;
                 case "power": return powerComponent;
@@ -1095,6 +1125,7 @@ Scope {
                 case "bluetooth": return Bluetooth.defaultAdapter !== null;
                 case "pods": return PodsState.available;
                 case "tailscale": return TailscaleState.installed;
+                case "screentime": return true;
                 case "battery": {
                     const dev = UPower.displayDevice;
                     return dev !== null && dev.isLaptopBattery;
