@@ -29,6 +29,19 @@ in
     ".pi/agent/extensions".source = ./pi/agent/extensions;
   };
 
+  xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
+    "$schema" = "https://opencode.ai/config.json";
+    mcp.servers.nixos = {
+      type = "local";
+      command = [
+        "nix"
+        "run"
+        "github:utensils/mcp-nixos"
+        "--"
+      ];
+    };
+  };
+
   # pi rewrites settings.json (installs packages listed in it), so seed a
   # writable copy instead of a store link.
   home.activation.piSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
