@@ -23,18 +23,28 @@ in
     package = null;
     portalPackage = null;
     systemd.enable = true;
-    plugins = [ pkgs.hyprlandPlugins.hyprspace ];
+    plugins = [
+      pkgs.hyprlandPlugins.hyprspace
+      pkgs.hyprlandPlugins.hyprbars
+    ];
 
     extraConfig = ''
       local theme = dofile((os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/theme.lua")
 
+      local function with_alpha(rgb, alpha_hex)
+        local hex = rgb:match("^rgb%((%x%x%x%x%x%x)%)$")
+        return hex and ("rgba(" .. hex .. alpha_hex .. ")") or rgb
+      end
+
       -- Plugins are declared just above this block; on the first config pass
       -- they may not be loaded yet and Hyprland restarts the parse.
       local hyprspace_loaded = false
+      local hyprbars_loaded = false
       for _, plugin in ipairs(hl.get_loaded_plugins()) do
         if plugin.name == "Hyprspace" then
           hyprspace_loaded = true
-          break
+        elseif plugin.name == "hyprbars" then
+          hyprbars_loaded = true
         end
       end
 
@@ -133,11 +143,6 @@ in
       hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "easeOut" })
 
       if hyprspace_loaded then
-        local function with_alpha(rgb, alpha_hex)
-          local hex = rgb:match("^rgb%((%x%x%x%x%x%x)%)$")
-          return hex and ("rgba(" .. hex .. alpha_hex .. ")") or rgb
-        end
-
         hl.config({
           plugin = {
             overview = {
@@ -171,6 +176,84 @@ in
           },
         })
       end
+
+      -- Titlebars on floating windows only (tiled windows stay clean).
+      if hyprbars_loaded then
+        hl.config({
+          plugin = {
+            hyprbars = {
+              enabled = true,
+              bar_height = 28,
+              bar_color = with_alpha(theme.surface, "ee"),
+              bar_blur = true,
+              ["col.text"] = theme.fg,
+              bar_title_enabled = true,
+              bar_text_font = "JetBrainsMono Nerd Font",
+              bar_text_size = 11,
+              bar_text_weight = "semibold",
+              bar_text_align = "left",
+              bar_buttons_alignment = "right",
+              bar_part_of_window = true,
+              bar_precedence_over_border = false,
+              bar_padding = 10,
+              bar_button_padding = 6,
+              inactive_button_color = with_alpha(theme.inactive, "99"),
+              on_double_click = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']],
+            },
+          },
+        })
+
+        hl.plugin.hyprbars.add_button({
+          bg_color = theme.urgent,
+          fg_color = theme.bg,
+          size = 16,
+          icon = "\u{f0156}",
+          action = "hyprctl dispatch 'hl.dsp.window.close()'",
+        })
+        hl.plugin.hyprbars.add_button({
+          bg_color = theme.accent,
+          fg_color = theme.bg,
+          size = 16,
+          icon = "\u{f0293}",
+          action = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']],
+        })
+        hl.plugin.hyprbars.add_button({
+          bg_color = theme.inactive,
+          fg_color = theme.fg,
+          size = 16,
+          icon = "\u{f05b3}",
+          action = [[hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })']],
+        })
+
+        hl.window_rule({
+          name = "no-hyprbars-on-tiled",
+          match = { float = false },
+          ["hyprbars:no_bar"] = true,
+        })
+      end
+
+      -- Shrink and center windows whenever they switch to floating (SUPER+T,
+      -- gesture, or app request) if they are currently near-full monitor size.
+      hl.on("window.update_state", function(window, changes)
+        if not window or not changes or changes.float ~= true then
+          return
+        end
+        local m = window.monitor or hl.get_active_monitor()
+        if not m then
+          return
+        end
+        local scale = (m.scale and m.scale > 0) and m.scale or 1
+        local mw = m.width / scale
+        local mh = m.height / scale
+        local w = window.size and window.size.x or mw
+        local h = window.size and window.size.y or mh
+        if w > mw * 0.72 or h > mh * 0.72 then
+          local tw = math.floor(mw * 0.64)
+          local th = math.floor(mh * 0.64)
+          hl.dispatch(hl.dsp.window.resize({ x = tw, y = th, exact = true }))
+          hl.dispatch(hl.dsp.window.center())
+        end
+      end)
 
       local mod = "SUPER"
 
