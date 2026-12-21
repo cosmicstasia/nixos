@@ -20,22 +20,6 @@
         "type": "github"
       }
     },
-    "hyprexpo": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797620847,
-        "narHash": "sha256-tqf+aJ8Tl8EnyaFAz8GxTqoOc2WEvGEnF6PkCeeZHrs=",
-        "owner": "sandwichfarm",
-        "repo": "hyprexpo",
-        "rev": "02eae16f85e1cbd6d37617f2bf84bdf1d19d3742",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sandwichfarm",
-        "repo": "hyprexpo",
-        "type": "github"
-      }
-    },
     "nixos-hardware": {
       "inputs": {
         "nixpkgs": [
@@ -96,7 +80,6 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
-        "hyprexpo": "hyprexpo",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs",
         "pods": "pods",
