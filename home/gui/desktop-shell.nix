@@ -15,6 +15,17 @@
     };
   };
 
-  # Restarting Quickshell must not kill apps it launched (browser, terminals).
-  systemd.user.services.quickshell.Service.KillMode = "process";
+  systemd.user.services.quickshell = {
+    Unit = {
+      # Stop Quickshell cleanly when Hyprland exits so it doesn't crash-loop
+      # against a dead Wayland socket and hit systemd's start-limit on re-login.
+      PartOf = [ "hyprland-session.target" ];
+      StartLimitIntervalSec = 0;
+    };
+    Service = {
+      # Restarting Quickshell must not kill apps it launched (browser, terminals).
+      KillMode = "process";
+      RestartSec = "1s";
+    };
+  };
 }

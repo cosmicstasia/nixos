@@ -32,14 +32,17 @@ let
     export XCURSOR_SIZE=24
     export XDG_CACHE_HOME="''${XDG_RUNTIME_DIR:-/tmp}/greeter-cache"
     mkdir -p "$XDG_CACHE_HOME"
-    # Route cage/quickshell logs to the journal so nothing prints on tty1
-    # during the greeter -> Hyprland handoff.
+    # Clear tty1 and route cage/quickshell logs to the journal so nothing
+    # prints on tty1 during the greeter <-> Hyprland handoff.
+    printf '\033[2J\033[H' 2>/dev/null || true
     exec ${pkgs.systemd}/bin/systemd-cat -t greeter \
       ${pkgs.cage}/bin/cage -s -d -m last -- ${pkgs.quickshell}/bin/quickshell -p ${./greeter}
   '';
 
   hyprlandSession = pkgs.writeShellScript "hyprland-session" ''
-    # Keep Hyprland startup logs in the journal instead of flashing on tty1.
+    # Clear tty1 and keep Hyprland startup logs in the journal instead of
+    # flashing on tty1.
+    printf '\033[2J\033[H' 2>/dev/null || true
     exec ${pkgs.systemd}/bin/systemd-cat -t hyprland \
       ${config.programs.hyprland.package}/bin/start-hyprland
   '';
