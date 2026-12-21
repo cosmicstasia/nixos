@@ -4,9 +4,32 @@
 { config, lib, pkgs, ... }:
 let
   root = ../../themes;
+  wallpapersRoot = ../../wallpapers;
   themeNames = builtins.attrNames (
     lib.filterAttrs (_: type: type == "directory") (builtins.readDir root)
   );
+  isImage =
+    name:
+    let
+      lower = lib.toLower name;
+    in
+    lib.hasSuffix ".png" lower
+    || lib.hasSuffix ".jpg" lower
+    || lib.hasSuffix ".jpeg" lower
+    || lib.hasSuffix ".webp" lower;
+  wallpapersFor =
+    name:
+    let
+      dir = wallpapersRoot + "/${name}";
+    in
+    if builtins.pathExists dir then
+      lib.sort (a: b: a < b) (
+        builtins.filter isImage (
+          builtins.attrNames (lib.filterAttrs (_: t: t == "regular") (builtins.readDir dir))
+        )
+      )
+    else
+      [ ];
 
   parseColors =
     name:
@@ -32,6 +55,7 @@ let
       value = {
         light = builtins.pathExists (root + "/${name}/light.mode");
         colors = parseColors name;
+        wallpapers = wallpapersFor name;
         btop =
           if builtins.pathExists (root + "/${name}/btop.theme") then
             builtins.readFile (root + "/${name}/btop.theme")

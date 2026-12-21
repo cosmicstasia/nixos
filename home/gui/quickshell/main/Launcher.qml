@@ -348,6 +348,7 @@ Scope {
         { id: "cmd:clipboard", name: "Clipboard History", subtitle: "Search, preview and copy clipboard entries", glyph: "\u{f0ea}", keywords: "clipboard paste copy history", action: "mode", arg: "clipboard" },
         { id: "cmd:emoji", name: "Emoji & Symbols", subtitle: "Search emoji and copy one", glyph: "😀", keywords: "emoji symbols smile picker", action: "mode", arg: "emoji" },
         { id: "cmd:themes", name: "Switch Theme", subtitle: "Preview and apply a desktop theme", glyph: "\u{f043}", keywords: "theme color palette appearance look", action: "mode", arg: "themes" },
+        { id: "cmd:next-wallpaper", name: "Next Wallpaper", subtitle: "Cycle wallpaper for the active theme", glyph: "\u{f03e}", keywords: "wallpaper background image next cycle desktop", action: "exec", exec: ["theme", "--next-wallpaper"] },
         { id: "cmd:quicksettings", name: "Quick Settings", subtitle: "Volume, brightness and system toggles", glyph: "\u{f013}", keywords: "settings control center volume brightness night light", action: "ipc", ipc: ["quicksettings", "toggle"] },
         { id: "cmd:wifi", name: "Wi-Fi", subtitle: "Open the Wi-Fi networks menu", glyph: "\u{f05a9}", keywords: "wifi wireless network internet nmtui", action: "detail", detail: "network" },
         { id: "cmd:bluetooth", name: "Bluetooth", subtitle: "Open the Bluetooth devices menu", glyph: "\u{f00af}", keywords: "bluetooth devices pair headset mouse keyboard", action: "detail", detail: "bluetooth" },
@@ -431,25 +432,42 @@ Scope {
     ]
 
     // ---- themes -----------------------------------------------------------
+    function mixHex(a, b, t) {
+        const pa = [parseInt(a.slice(0, 2), 16), parseInt(a.slice(2, 4), 16), parseInt(a.slice(4, 6), 16)];
+        const pb = [parseInt(b.slice(0, 2), 16), parseInt(b.slice(2, 4), 16), parseInt(b.slice(4, 6), 16)];
+        const ch = i => Math.max(0, Math.min(255, Math.round(pa[i] + (pb[i] - pa[i]) * t))).toString(16).padStart(2, "0");
+        return ch(0) + ch(1) + ch(2);
+    }
+
     readonly property var themes: {
         try {
             const doc = JSON.parse(themesFile.text());
             const active = currentThemeFile.loaded ? currentThemeFile.text().trim() : "";
+            const home = Quickshell.env("HOME") || "";
             const hex = (c, k) => (c[k] || "#000000").replace("#", "");
-            return Object.keys(doc.themes).map(name => {
-                const c = doc.themes[name].colors;
+            return Object.keys(doc.themes).sort().map(name => {
+                const entry = doc.themes[name];
+                const c = entry.colors;
+                const light = entry.light === true;
+                const bg = hex(c, "background");
+                const fg = hex(c, "foreground");
+                const walls = Array.isArray(entry.wallpapers) ? entry.wallpapers : [];
+                const wp = walls.length > 0 ? (home + "/Pictures/Wallpapers/themes/" + name + "/" + walls[0]) : "";
                 return {
                     name: name,
                     active: name === active,
+                    light: light,
+                    wallpaper: wp,
+                    wallpaperCount: walls.length,
                     colors: {
-                        base00: hex(c, "background"),
-                        base01: hex(c, "color0"),
-                        base02: hex(c, "color8"),
-                        base03: hex(c, "color8"),
-                        base04: hex(c, "color7"),
-                        base05: hex(c, "foreground"),
-                        base06: hex(c, "color15"),
-                        base07: hex(c, "color15"),
+                        base00: bg,
+                        base01: root.mixHex(bg, fg, 0.09),
+                        base02: root.mixHex(bg, fg, 0.18),
+                        base03: root.mixHex(bg, fg, 0.44),
+                        base04: root.mixHex(bg, fg, 0.68),
+                        base05: fg,
+                        base06: light ? fg : hex(c, "color15"),
+                        base07: light ? fg : hex(c, "color15"),
                         base08: hex(c, "color1"),
                         base09: hex(c, "color3"),
                         base0A: hex(c, "color3"),
@@ -528,6 +546,8 @@ Scope {
             out.push(root.makeAction("delete-clip", "Delete Entry", "Remove from clipboard history", "\u{f014}"));
         } else if (item.kind === "theme") {
             out.push(root.makeAction("run", "Apply Theme", item.name, "\u{f00c}"));
+            if (item.theme && item.theme.wallpaperCount > 1)
+                out.push(root.makeAction("next-wallpaper", "Next Wallpaper", "Cycle wallpaper for " + item.name, "\u{f03e}"));
             out.push(root.makeAction("copy-theme", "Copy Theme Name", item.theme ? item.theme.name : item.name, "\u{f0ea}"));
         } else if (item.kind === "emoji") {
             out.push(root.makeAction("run", "Copy Emoji", item.emoji, "\u{f0ea}"));
@@ -605,10 +625,12 @@ Scope {
         if (root.mode === "themes") {
             const items = root.themes.map(t => ({
                 kind: "theme", id: "theme:" + t.name, name: root.prettyName(t.name),
-                subtitle: t.active ? "Current theme" : "Theme", glyph: "\u{f043}", theme: t,
+                subtitle: (t.active ? "Active · " : "") + (t.light ? "Light" : "Dark")
+                    + (t.wallpaperCount > 1 ? " · " + t.wallpaperCount + " wallpapers" : ""),
+                glyph: "\u{f043}", theme: t,
                 section: "Themes", showHeader: false
             }));
-            const filtered = q.length === 0 ? items : items.filter(it => root.fuzzyScore(it.name, ql) > 0);
+            const filtered = q.length === 0 ? items : items.filter(it => root.fuzzyScore(it.name + " " + it.subtitle, ql) > 0);
             return root.withHeaders(filtered);
         }
 
@@ -711,8 +733,14 @@ Scope {
             return it.url + "\n\nEnter opens it in your browser.";
         if (it.kind === "clipboard")
             return it.name + "\n\nEnter copies this entry. Ctrl+K for actions.";
-        if (it.kind === "theme")
-            return it.theme && it.theme.active ? "Currently active theme." : "Enter applies this theme.";
+        if (it.kind === "theme") {
+            const t = it.theme;
+            if (!t)
+                return "";
+            const tone = t.light ? "Light theme" : "Dark theme";
+            const wp = t.wallpaperCount > 1 ? (t.wallpaperCount + " wallpapers (Ctrl+K to cycle)") : "1 wallpaper";
+            return (t.active ? "Currently active · " : "") + tone + " · " + wp + "\n\nEnter applies this theme across the bar, lock screen, greeter, terminal, GTK and editors.";
+        }
         if (it.kind === "emoji")
             return it.name + "\n\n" + it.keywords;
         return it.subtitle || "";
@@ -869,6 +897,9 @@ Scope {
             root.closeAndReset();
         } else if (run === "copy-theme") {
             root.copyText(t.theme ? t.theme.name : t.name);
+            root.closeAndReset();
+        } else if (run === "next-wallpaper") {
+            Quickshell.execDetached(["theme", "--next-wallpaper", t.theme ? t.theme.name : ""]);
             root.closeAndReset();
         } else if (run === "delete-clip") {
             root.deleteClip(t);
@@ -1439,20 +1470,133 @@ Scope {
                                 font.pixelSize: 72
                             }
 
-                            Row {
+                            // Rich theme preview: wallpaper thumbnail, mini desktop card and swatches.
+                            Column {
+                                id: themePreview
                                 visible: root.detailItem !== null && root.detailItem.kind === "theme"
-                                spacing: 4
-                                Repeater {
-                                    model: root.detailItem !== null && root.detailItem.kind === "theme"
-                                        ? ["base00", "base05", "base08", "base0A", "base0B", "base0D", "base0E"] : []
+                                width: parent.width
+                                spacing: 10
+                                readonly property var themeObj: root.detailItem && root.detailItem.theme ? root.detailItem.theme : null
+
+                                // Wallpaper + mini bar / window mock rendered in the theme's palette.
+                                Rectangle {
+                                    width: parent.width
+                                    height: Math.round(width * 0.58)
+                                    radius: 8
+                                    clip: true
+                                    color: themePreview.themeObj ? "#" + themePreview.themeObj.colors.base00 : Theme.base01
+                                    border.width: 1
+                                    border.color: themePreview.themeObj ? "#" + themePreview.themeObj.colors.base0D : Theme.base02
+
+                                    Image {
+                                        anchors.fill: parent
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        sourceSize.width: 480
+                                        source: themePreview.themeObj && themePreview.themeObj.wallpaper
+                                            ? "file://" + themePreview.themeObj.wallpaper : ""
+                                    }
+
+                                    // Mini top bar strip.
                                     Rectangle {
-                                        required property string modelData
-                                        width: 28
-                                        height: 28
-                                        radius: 4
-                                        color: root.detailItem && root.detailItem.theme ? "#" + root.detailItem.theme.colors[modelData] : Theme.base02
-                                        border.width: 1
-                                        border.color: Theme.base03
+                                        anchors.top: parent.top
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        height: 16
+                                        color: themePreview.themeObj
+                                            ? Qt.alpha("#" + themePreview.themeObj.colors.base00, 0.78)
+                                            : Theme.base00
+
+                                        Row {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 6
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 4
+
+                                            Rectangle {
+                                                width: 12
+                                                height: 8
+                                                radius: 2
+                                                color: themePreview.themeObj
+                                                    ? "#" + themePreview.themeObj.colors.base0D : Theme.base0D
+                                            }
+                                            Rectangle {
+                                                width: 8
+                                                height: 8
+                                                radius: 2
+                                                color: themePreview.themeObj
+                                                    ? "#" + themePreview.themeObj.colors.base02 : Theme.base02
+                                            }
+                                        }
+                                    }
+
+                                    // Mini floating window card.
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        anchors.verticalCenterOffset: 8
+                                        width: parent.width * 0.68
+                                        height: parent.height * 0.56
+                                        radius: 6
+                                        color: themePreview.themeObj
+                                            ? Qt.alpha("#" + themePreview.themeObj.colors.base00, 0.90)
+                                            : Theme.base00
+                                        border.width: 1.5
+                                        border.color: themePreview.themeObj
+                                            ? "#" + themePreview.themeObj.colors.base0D : Theme.base0D
+
+                                        Column {
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            spacing: 5
+
+                                            Rectangle {
+                                                width: parent.width * 0.55
+                                                height: 6
+                                                radius: 3
+                                                color: themePreview.themeObj
+                                                    ? "#" + themePreview.themeObj.colors.base0D : Theme.base0D
+                                            }
+                                            Rectangle {
+                                                width: parent.width * 0.88
+                                                height: 5
+                                                radius: 2
+                                                color: themePreview.themeObj
+                                                    ? "#" + themePreview.themeObj.colors.base05 : Theme.base05
+                                                opacity: 0.85
+                                            }
+                                            Rectangle {
+                                                width: parent.width * 0.65
+                                                height: 5
+                                                radius: 2
+                                                color: themePreview.themeObj
+                                                    ? "#" + themePreview.themeObj.colors.base0B : Theme.base0B
+                                            }
+                                            Rectangle {
+                                                width: parent.width * 0.48
+                                                height: 5
+                                                radius: 2
+                                                color: themePreview.themeObj
+                                                    ? "#" + themePreview.themeObj.colors.base0E : Theme.base0E
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 8-colour palette strip.
+                                Row {
+                                    spacing: 5
+                                    Repeater {
+                                        model: themePreview.themeObj
+                                            ? ["base00", "base01", "base05", "base08", "base0A", "base0B", "base0D", "base0E"] : []
+                                        Rectangle {
+                                            required property string modelData
+                                            width: 24
+                                            height: 24
+                                            radius: 5
+                                            color: themePreview.themeObj ? "#" + themePreview.themeObj.colors[modelData] : Theme.base02
+                                            border.width: 1
+                                            border.color: Theme.base03
+                                        }
                                     }
                                 }
                             }

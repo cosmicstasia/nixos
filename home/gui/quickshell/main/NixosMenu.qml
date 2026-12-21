@@ -147,6 +147,11 @@ DetailPanel {
             onClicked: root.run(["qs", "-c", "main", "ipc", "call", "launcher", "themes"])
         }
         MenuRow {
+            icon: "\u{f03e}"
+            label: "Next wallpaper"
+            onClicked: root.run(["theme", "--next-wallpaper"])
+        }
+        MenuRow {
             icon: "\u{f009a}"
             label: "Notifications"
             hint: "Super+N"
