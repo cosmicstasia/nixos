@@ -23,8 +23,8 @@ in
       confirm-close-surface = false;
       # No titlebar or window border; Hyprland draws only its own 2px border.
       window-decoration = "none";
-      # Tight, even padding that doesn't eat half the window on HiDPI.
-      window-padding-x = 1;
+      # Keep a little breathing room between the prompt and the window edge.
+      window-padding-x = 8;
       window-padding-y = 1;
       window-padding-balance = true;
       cursor-style = "bar";
