@@ -614,9 +614,11 @@ def apply_theme(name, data, mini, starship_template, reload_apps=True):
     write(yazi_dir / "desktop.tmTheme", tm)
     write(yazi_dir / "theme.toml", yazi_theme(c, str(yazi_dir / "desktop.tmTheme")))
 
-    # bat (same tmTheme; rebuild its theme cache after writing it).
-    write(XDG_CONFIG / "bat" / "themes" / "desktop.tmTheme", tm)
-    run(["bat", "cache", "--build"], cwd="/")
+    # bat (same tmTheme; rebuild its theme cache only when the theme changes).
+    bat_theme = XDG_CONFIG / "bat" / "themes" / "desktop.tmTheme"
+    if not bat_theme.exists() or bat_theme.read_text() != tm:
+        write(bat_theme, tm)
+        run(["bat", "cache", "--build"], cwd="/")
 
     # Emacs: generated palette file registers/updates the `desktop` theme via
     # lisp/desktop-theme.el; current-theme makes it load on next startup.

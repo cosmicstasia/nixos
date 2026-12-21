@@ -167,7 +167,7 @@ DetailPanel {
                 "-e",
                 "bash",
                 "-lc",
-                "cd /home/anastasia/nixos && sudo nixos-rebuild switch --flake .#nixos"
+                "nh os switch /home/anastasia/nixos"
             ])
         }
     }

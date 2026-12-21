@@ -371,7 +371,7 @@ Scope {
         { id: "cmd:logout", name: "Log Out", subtitle: "End the Hyprland session", glyph: "\u{f0343}", keywords: "logout log out exit session", action: "exec", exec: ["hyprctl", "dispatch", "hl.dsp.exit()"], confirm: true, confirmText: "Log out of this session?" },
         { id: "cmd:reboot", name: "Reboot", subtitle: "Restart the computer", glyph: "\u{f0709}", keywords: "reboot restart power", action: "exec", exec: ["systemctl", "reboot"], confirm: true, confirmText: "Restart the computer?" },
         { id: "cmd:shutdown", name: "Shut Down", subtitle: "Power off the computer", glyph: "\u{f0425}", keywords: "shutdown poweroff power off", action: "exec", exec: ["systemctl", "poweroff"], confirm: true, confirmText: "Shut down the computer?" },
-        { id: "cmd:rebuild", name: "Rebuild NixOS", subtitle: "Open a terminal running the update command", glyph: "\u{f313}", keywords: "nixos rebuild update switch flake", action: "exec", exec: ["ghostty", "-e", "bash", "-lc", "cd /home/anastasia/nixos && sudo nixos-rebuild switch --flake .#nixos"] }
+        { id: "cmd:rebuild", name: "Rebuild NixOS", subtitle: "Open a terminal running the update command", glyph: "\u{f313}", keywords: "nixos rebuild update switch flake", action: "exec", exec: ["ghostty", "-e", "bash", "-lc", "nh os switch /home/anastasia/nixos"] }
     ]
 
     readonly property var allItems: {

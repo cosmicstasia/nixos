@@ -18,6 +18,7 @@
       http-connections = 50;
       max-substitution-jobs = 32;
       download-buffer-size = 67108864;
+      trusted-users = [ "root" "@wheel" ];
       # mkForce so the NixOS defaults aren't appended again (avoids duplicate
       # cache entries on every lookup).
       substituters = lib.mkForce [
@@ -41,6 +42,14 @@
   };
 
   nixpkgs.config.allowUnfree = true;
+
+  # Skip building the large NixOS HTML manual / doc / info bundles on every
+  # module change; man pages remain enabled.
+  documentation = {
+    nixos.enable = false;
+    doc.enable = false;
+    info.enable = false;
+  };
 
   users.groups.tailscale = { };
 

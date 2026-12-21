@@ -36,7 +36,7 @@ in
         weather = "curl wttr.in";
         py = "python3";
         docker = "podman";
-        update = "sudo nixos-rebuild switch --flake /home/anastasia/nixos#nixos";
+        update = "nh os switch /home/anastasia/nixos";
       }
       // lib.optionalAttrs cfg.gui {
         emacs = "emacs -nw"; # emacs is desktop-only (shared/home/gui/emacs.nix)

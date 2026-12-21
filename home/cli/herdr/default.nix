@@ -17,8 +17,42 @@ let
   # Activation runs with an EMPTY PATH (home.emptyActivationPath, default
   # since stateVersion 22.11), so put the user's profile on it explicitly.
   withProfile = ''export PATH="${config.home.profileDirectory}/bin''${PATH:+:$PATH}"'';
+  # Sync herdr plugins on demand (`herdr-sync-plugins`) rather than blocking
+  # every `nixos-rebuild switch` on GitHub clones and builds.
+  herdrSyncPlugins = pkgs.writeShellApplication {
+    name = "herdr-sync-plugins";
+    runtimeInputs = [
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.gcc
+      pkgs.git
+      pkgs.gnutar
+      pkgs.go
+      pkgs.gzip
+      pkgs.jq
+    ];
+    text = ''
+      export PATH="${config.home.profileDirectory}/bin:$PATH"
+      if ! command -v herdr >/dev/null 2>&1; then
+        echo "herdr is not installed" >&2
+        exit 0
+      fi
+      installed=$(herdr plugin list 2>/dev/null || true)
+      ${lib.concatMapStrings (p: ''
+        case "$installed" in
+          *"[github:${p.repo}@"*) ;;
+          *) herdr plugin install ${lib.escapeShellArg p.repo} ${
+            lib.optionalString (p ? ref) "--ref ${lib.escapeShellArg p.ref}"
+          } --yes </dev/null || true ;;
+        esac
+      '') plugins}
+    '';
+  };
 in
 {
+  home.packages = [ herdrSyncPlugins ];
+
   xdg.configFile = {
     # Colours follow the theme engine (identity under Catppuccin Mocha).
     "herdr/config.toml".text = config.lib.dotfiles.recolor (fixShell (builtins.readFile ./config.toml));
@@ -29,25 +63,8 @@ in
     "herdr/plugins/config".source = ./plugins/config;
   };
 
-  # Best-effort and offline-safe: skipped when herdr is absent; never fails
-  # the activation (same contract as the chezmoi scripts).
-  home.activation.herdrPlugins = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${withProfile}
-    if command -v herdr >/dev/null 2>&1; then
-      installed=$(herdr plugin list 2>/dev/null || true)
-      ${lib.concatMapStrings (p: ''
-        case "$installed" in
-          *"[github:${p.repo}@"*) ;;
-          *) run herdr plugin install ${lib.escapeShellArg p.repo} ${
-            lib.optionalString (p ? ref) "--ref ${lib.escapeShellArg p.ref}"
-          } --yes </dev/null || true ;;
-        esac
-      '') plugins}
-    fi
-  '';
-
   home.activation.herdrPeers = lib.mkIf (cfg.peers != [ ]) (
-    lib.hm.dag.entryAfter [ "herdrPlugins" ] ''
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       ${withProfile}
       if command -v herdr >/dev/null 2>&1; then
         ${lib.concatMapStrings (p: ''
