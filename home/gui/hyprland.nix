@@ -133,21 +133,34 @@ in
       hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "easeOut" })
 
       if hyprspace_loaded then
+        local function with_alpha(rgb, alpha_hex)
+          local hex = rgb:match("^rgb%((%x%x%x%x%x%x)%)$")
+          return hex and ("rgba(" .. hex .. alpha_hex .. ")") or rgb
+        end
+
         hl.config({
           plugin = {
             overview = {
-              panelColor = theme.bg,
-              panelBorderColor = theme.inactive,
-              workspaceActiveBackground = theme.surface,
-              workspaceInactiveBackground = theme.bg,
+              panelColor = with_alpha(theme.bg, "88"),
+              panelBorderColor = with_alpha(theme.accent, "55"),
+              workspaceActiveBackground = with_alpha(theme.surface, "55"),
+              workspaceInactiveBackground = with_alpha(theme.bg, "44"),
               workspaceActiveBorder = theme.accent,
-              workspaceInactiveBorder = theme.inactive,
-              panelHeight = 220,
-              panelBorderWidth = 2,
+              workspaceInactiveBorder = with_alpha(theme.inactive, "88"),
+              panelHeight = 200,
+              panelBorderWidth = 1,
               workspaceMargin = 12,
               workspaceBorderSize = 2,
               reservedArea = 34,
               centerAligned = 1,
+              -- Don't resize windows or push/hide the top bar when opening.
+              affectStrut = 0,
+              overrideGaps = 0,
+              hideRealLayers = 0,
+              hideTopLayers = 1,
+              hideOverlayLayers = 1,
+              disableBlur = 0,
+              overrideAnimSpeed = 6.0,
               showNewWorkspace = 1,
               showEmptyWorkspace = 0,
               exitOnClick = 1,
