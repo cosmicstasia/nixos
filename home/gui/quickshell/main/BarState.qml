@@ -1,5 +1,6 @@
 // Persistent bar layout: widget order in the left, centre and right sections,
-// tray icon order, and whether the tray drawer is expanded.
+// tray icon order, pinned/hidden tray items, and whether the tray drawer is
+// expanded.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -31,6 +32,8 @@ Singleton {
     readonly property var centerOrder: sections.center || []
     readonly property var rightOrder: sections.right || []
     property var trayOrder: []
+    property var trayPinned: []
+    property var trayHidden: []
     property bool trayExpanded: false
 
     FileView {
@@ -110,6 +113,8 @@ Singleton {
                 root.sections = root.normalizeSections(root.defaultSections);
             }
             root.trayOrder = root.normalizeIdList(raw.trayOrder);
+            root.trayPinned = root.normalizeIdList(raw.trayPinned);
+            root.trayHidden = root.normalizeIdList(raw.trayHidden);
             root.trayExpanded = raw.trayExpanded === true;
         } catch (e) {
             // Keep the defaults if the state file is missing or malformed.
@@ -120,6 +125,8 @@ Singleton {
         storage.setText(JSON.stringify({
             sections: root.sections,
             trayOrder: root.trayOrder,
+            trayPinned: root.trayPinned,
+            trayHidden: root.trayHidden,
             trayExpanded: root.trayExpanded
         }, null, 2));
     }
@@ -157,6 +164,54 @@ Singleton {
 
     function setTrayOrder(order) {
         root.trayOrder = root.normalizeIdList(order);
+        root.save();
+    }
+
+    function isTrayPinned(id) {
+        return root.trayPinned.indexOf(String(id || "")) !== -1;
+    }
+
+    function isTrayHidden(id) {
+        return root.trayHidden.indexOf(String(id || "")) !== -1;
+    }
+
+    function toggleTrayPinned(id) {
+        const key = String(id || "");
+        if (!key)
+            return;
+        const p = root.trayPinned.slice();
+        const h = root.trayHidden.slice();
+        const pi = p.indexOf(key);
+        if (pi !== -1) {
+            p.splice(pi, 1);
+        } else {
+            p.push(key);
+            const hi = h.indexOf(key);
+            if (hi !== -1)
+                h.splice(hi, 1);
+        }
+        root.trayPinned = p;
+        root.trayHidden = h;
+        root.save();
+    }
+
+    function toggleTrayHidden(id) {
+        const key = String(id || "");
+        if (!key)
+            return;
+        const p = root.trayPinned.slice();
+        const h = root.trayHidden.slice();
+        const hi = h.indexOf(key);
+        if (hi !== -1) {
+            h.splice(hi, 1);
+        } else {
+            h.push(key);
+            const pi = p.indexOf(key);
+            if (pi !== -1)
+                p.splice(pi, 1);
+        }
+        root.trayPinned = p;
+        root.trayHidden = h;
         root.save();
     }
 

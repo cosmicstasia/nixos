@@ -33,6 +33,7 @@ ShellRoot {
     AudioMenu {}
     TailscaleMenu {}
     TrayMenu {}
+    TrayManageMenu {}
     Launcher {}
     Notifications {}
     NotificationCenter {}

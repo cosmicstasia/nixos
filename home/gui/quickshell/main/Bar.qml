@@ -413,18 +413,79 @@ Scope {
                 }
             }
 
-            // System tray: a chevron at its right edge toggles the icon drawer.
-            // The icons stay inside the tray widget and can be reordered with
-            // SUPER+drag once the drawer is open.
+            component TrayIconChip: Chip {
+                id: trayChip
+                required property var modelData
+                property var trayHost: null
+                dragEnabled: true
+                opacity: trayHost && trayHost.dragId === modelData.id ? 0.42 : 1
+                Behavior on opacity { NumberAnimation { duration: 100 } }
+
+                Image {
+                    id: trayIcon
+                    width: 16
+                    height: 16
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    smooth: true
+                    source: trayChip.modelData.icon
+                }
+                Glyph {
+                    visible: trayIcon.status === Image.Error
+                    text: "\u{f108}"
+                    font.pixelSize: 13
+                }
+                onDragStarted: sceneX => {
+                    if (trayHost)
+                        trayHost.beginIconDrag(modelData.id, sceneX);
+                }
+                onDragMoved: sceneX => {
+                    if (trayHost)
+                        trayHost.updateIconDrag(sceneX);
+                }
+                onDragEnded: sceneX => {
+                    if (trayHost)
+                        trayHost.endIconDrag(sceneX);
+                }
+                onDragCanceled: {
+                    if (trayHost)
+                        trayHost.cancelIconDrag();
+                }
+                onClicked: mouse => {
+                    if (mouse.button === Qt.MiddleButton) {
+                        trayChip.modelData.secondaryActivate();
+                    } else if (mouse.button === Qt.RightButton || trayChip.modelData.onlyMenu) {
+                        if (trayChip.modelData.hasMenu && trayChip.modelData.menu) {
+                            const p = trayChip.mapToItem(null, 0, 0);
+                            Ui.openTrayMenu(
+                                trayChip.modelData,
+                                bar.screen,
+                                p.x + trayChip.width,
+                                bar.height + 4
+                            );
+                        } else if (mouse.button === Qt.LeftButton) {
+                            trayChip.modelData.activate();
+                        }
+                    } else {
+                        trayChip.modelData.activate();
+                    }
+                }
+            }
+
+            // System tray: a chevron toggles the collapsible drawer for unpinned
+            // icons; pinned icons stay visible beside it. Right-click the
+            // chevron to pin or hide icons. SUPER+drag reorders icons.
             component TrayBar: Item {
                 id: trayBar
-                readonly property var trayItems: BarState.sortedTrayItems(SystemTray.items.values)
+                readonly property var allTrayItems: BarState.sortedTrayItems(SystemTray.items.values)
+                readonly property var drawerItems: allTrayItems.filter(it => !BarState.isTrayPinned(it.id) && !BarState.isTrayHidden(it.id))
+                readonly property var pinnedItems: allTrayItems.filter(it => BarState.isTrayPinned(it.id) && !BarState.isTrayHidden(it.id))
                 readonly property bool expanded: BarState.trayExpanded
                 property string dragId: ""
                 property int dropIndex: -1
                 property real indicatorX: 0
 
-                visible: trayItems.length > 0
+                visible: allTrayItems.length > 0
                 implicitWidth: trayRow.implicitWidth
                 implicitHeight: 22
                 width: implicitWidth
@@ -432,18 +493,23 @@ Scope {
 
                 function iconRects() {
                     const rects = [];
-                    for (let i = 0; i < trayIconRepeater.count; i++) {
-                        const slot = trayIconRepeater.itemAt(i);
-                        if (!slot || !slot.modelData)
-                            continue;
-                        const p = slot.mapToItem(null, 0, 0);
-                        rects.push({
-                            id: slot.modelData.id,
-                            left: p.x,
-                            right: p.x + slot.width,
-                            center: p.x + slot.width / 2
-                        });
+                    const reps = [trayIconRepeater, pinnedIconRepeater];
+                    for (let r = 0; r < reps.length; r++) {
+                        const rep = reps[r];
+                        for (let i = 0; i < rep.count; i++) {
+                            const slot = rep.itemAt(i);
+                            if (!slot || !slot.visible || !slot.modelData)
+                                continue;
+                            const p = slot.mapToItem(null, 0, 0);
+                            rects.push({
+                                id: slot.modelData.id,
+                                left: p.x,
+                                right: p.x + slot.width,
+                                center: p.x + slot.width / 2
+                            });
+                        }
                     }
+                    rects.sort(function (a, b) { return a.left - b.left; });
                     return rects;
                 }
 
@@ -456,7 +522,7 @@ Scope {
                 function updateIconDrag(sceneX) {
                     if (trayBar.dragId === "")
                         return;
-                    const ids = trayBar.trayItems.map(item => item.id);
+                    const ids = trayBar.allTrayItems.map(item => item.id);
                     const without = ids.filter(itemId => itemId !== trayBar.dragId);
                     const rects = trayBar.iconRects().filter(rect => rect.id !== trayBar.dragId);
                     let boundary = -1;
@@ -494,7 +560,7 @@ Scope {
                     trayBar.cancelIconDrag();
                     if (at < 0)
                         return;
-                    const next = trayBar.trayItems.map(item => item.id).filter(itemId => itemId !== id);
+                    const next = trayBar.allTrayItems.map(item => item.id).filter(itemId => itemId !== id);
                     next.splice(Math.max(0, Math.min(at, next.length)), 0, id);
                     // Defer the model reset until after the pointer release handler finishes.
                     Qt.callLater(function () { BarState.setTrayOrder(next); });
@@ -512,6 +578,7 @@ Scope {
 
                     Item {
                         id: iconsClip
+                        visible: trayBar.drawerItems.length > 0
                         width: trayBar.expanded ? trayIconRow.implicitWidth : 0
                         height: 22
                         clip: true
@@ -528,61 +595,28 @@ Scope {
 
                             Repeater {
                                 id: trayIconRepeater
-                                model: trayBar.trayItems
-
-                                Chip {
-                                    id: trayChip
-                                    required property var modelData
-                                    dragEnabled: true
-                                    opacity: trayBar.dragId === modelData.id ? 0.42 : 1
-                                    Behavior on opacity { NumberAnimation { duration: 100 } }
-
-                                    Image {
-                                        id: trayIcon
-                                        width: 16
-                                        height: 16
-                                        sourceSize.width: 16
-                                        sourceSize.height: 16
-                                        smooth: true
-                                        source: trayChip.modelData.icon
-                                    }
-                                    Glyph {
-                                        visible: trayIcon.status === Image.Error
-                                        text: "\u{f108}"
-                                        font.pixelSize: 13
-                                    }
-                                    onDragStarted: sceneX => trayBar.beginIconDrag(modelData.id, sceneX)
-                                    onDragMoved: sceneX => trayBar.updateIconDrag(sceneX)
-                                    onDragEnded: sceneX => trayBar.endIconDrag(sceneX)
-                                    onDragCanceled: trayBar.cancelIconDrag()
-                                    onClicked: mouse => {
-                                        if (mouse.button === Qt.MiddleButton) {
-                                            trayChip.modelData.secondaryActivate();
-                                        } else if (mouse.button === Qt.RightButton || trayChip.modelData.onlyMenu) {
-                                            if (trayChip.modelData.hasMenu && trayChip.modelData.menu) {
-                                                const p = trayChip.mapToItem(null, 0, 0);
-                                                Ui.openTrayMenu(
-                                                    trayChip.modelData,
-                                                    bar.screen,
-                                                    p.x + trayChip.width,
-                                                    bar.height + 4
-                                                );
-                                            } else if (mouse.button === Qt.LeftButton) {
-                                                trayChip.modelData.activate();
-                                            }
-                                        } else {
-                                            trayChip.modelData.activate();
-                                        }
-                                    }
-                                }
+                                model: trayBar.drawerItems
+                                TrayIconChip { trayHost: trayBar }
                             }
+                        }
+                    }
+
+                    Row {
+                        visible: trayBar.pinnedItems.length > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        Repeater {
+                            id: pinnedIconRepeater
+                            model: trayBar.pinnedItems
+                            TrayIconChip { trayHost: trayBar }
                         }
                     }
 
                     WidgetChip {
                         id: trayChevron
                         widgetKey: "tray"
-                        color: hovered ? Theme.base01 : "transparent"
+                        color: Ui.detail === "tray-manage" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
 
                         Glyph {
                             text: trayBar.expanded ? "\u{f054}" : "\u{f053}"
@@ -590,12 +624,17 @@ Scope {
                             color: Theme.base05
                         }
                         Label {
-                            visible: !trayBar.expanded && trayBar.trayItems.length > 0
-                            text: trayBar.trayItems.length
+                            visible: !trayBar.expanded && trayBar.drawerItems.length > 0
+                            text: trayBar.drawerItems.length
                             font.pixelSize: 11
                             color: Theme.base04
                         }
-                        onClicked: BarState.toggleTrayExpanded()
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton)
+                                Ui.toggleDetail("tray-manage");
+                            else
+                                BarState.toggleTrayExpanded();
+                        }
                     }
                 }
 
