@@ -77,10 +77,16 @@ in
   };
 
   # /home/.snapshots must be a nested Btrfs subvolume for snapper's home
-  # config; create it once on activation if missing.
+  # config; create it once on activation (and replace an empty plain directory
+  # if one was created before the subvolume existed).
   system.activationScripts.homeSnapshotsSubvolume = ''
-    if [ -d /home ] && [ ! -e /home/.snapshots ]; then
-      ${pkgs.btrfs-progs}/bin/btrfs subvolume create /home/.snapshots || true
+    if [ -d /home ]; then
+      if [ -e /home/.snapshots ] && ! ${pkgs.btrfs-progs}/bin/btrfs subvolume show /home/.snapshots >/dev/null 2>&1; then
+        rmdir /home/.snapshots 2>/dev/null || true
+      fi
+      if [ ! -e /home/.snapshots ]; then
+        ${pkgs.btrfs-progs}/bin/btrfs subvolume create /home/.snapshots || true
+      fi
     fi
     if [ -d /home/.snapshots ]; then
       chown root:root /home/.snapshots 2>/dev/null || true
@@ -112,6 +118,8 @@ in
       "/home/anastasia/.bun/install/cache"
       "/home/anastasia/.npm"
       "/home/anastasia/.local/share/pnpm/store"
+      "/home/anastasia/.local/share/opencode/log"
+      "/home/anastasia/.factorio/mods"
       "node_modules"
     ];
     timerConfig = {
@@ -159,18 +167,33 @@ in
       Type = "oneshot";
       ExecStart = "${pkgs.writeShellScript "restic-backup-notify" ''
         if [ -S /run/user/1000/bus ]; then
-          ${pkgs.util-linux}/bin/runuser -u anastasia -- \\
-            ${pkgs.coreutils}/bin/env \\
-            XDG_RUNTIME_DIR=/run/user/1000 \\
-            DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \\
-            ${pkgs.libnotify}/bin/notify-send -u critical -a Restic \\
-              "Restic backup failed" \\
+          ${pkgs.util-linux}/bin/runuser -u anastasia -- \
+            ${pkgs.coreutils}/bin/env \
+            XDG_RUNTIME_DIR=/run/user/1000 \
+            DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+            ${pkgs.libnotify}/bin/notify-send -u critical -a Restic \
+              "Restic backup failed" \
               "Check: sudo journalctl -u restic-backups-daily.service -n 80"
         fi
       ''}";
     };
   };
-  systemd.services."restic-backups-daily".onFailure = [ "restic-backup-notify.service" ];
+  # Wait for S3 reachability before pre-start runs (NetworkManager-wait-online
+  # is disabled to keep boot fast, so Persistent=true catch-up runs can fire
+  # before Wi-Fi associates).
+  systemd.services."restic-backups-daily" = {
+    onFailure = [ "restic-backup-notify.service" ];
+    serviceConfig.ExecStartPre = lib.mkBefore [
+      (pkgs.writeShellScript "restic-wait-network" ''
+        for _ in $(${pkgs.coreutils}/bin/seq 1 30); do
+          if ${pkgs.curl}/bin/curl -fsS --max-time 3 -o /dev/null https://s3.brookmimir.com 2>/dev/null || [ "$?" -eq 22 ]; then
+            exit 0
+          fi
+          ${pkgs.coreutils}/bin/sleep 2
+        done
+      '')
+    ];
+  };
 
   # Keep Limine first in the UEFI boot order after bootloader installs / switches.
   boot.loader.limine.extraInstallCommands = ''
