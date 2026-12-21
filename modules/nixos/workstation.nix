@@ -2,69 +2,37 @@
 let
   jbConsoleFont = pkgs.callPackage ../../pkgs/jetbrains-mono-console-font.nix { };
 
-  # Matches the active Tokyo Night palette; theme.py rewrites the live copy in
-  # /var/lib/greetd-theme/style.css whenever the user changes themes.
-  greeterCss = builtins.replaceStrings
-    [
-      "__BG__"
-      "__FG__"
-      "__BRIGHT__"
-      "__MUTED__"
-      "__SURFACE__"
-      "__BORDER__"
-      "__ACCENT__"
-      "__ACCENT_FG__"
-      "__RED__"
-      "__GREEN__"
-      "__YELLOW__"
-    ]
-    [
-      "#1a1b26"
-      "#a9b1d6"
-      "#acb0d0"
-      "#787c99"
-      "#32344a"
-      "#444b6a"
-      "#7aa2f7"
-      "#000000"
-      "#f7768e"
-      "#9ece6a"
-      "#e0af68"
-    ]
-    (builtins.readFile ../../home/gui/theme/greeter.css.in);
+  # Default Tokyo Night base16 palette for the login screen; theme.py rewrites
+  # /var/lib/greetd-theme/{theme.json,wallpaper,background.*} on theme changes.
+  greeterDefaultTheme = pkgs.writeText "greeter-default-theme.json" (
+    builtins.toJSON {
+      base00 = "#1a1b26";
+      base01 = "#32344a";
+      base02 = "#444b6a";
+      base03 = "#444b6a";
+      base04 = "#787c99";
+      base05 = "#a9b1d6";
+      base06 = "#acb0d0";
+      base07 = "#acb0d0";
+      base08 = "#f7768e";
+      base09 = "#e0af68";
+      base0A = "#e0af68";
+      base0B = "#9ece6a";
+      base0C = "#449dab";
+      base0D = "#7aa2f7";
+      base0E = "#ad8ee6";
+      base0F = "#ff7a93";
+    }
+  );
 
-  regreetSettings = {
-    skip_selection = false;
-    background = {
-      path = "/var/lib/greetd-theme/background.jpg";
-      fit = "Cover";
-    };
-    GTK.application_prefer_dark_theme = true;
-    appearance.greeting_msg = "Welcome back";
-    widget.clock = {
-      format = "%A, %B %-d%n%I:%M %p";
-      resolution = "500ms";
-      valign = "top";
-      halign = "center";
-      label_width = 380;
-      locale = "en_US";
-    };
-    commands = {
-      reboot = [ "/run/current-system/sw/bin/systemctl" "reboot" ];
-      poweroff = [ "/run/current-system/sw/bin/systemctl" "poweroff" ];
-    };
-  };
-
-  regreetLauncher = pkgs.writeShellScript "regreet-launch" ''
-    cfg=/etc/greetd/regreet.toml
-    if [ ! -e /var/lib/greetd-theme/background.jpg ] && [ -e /var/lib/greetd-theme/background.png ]; then
-      cfg=/etc/greetd/regreet-png.toml
-    fi
-    style=/etc/greetd/regreet.css
-    if [ -r /var/lib/greetd-theme/style.css ]; then
-      style=/var/lib/greetd-theme/style.css
-    fi
-    exec ${pkgs.regreet}/bin/regreet --config "$cfg" --style "$style"
+  greeterLauncher = pkgs.writeShellScript "quickshell-greeter" ''
+    export QT_QPA_PLATFORM=wayland
+    export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+    export XCURSOR_THEME=Bibata-Modern-Ice
+    export XCURSOR_SIZE=24
+    export XDG_CACHE_HOME="''${XDG_RUNTIME_DIR:-/tmp}/greeter-cache"
+    mkdir -p "$XDG_CACHE_HOME"
+    exec ${pkgs.cage}/bin/cage -s -d -m last -- ${pkgs.quickshell}/bin/quickshell -p ${./greeter}
   '';
 in
 {
@@ -117,62 +85,50 @@ in
   networking.firewall.allowedTCPPorts = [ 53317 ];
   networking.firewall.allowedUDPPorts = [ 53317 ];
 
-  # Desktop: Hyprland (Wayland tiling compositor) with a themed ReGreet login.
+  # Desktop: Hyprland (Wayland tiling compositor) with a minimal Quickshell
+  # greetd login screen running under cage.
   programs.hyprland = {
     enable = true;
     xwayland.enable = true;
     withUWSM = false;
   };
-  services.displayManager.regreet = {
+  services.greetd = {
     enable = true;
-    cageArgs = [ "-s" "-d" "-m" "last" ];
-    settings = regreetSettings;
-    theme = {
-      package = pkgs.adw-gtk3;
-      name = "adw-gtk3-dark";
-    };
-    iconTheme = {
-      package = pkgs.papirus-icon-theme;
-      name = "Papirus-Dark";
-    };
-    cursorTheme = {
-      package = pkgs.bibata-cursors;
-      name = "Bibata-Modern-Ice";
-    };
-    font = {
-      package = pkgs.nerd-fonts.jetbrains-mono;
-      name = "JetBrainsMono Nerd Font";
-      size = 13;
-    };
-    extraCss = greeterCss;
+    settings.default_session.command = "${greeterLauncher}";
   };
-  services.greetd.settings.default_session.command = lib.mkForce (
-    "${pkgs.coreutils}/bin/env XDG_DATA_DIRS=${config.services.displayManager.sessionData.desktops}/share:/run/current-system/sw/share "
-    + "${pkgs.dbus}/bin/dbus-run-session ${pkgs.cage}/bin/cage -s -d -m last -- ${regreetLauncher}"
-  );
-  environment.etc."greetd/regreet-png.toml".source =
-    (pkgs.formats.toml { }).generate "regreet-png.toml" (
-      regreetSettings
-      // {
-        background = regreetSettings.background // {
-          path = "/var/lib/greetd-theme/background.png";
-        };
-      }
-    );
+  environment.etc."greetd/greeter.json".text = builtins.toJSON {
+    user = user.name;
+    displayName = lib.head (lib.splitString " " user.fullName);
+    sessionName = "Hyprland";
+    sessionCommand = [ "${config.programs.hyprland.package}/bin/start-hyprland" ];
+    sessionEnv = [
+      "XDG_SESSION_TYPE=wayland"
+      "XDG_CURRENT_DESKTOP=Hyprland"
+    ];
+  };
 
-  # ReGreet reads the same palette and wallpaper as the desktop; theme.py
+  # System-wide font and cursor so the greeter matches the desktop.
+  fonts.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+
+  # The greeter reads the same palette and wallpaper as the desktop; theme.py
   # updates these files on each theme switch, and the defaults seed first boot.
   system.activationScripts.greetdTheme = ''
     install -d -o root -g users -m 0775 /var/lib/greetd-theme
-    if [ ! -e /var/lib/greetd-theme/background.jpg ]; then
+    rm -f /var/lib/greetd-theme/style.css
+    if [ ! -e /var/lib/greetd-theme/background.jpg ] && [ ! -e /var/lib/greetd-theme/background.png ]; then
       install -o root -g users -m 0664 ${../../wallpapers/tokyo-night/0-beach-tokyo-night.jpg} /var/lib/greetd-theme/background.jpg || true
     fi
-    if [ ! -e /var/lib/greetd-theme/style.css ]; then
-      install -o root -g users -m 0664 ${pkgs.writeText "regreet-default.css" greeterCss} /var/lib/greetd-theme/style.css || true
+    if [ ! -e /var/lib/greetd-theme/wallpaper ]; then
+      printf '%s\n' /var/lib/greetd-theme/background.jpg > /var/lib/greetd-theme/wallpaper
+      chown root:users /var/lib/greetd-theme/wallpaper || true
+      chmod 0664 /var/lib/greetd-theme/wallpaper || true
+    fi
+    if [ ! -e /var/lib/greetd-theme/theme.json ]; then
+      install -o root -g users -m 0664 ${greeterDefaultTheme} /var/lib/greetd-theme/theme.json || true
     fi
   '';
 
-  # ReGreet's Reboot / Power Off buttons run as the unprivileged greeter user.
+  # The greeter's Reboot / Power Off pills run as the unprivileged greeter user.
   security.polkit.extraConfig = ''
     polkit.addRule(function(action, subject) {
       if (subject.user == "greeter" &&
@@ -310,6 +266,7 @@ in
   services.gvfs.enable = true;
 
   environment.systemPackages = with pkgs; [
+    bibata-cursors
     neovim
     ghostty
     btop

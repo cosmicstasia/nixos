@@ -67,7 +67,6 @@ let
       pkgs.hyprland
     ];
     text = ''
-      export GREETER_CSS_TEMPLATE=${./theme/greeter.css.in}
       exec python3 ${./theme/theme.py} "$@"
     '';
   };
