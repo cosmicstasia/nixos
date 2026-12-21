@@ -1,5 +1,5 @@
 # Root helper for the restic tray: start a backup or mount/unmount snapshots.
-# Granted passwordless sudo for this exact command only.
+# Permitted without an interactive prompt via a scoped polkit rule in hosts/nixos.
 { writeShellApplication, systemd }:
 writeShellApplication {
   name = "restic-backup-ctl";

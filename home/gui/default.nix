@@ -44,7 +44,7 @@
     papirus-icon-theme
     bibata-cursors
 
-    # Standalone desktop apps kept from the GNOME setup.
+    # Standalone desktop apps.
     nautilus
     loupe
     evince

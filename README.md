@@ -1,121 +1,129 @@
-# NixOS flake
+<div align="center">
 
-Multi-host NixOS configuration with Home Manager (`nixos-unstable`).
+# NixOS Flake
 
-## Layout
+**Multi-host NixOS + Home Manager configuration with a custom Hyprland & Quickshell desktop.**
+
+![NixOS](https://img.shields.io/badge/NixOS-unstable-5277C3?logo=nixos&logoColor=white)
+![Hyprland](https://img.shields.io/badge/Hyprland-Lua_config-58E1FF?logo=hyprland&logoColor=white)
+![Quickshell](https://img.shields.io/badge/Quickshell-desktop_shell-7aa2f7)
+![Secrets](https://img.shields.io/badge/Secrets-sops--nix-9ece6a)
+
+[Architecture](docs/architecture.md) · [Desktop](docs/desktop.md) · [Theming](docs/theming.md) · [Operations](docs/operations.md) · [Framework Setup](hosts/framework/README.md)
+
+</div>
+
+---
+
+## Highlights
+
+- **Declarative multi-host flake** sharing one baseline across the current Dell XPS (`nixos`) and upcoming Framework Laptop 13 Pro (`framework`), with a copy-ready `hosts/_template`.
+- **Silent, fast boot chain (~13.8s):** Limine bootloader (Tokyo Night themed) → Plymouth `hexagon` splash → custom **Quickshell greetd** login screen under Cage → **Hyprland** (Lua config).
+- **Custom Quickshell desktop shell** (`home/gui/quickshell/main`):
+  - **Top bar** with NixOS menu, workspaces, clock, media player with album art & seek popup, collapsible/pinnable system tray, volume/audio mixer, rich Wi-Fi menu, Bluetooth, **AirPods (Superwhisper Pods)**, **Tailscale**, battery, notifications, and power menu — **hold `SUPER` + drag** to rearrange widgets across left / centre / right.
+  - **Raycast-style launcher** (`SUPER+Space`) with frecency ranking, calculator, unit conversions, clipboard history, emoji picker, theme switcher with live wallpaper/window previews, and `Ctrl+K` action panel.
+  - **Two-pane Calendar** with **Google Calendar** sync (`gcalcli`), event dots, join links, and quick-add.
+  - **Hyprspace** translucent workspace overview (`SUPER+G` or 4-finger swipe up).
+  - **Custom lock screen & Polkit dialog** with animated fingerprint authentication and password fallback (`sudo` routes through `run0` + Polkit!).
+  - **Superwhisper** dictation toggled with `Alt+Space`.
+- **19 dynamic themes** (`theme <name>`) with perceptual contrast ramps, live cross-fades, per-theme wallpaper cycling, and full sync across Hyprland, Quickshell, lock screen, greeter, GTK3/GTK4/libadwaita, Qt, Ghostty, kitty, tmux, Neovim, btop, Starship, yazi, bat, and Emacs.
+- **Resilient backups & secrets:** hourly Snapper snapshots + bootable Limine COW recovery entries, nightly Restic S3 backups (`s3.brookmimir.com`) with tray controls, and **sops-nix** encrypted secrets (Restic/S3 creds + `gcalcli` OAuth token).
+- **Fast rebuilds** using `nh os switch`, `@wheel` trusted users, disabled HTML doc builds, and on-demand `herdr-sync-plugins`.
+
+---
+
+## Quick Start
+
+```sh
+# Daily rebuild & switch (alias for `nh os switch ~/nixos`)
+update
+
+# Explicit host switch
+nh os switch ~/nixos -- -H <host>
+
+# Preview changes without switching
+nix flake check --no-build
+
+# Roll back to previous generation
+sudo nixos-rebuild switch --rollback
+
+# Clean old generations (matches configured nh retention: 14d / keep 5)
+sudo nh clean all --keep-since 14d --keep 5
+```
+
+Home Manager is integrated into the NixOS configuration (`useGlobalPkgs = true`), so one rebuild updates both system and user environments.
+
+---
+
+## Repository Layout
 
 ```text
-flake.nix                 # inputs, mkNixos helper, nixosConfigurations.*
-users/anastasia.nix       # public identity (name, email, SSH/signing keys)
-modules/nixos/
-  common.nix              # host-agnostic baseline: nix settings, user, SSH,
-                          # firewall, Tailscale, locale, stateVersion
-  workstation.nix         # Hyprland + greetd desktop baseline and apps (Steam,
-                          # 1Password, graphics, audio, Bluetooth, ...)
-  nvidia.nix              # NVIDIA PRIME offload (imported by hosts/nixos only)
-  limine-snapper-sync.nix # bootable Limine entries for Snapper root snapshots
-home/
-  cli/                    # shell, terminals, editors, CLI tools (shared all hosts)
-  gui/                    # Hyprland + Quickshell, terminals, wallpapers,
-                          # T3 Code service, 1Password/Zen integration, ...
-  options.nix             # dotfiles.* options
-hosts/
-  nixos/                  # current desktop (Intel + NVIDIA, Btrfs)
-  framework/              # Framework Laptop 13 Pro (Intel Core Ultra Series 3)
-  _template/              # copy this to add another machine
-pkgs/                     # local packages (workmux, hermes-desktop, ...)
-wallpapers/               # theme wallpapers
-themes/                   # theme palettes
+.
+├── flake.nix                  # Flake inputs, mkNixos helper, nixosConfigurations.*
+├── flake.lock                 # Pinned revisions
+├── .sops.yaml                 # sops age recipient rules (*.yaml, *.bin)
+├── users/
+│   └── anastasia.nix          # Public identity & SSH/signing keys
+├── hosts/
+│   ├── nixos/                 # Dell XPS (Intel + NVIDIA PRIME, Btrfs, Snapper, Restic)
+│   ├── framework/             # Framework Laptop 13 Pro (nixos-hardware profile)
+│   └── _template/             # Starter directory for adding a new host
+├── modules/nixos/
+│   ├── common.nix             # Nix tuning, DNS (Cloudflare), SSH, Tailscale, docs off
+│   ├── workstation.nix        # Boot/Plymouth, greetd, Hyprland, PipeWire, run0/polkit, fprintd
+│   ├── greeter/shell.qml      # Minimal Quickshell greetd login screen
+│   ├── nvidia.nix             # NVIDIA PRIME offload (imported by hosts/nixos)
+│   └── limine-snapper-sync.nix# Bootable Limine entries for Snapper root snapshots
+├── home/
+│   ├── options.nix            # Shared dotfiles.* options
+│   ├── cli/                   # Headless tools: zsh, nushell, git, ssh, tmux, nvim, yazi, herdr, agents
+│   └── gui/                   # Hyprland Lua, Quickshell (main + lock), theme engine, GUI apps
+├── pkgs/                      # Local packages (hermes-desktop, lock-screen, restic-tray, ...)
+├── secrets/                   # sops-encrypted secrets (nixos.yaml, gcalcli-oauth.bin)
+├── scripts/                   # Secret migration & sync helpers
+├── themes/                    # 19 theme palettes (colors.toml, btop.theme, neovim.lua)
+├── wallpapers/                # Theme wallpaper packs
+└── docs/                      # Detailed documentation
 ```
 
-## Rebuilding
+---
 
-```sh
-update                       # alias for: sudo nixos-rebuild switch --flake ~/nixos#nixos
-sudo nixos-rebuild switch --flake ~/nixos#<host>
-```
+## Hosts
 
-Home Manager is integrated in the NixOS build, so one rebuild updates both.
+| Host | Hardware | GPU | Storage / Backups | Notes |
+| --- | --- | --- | --- | --- |
+| `nixos` | Dell XPS | Intel + NVIDIA (`PRIME` offload) | Btrfs + Snapper + Limine snapshots + Restic S3 | Primary workstation |
+| `framework` | Framework Laptop 13 Pro | Intel Core Ultra Series 3 | Replace placeholder `hardware-configuration.nix` | See [`hosts/framework/README.md`](hosts/framework/README.md) |
 
-## Adding a host
+---
 
-1. `cp -r hosts/_template hosts/<name>`
-2. Generate its hardware config on the machine and replace
-   `hosts/<name>/hardware-configuration.nix`:
-   ```sh
-   nixos-generate-config --show-hardware-config > hosts/<name>/hardware-configuration.nix
-   ```
-3. Add a line to `nixosConfigurations` in `flake.nix`:
-   ```nix
-   <name> = mkNixos { hostName = "<name>"; };
-   ```
-   Pass host-specific profiles through `extraModules` (see the `framework`
-   host and `nixos-hardware`).
-4. Keep host-specific hardware bits (GPU modules, filesystem mount options,
-   Btrfs scrub) in the host folder, not in shared modules.
+## Essential Keybinds
 
-## Framework 13 Pro
+Press **`SUPER+/`** anywhere for the live cheat sheet.
 
-See [`hosts/framework/README.md`](hosts/framework/README.md). In short: replace
-the placeholder hardware config on the laptop, then
-`sudo nixos-rebuild switch --flake ~/nixos#framework`.
+| Keys | Action |
+| --- | --- |
+| `SUPER+Return` / `SUPER+Shift+Return` | Ghostty terminal / Zen Browser |
+| `SUPER+Space` | Raycast-style launcher |
+| `Alt+Space` | Toggle Superwhisper dictation |
+| `SUPER+G` / `4-finger ↑` | Hyprspace workspace overview |
+| `SUPER+Ctrl+T` | Theme picker (live preview + wallpaper cycle) |
+| `SUPER+Shift+V` | Clipboard history |
+| `SUPER+C` / `SUPER+N` | Quick settings / Notification centre |
+| `SUPER+Esc` / `SUPER+Shift+Esc` | Lock screen / Power menu |
+| `SUPER+1…9` / `SUPER+Shift+1…9` | Switch workspace / send window |
+| `SUPER+H/J/K/L` | Focus window (`+Shift` swaps) |
+| `SUPER+drag` on top bar | Move bar widgets across left / centre / right |
+| `Print` / `SUPER+Print` / `Shift+Print` | Screenshot (annotate / region / full) |
 
-## Desktop
+---
 
-Hyprland (Lua config in `home/gui/hyprland.nix`) with a Quickshell shell
-(`home/gui/quickshell/main`: bar, launcher, notifications, OSD, polkit prompt,
-power menu, cheat sheet) and greetd/tuigreet login. `SUPER+/` shows the
-keybind cheat sheet; keybinds follow the previous tiling setup
-(`SUPER+Return` terminal, `SUPER+Space` launcher, `SUPER+H/J/K/L` focus,
-`SUPER+1…9` workspaces, `SUPER+Shift+H/J/K/L` swap windows, etc.).
+## Documentation
 
-## Themes
-
-Runtime theming: one palette themes Hyprland, Quickshell, GTK/GTK4/libadwaita,
-Qt (GTK3 platform theme), Ghostty, kitty, tmux, Neovim, btop, Starship, yazi,
-bat, Emacs and the wallpaper.
-
-```sh
-theme                 # list themes (* marks active)
-theme tokyo-night     # switch everything now (persisted)
-```
-
-Theme palettes live in `themes/<name>/` (`colors.toml`,
-`btop.theme`, optional `light.mode`); the wallpaper comes from
-`wallpapers/<name>/`. Add a theme by dropping its `colors.toml` (and
-optional `btop.theme` / `light.mode`) there and rebuilding.
-
-Runtime files are written under `~/.config/{hypr,quickshell,ghostty,kitty,nvim,tmux,btop,gtk-4.0,yazi,bat,emacs}/`
-(plus `starship.toml`) and GTK gsettings; state is in
-`~/.local/state/themes/current`. Hyprland, Quickshell, Ghostty, kitty, tmux and
-a running Emacs server reload live; new Neovim/btop/yazi/bat instances pick up
-the theme.
-
-## Backups & snapshots
-
-- **Snapper**: hourly timeline snapshots of `/` (stored in `/.snapshots`) and
-  `/home` (`/home/.snapshots`, created automatically on first activation), plus
-  a root snapshot on boot. Inspect with `sudo snapper -c root list` /
-  `snapper -c home list`.
-- **Bootable Limine snapshots**: `limine-snapper-sync` adds a Limine
-  `/+Snapshots` submenu with the root snapshots that have a matching kept NixOS
-  generation. Each entry boots a writable COW clone (`@limine-snapshot-boot/<id>`)
-  with the matching generation's kernel/initrd, leaving the read-only Snapper
-  snapshot untouched. Entries refresh after bootloader installs, on boot, when
-  Snapper creates/cleans snapshots, and every 10 minutes; run
-  `sudo limine-snapper-sync` manually to refresh immediately. Booting a snapshot
-  is for recovery/inspection (e.g. copying back `/etc` or `/var` files); for a
-  full system rollback use an older NixOS generation in Limine or
-  `sudo nixos-rebuild switch --rollback`.
-- **Restic**: daily at ~02:00 to
-  `s3:https://s3.brookmimir.com/dell-xps-nixos-backups` (7 daily / 4 weekly /
-  3 monthly, 10% read check). Secrets are encrypted with sops-nix in
-  `secrets/nixos.yaml` (age identity from the host SSH ed25519 key).
-  `scripts/migrate-restic-secrets.sh` migrates existing `/etc/restic` files into
-  that encrypted file.
-- **Restore**: mount snapshots from the Restic tray or run `restic mount` (or
-  `restic restore <snapshot> --target /some/dir`) with
-  `RESTIC_REPOSITORY`/`RESTIC_PASSWORD_FILE` pointing at the secrets.
-- **Theme engine**: `theme <name>` updates Hyprland, Quickshell,
-  GTK3/GTK4/libadwaita, Qt, Ghostty, kitty, tmux, Neovim, btop, Starship, yazi,
-  bat, Emacs, icons and wallpaper.
+| Guide | What's inside |
+| --- | --- |
+| [`docs/architecture.md`](docs/architecture.md) | Flake design, module layering, boot & session chain, adding hosts |
+| [`docs/desktop.md`](docs/desktop.md) | Bar, launcher, media/audio/Wi-Fi/Pods/Tailscale/Calendar popups, lock screen, gestures |
+| [`docs/theming.md`](docs/theming.md) | Theme engine CLI, wallpaper cycling, contrast ramps, adding custom themes |
+| [`docs/operations.md`](docs/operations.md) | Rebuilds, rollbacks, Snapper/Limine recovery, Restic + sops secrets, troubleshooting |
+| [`hosts/framework/README.md`](hosts/framework/README.md) | First-time deployment checklist for the Framework Laptop 13 Pro |
