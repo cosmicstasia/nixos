@@ -1,16 +1,19 @@
-// Top bar, one per screen.
+// Top bar, one per screen. Hold SUPER while dragging any icon to move it
+// between the left, centre and right sections; layout is saved in
+// ~/.local/state/dotfiles/bar.json.
 //   left:   workspaces (live via Quickshell.Hyprland; click to switch) and
 //           the focused window's title
 //   centre: clock (click for the calendar)
-//   right:  now playing (click play/pause, right-click next), tray, volume
-//           (click: audio menu, right-click: mute, scroll adjusts), network
-//           (click: Wi-Fi menu, right-click: nmtui), bluetooth (click:
-//           Bluetooth menu, right-click: bluetui), AirPods (shown while
-//           connected, click: battery and listening modes, right-click:
-//           cycle mode), Tailscale (click: Tailscale menu, right-click:
-//           toggle), battery (click: battery
-//           menu, laptops only), notifications bell (click: centre,
-//           right-click: do not disturb), power menu
+//   right:  now playing (click play/pause, right-click next), tray (chevron
+//           toggles its icons), volume (click: audio menu, right-click:
+//           mute, scroll adjusts), network (click: Wi-Fi menu, right-click:
+//           nmtui), bluetooth (click: Bluetooth menu, right-click: bluetui),
+//           AirPods (shown while connected, click: battery and listening
+//           modes, right-click: cycle mode), Tailscale (click: Tailscale
+//           menu, right-click: toggle), battery (click: battery menu,
+//           laptops only), notifications bell (click: centre, right-click:
+//           do not disturb), power menu. Hold SUPER while dragging any of
+//           these items or an open tray icon to reorder it.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -74,13 +77,22 @@ Scope {
         font.pixelSize: 13
         verticalAlignment: Text.AlignVCenter
     }
-    // A clickable bar item with a hover highlight.
+    // A clickable bar item with a hover highlight. Optional SUPER+drag
+    // reordering: a short hyprctl query checks the compositor's Super key
+    // state because an unfocused layer surface gets no modifier bits from
+    // Wayland pointer events.
     component Chip: Rectangle {
         id: chip
         property alias hovered: area.containsMouse
         default property alias content: row.data
+        property bool dragEnabled: false
+        property bool dragging: false
         signal clicked(var mouse)
         signal scrolled(var wheel)
+        signal dragStarted(real sceneX)
+        signal dragMoved(real sceneX)
+        signal dragEnded(real sceneX)
+        signal dragCanceled()
         implicitWidth: row.implicitWidth + 14
         implicitHeight: 22
         radius: 4
@@ -95,8 +107,106 @@ Scope {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-            onClicked: mouse => chip.clicked(mouse)
+            property bool pressTracking: false
+            property bool movedPastThreshold: false
+            property bool dragCheckPending: false
+            property bool draggingInternal: false
+            property bool suppressClick: false
+            property real pressX: 0
+            property real pressY: 0
+            property real lastX: 0
+            property real lastY: 0
+
+            function requestDragCheck() {
+                if (!chip.dragEnabled || dragCheckPending || draggingInternal)
+                    return;
+                if (dragCheck.running)
+                    return;
+                dragCheckPending = true;
+                dragCheck.command = ["sh", "-c",
+                    "dir=\"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr\"; sig=$(ls -t \"$dir\" | head -1); HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl repl 'return hl.is_key_down(133) or hl.is_key_down(134)'"];
+                dragCheck.running = true;
+            }
+            onPressed: mouse => {
+                suppressClick = false;
+                pressTracking = chip.dragEnabled && mouse.button === Qt.LeftButton;
+                movedPastThreshold = false;
+                dragCheckPending = false;
+                draggingInternal = false;
+                pressX = mouse.x;
+                pressY = mouse.y;
+                const p = area.mapToItem(null, mouse.x, mouse.y);
+                lastX = p.x;
+                lastY = p.y;
+            }
+            onPositionChanged: mouse => {
+                const p = area.mapToItem(null, mouse.x, mouse.y);
+                lastX = p.x;
+                lastY = p.y;
+                if (!pressTracking)
+                    return;
+                if (draggingInternal) {
+                    chip.dragMoved(p.x);
+                    return;
+                }
+                if (!movedPastThreshold) {
+                    const dx = mouse.x - pressX;
+                    const dy = mouse.y - pressY;
+                    if (dx * dx + dy * dy >= 25) {
+                        movedPastThreshold = true;
+                        requestDragCheck();
+                    }
+                }
+            }
+            onReleased: mouse => {
+                const p = area.mapToItem(null, mouse.x, mouse.y);
+                if (draggingInternal) {
+                    draggingInternal = false;
+                    chip.dragging = false;
+                    chip.dragEnded(p.x);
+                    suppressClick = true;
+                }
+                pressTracking = false;
+                dragCheckPending = false;
+            }
+            onCanceled: {
+                if (draggingInternal) {
+                    draggingInternal = false;
+                    chip.dragging = false;
+                    chip.dragCanceled();
+                }
+                pressTracking = false;
+                dragCheckPending = false;
+            }
+            onClicked: mouse => {
+                if (suppressClick) {
+                    suppressClick = false;
+                    return;
+                }
+                chip.clicked(mouse);
+            }
             onWheel: wheel => chip.scrolled(wheel)
+        }
+        Process {
+            id: dragCheck
+            running: false
+            command: []
+            stdout: StdioCollector {
+                id: dragCheckOut
+                waitForEnd: true
+            }
+            onExited: code => {
+                if (!area.dragCheckPending)
+                    return;
+                area.dragCheckPending = false;
+                const held = code === 0 && String(dragCheckOut.text || "").trim() === "true";
+                if (held && area.pressTracking && !area.draggingInternal) {
+                    area.draggingInternal = true;
+                    chip.dragging = true;
+                    chip.dragStarted(area.lastX);
+                    chip.dragMoved(area.lastX);
+                }
+            }
         }
     }
 
@@ -155,15 +265,388 @@ Scope {
                 enabled: Ui.caffeine
             }
 
-            // ---- left: NixOS menu, tags + title --------------------------
+            // ---- SUPER+drag reordering state -----------------------------
+            property string widgetDragId: ""
+            property string widgetDropSection: ""
+            property int widgetDropIndex: -1
+            property real widgetIndicatorX: 0
+
+            function collectWidgetSlots(section) {
+                const out = [];
+                const reps = [
+                    { repeater: leftRepeater, section: "left" },
+                    { repeater: centerRepeater, section: "center" },
+                    { repeater: rightRepeater, section: "right" }
+                ];
+                for (let r = 0; r < reps.length; r++) {
+                    const entry = reps[r];
+                    if (section && entry.section !== section)
+                        continue;
+                    const rep = entry.repeater;
+                    if (!rep)
+                        continue;
+                    for (let i = 0; i < rep.count; i++) {
+                        const slot = rep.itemAt(i);
+                        if (!slot || !slot.visible)
+                            continue;
+                        const p = slot.mapToItem(null, 0, 0);
+                        out.push({
+                            id: slot.widgetId,
+                            section: entry.section,
+                            left: p.x,
+                            right: p.x + slot.width,
+                            center: p.x + slot.width / 2
+                        });
+                    }
+                }
+                out.sort(function (a, b) { return a.left - b.left; });
+                return out;
+            }
+
+            function widgetTargetSection(sceneX) {
+                const mid = bar.width / 2;
+                let half = 150;
+                const centerSlots = bar.collectWidgetSlots("center");
+                if (centerSlots.length > 0) {
+                    const left = centerSlots[0].left;
+                    const right = centerSlots[centerSlots.length - 1].right;
+                    half = Math.max(half, mid - left + 48, right - mid + 48);
+                }
+                if (Math.abs(sceneX - mid) <= half)
+                    return "center";
+                return sceneX < mid ? "left" : "right";
+            }
+
+            function beginWidgetDrag(id, sceneX) {
+                bar.widgetDragId = id;
+                bar.widgetDropSection = "";
+                bar.widgetDropIndex = -1;
+                bar.updateWidgetDrag(sceneX);
+            }
+
+            function updateWidgetDrag(sceneX) {
+                if (bar.widgetDragId === "")
+                    return;
+                const section = bar.widgetTargetSection(sceneX);
+                const slots = bar.collectWidgetSlots(section)
+                    .filter(slot => slot.id !== bar.widgetDragId);
+                const without = (BarState.sections[section] || [])
+                    .filter(item => item !== bar.widgetDragId);
+                let boundary = -1;
+                for (let i = 0; i < slots.length; i++) {
+                    if (sceneX < slots[i].center) {
+                        boundary = i;
+                        break;
+                    }
+                }
+                let newIndex;
+                let indicatorX;
+                if (slots.length === 0) {
+                    newIndex = without.length;
+                    if (section === "left")
+                        indicatorX = 14;
+                    else if (section === "center")
+                        indicatorX = bar.width / 2;
+                    else
+                        indicatorX = bar.width - 12;
+                } else if (boundary < 0) {
+                    const last = slots[slots.length - 1];
+                    newIndex = without.indexOf(last.id) + 1;
+                    indicatorX = last.right + 2;
+                } else {
+                    const first = slots[boundary];
+                    newIndex = without.indexOf(first.id);
+                    indicatorX = first.left - 2;
+                }
+                bar.widgetDropSection = section;
+                bar.widgetIndicatorX = indicatorX;
+                bar.widgetDropIndex = Math.max(0, newIndex);
+            }
+
+            function endWidgetDrag(sceneX) {
+                const id = bar.widgetDragId;
+                if (id === "")
+                    return;
+                bar.updateWidgetDrag(sceneX);
+                const section = bar.widgetDropSection;
+                const at = bar.widgetDropIndex;
+                bar.cancelWidgetDrag();
+                if (at < 0 || section === "")
+                    return;
+                // Defer the model update until after the pointer release handler finishes.
+                Qt.callLater(function () { BarState.moveWidget(id, section, at); });
+            }
+
+            function cancelWidgetDrag() {
+                bar.widgetDragId = "";
+                bar.widgetDropSection = "";
+                bar.widgetDropIndex = -1;
+            }
+
+            component WidgetChip: Chip {
+                id: widgetChip
+                property string widgetKey: ""
+                dragEnabled: true
+                onDragStarted: sceneX => bar.beginWidgetDrag(widgetKey, sceneX)
+                onDragMoved: sceneX => bar.updateWidgetDrag(sceneX)
+                onDragEnded: sceneX => bar.endWidgetDrag(sceneX)
+                onDragCanceled: bar.cancelWidgetDrag()
+            }
+
+            component WidgetSlot: Item {
+                id: widgetSlot
+                required property string modelData
+                property string section: ""
+                readonly property string widgetId: modelData
+                readonly property bool active: bar.widgetVisible(widgetId)
+
+                visible: active
+                width: active && loader.item ? loader.item.implicitWidth : 0
+                height: 22
+                opacity: bar.widgetDragId === widgetId ? 0.42 : 1
+                Behavior on opacity { NumberAnimation { duration: 100 } }
+
+                Loader {
+                    id: loader
+                    anchors.fill: parent
+                    sourceComponent: bar.componentForWidget(widgetSlot.widgetId)
+                }
+            }
+
+            // System tray: a chevron at its right edge toggles the icon drawer.
+            // The icons stay inside the tray widget and can be reordered with
+            // SUPER+drag once the drawer is open.
+            component TrayBar: Item {
+                id: trayBar
+                readonly property var trayItems: BarState.sortedTrayItems(SystemTray.items.values)
+                readonly property bool expanded: BarState.trayExpanded
+                property string dragId: ""
+                property int dropIndex: -1
+                property real indicatorX: 0
+
+                visible: trayItems.length > 0
+                implicitWidth: trayRow.implicitWidth
+                implicitHeight: 22
+                width: implicitWidth
+                height: 22
+
+                function iconRects() {
+                    const rects = [];
+                    for (let i = 0; i < trayIconRepeater.count; i++) {
+                        const slot = trayIconRepeater.itemAt(i);
+                        if (!slot || !slot.modelData)
+                            continue;
+                        const p = slot.mapToItem(null, 0, 0);
+                        rects.push({
+                            id: slot.modelData.id,
+                            left: p.x,
+                            right: p.x + slot.width,
+                            center: p.x + slot.width / 2
+                        });
+                    }
+                    return rects;
+                }
+
+                function beginIconDrag(id, sceneX) {
+                    trayBar.dragId = id;
+                    trayBar.dropIndex = -1;
+                    trayBar.updateIconDrag(sceneX);
+                }
+
+                function updateIconDrag(sceneX) {
+                    if (trayBar.dragId === "")
+                        return;
+                    const ids = trayBar.trayItems.map(item => item.id);
+                    const without = ids.filter(itemId => itemId !== trayBar.dragId);
+                    const rects = trayBar.iconRects().filter(rect => rect.id !== trayBar.dragId);
+                    let boundary = -1;
+                    for (let i = 0; i < rects.length; i++) {
+                        if (sceneX < rects[i].center) {
+                            boundary = i;
+                            break;
+                        }
+                    }
+                    let newIndex;
+                    let indicatorSceneX;
+                    if (rects.length === 0) {
+                        newIndex = without.length;
+                        const p = trayIconRow.mapToItem(null, 0, 0);
+                        indicatorSceneX = p.x + trayIconRow.implicitWidth / 2;
+                    } else if (boundary < 0) {
+                        const last = rects[rects.length - 1];
+                        newIndex = without.indexOf(last.id) + 1;
+                        indicatorSceneX = last.right + 1;
+                    } else {
+                        const first = rects[boundary];
+                        newIndex = without.indexOf(first.id);
+                        indicatorSceneX = first.left - 1;
+                    }
+                    trayBar.dropIndex = Math.max(0, newIndex);
+                    trayBar.indicatorX = trayBar.mapFromItem(null, indicatorSceneX, 0).x;
+                }
+
+                function endIconDrag(sceneX) {
+                    const id = trayBar.dragId;
+                    if (id === "")
+                        return;
+                    trayBar.updateIconDrag(sceneX);
+                    const at = trayBar.dropIndex;
+                    trayBar.cancelIconDrag();
+                    if (at < 0)
+                        return;
+                    const next = trayBar.trayItems.map(item => item.id).filter(itemId => itemId !== id);
+                    next.splice(Math.max(0, Math.min(at, next.length)), 0, id);
+                    // Defer the model reset until after the pointer release handler finishes.
+                    Qt.callLater(function () { BarState.setTrayOrder(next); });
+                }
+
+                function cancelIconDrag() {
+                    trayBar.dragId = "";
+                    trayBar.dropIndex = -1;
+                }
+
+                Row {
+                    id: trayRow
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+
+                    Item {
+                        id: iconsClip
+                        width: trayBar.expanded ? trayIconRow.implicitWidth : 0
+                        height: 22
+                        clip: true
+                        Behavior on width {
+                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                        }
+
+                        Row {
+                            id: trayIconRow
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            enabled: trayBar.expanded
+
+                            Repeater {
+                                id: trayIconRepeater
+                                model: trayBar.trayItems
+
+                                Chip {
+                                    id: trayChip
+                                    required property var modelData
+                                    dragEnabled: true
+                                    opacity: trayBar.dragId === modelData.id ? 0.42 : 1
+                                    Behavior on opacity { NumberAnimation { duration: 100 } }
+
+                                    Image {
+                                        id: trayIcon
+                                        width: 16
+                                        height: 16
+                                        sourceSize.width: 16
+                                        sourceSize.height: 16
+                                        smooth: true
+                                        source: trayChip.modelData.icon
+                                    }
+                                    Glyph {
+                                        visible: trayIcon.status === Image.Error
+                                        text: "\u{f108}"
+                                        font.pixelSize: 13
+                                    }
+                                    onDragStarted: sceneX => trayBar.beginIconDrag(modelData.id, sceneX)
+                                    onDragMoved: sceneX => trayBar.updateIconDrag(sceneX)
+                                    onDragEnded: sceneX => trayBar.endIconDrag(sceneX)
+                                    onDragCanceled: trayBar.cancelIconDrag()
+                                    onClicked: mouse => {
+                                        if (mouse.button === Qt.MiddleButton) {
+                                            trayChip.modelData.secondaryActivate();
+                                        } else if (mouse.button === Qt.RightButton || trayChip.modelData.onlyMenu) {
+                                            if (trayChip.modelData.hasMenu && trayChip.modelData.menu) {
+                                                const p = trayChip.mapToItem(null, 0, 0);
+                                                Ui.openTrayMenu(
+                                                    trayChip.modelData,
+                                                    bar.screen,
+                                                    p.x + trayChip.width,
+                                                    bar.height + 4
+                                                );
+                                            } else if (mouse.button === Qt.LeftButton) {
+                                                trayChip.modelData.activate();
+                                            }
+                                        } else {
+                                            trayChip.modelData.activate();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    WidgetChip {
+                        id: trayChevron
+                        widgetKey: "tray"
+                        color: hovered ? Theme.base01 : "transparent"
+
+                        Glyph {
+                            text: trayBar.expanded ? "\u{f054}" : "\u{f053}"
+                            font.pixelSize: 11
+                            color: Theme.base05
+                        }
+                        Label {
+                            visible: !trayBar.expanded && trayBar.trayItems.length > 0
+                            text: trayBar.trayItems.length
+                            font.pixelSize: 11
+                            color: Theme.base04
+                        }
+                        onClicked: BarState.toggleTrayExpanded()
+                    }
+                }
+
+                Rectangle {
+                    visible: trayBar.dragId !== ""
+                    x: Math.round(trayBar.indicatorX) - 1
+                    y: 2
+                    width: 2
+                    height: 18
+                    radius: 1
+                    color: Theme.base0D
+                    z: 5
+                }
+            }
+
+            // ---- left: widgets anchored to the left edge -----------------
             Row {
+                id: leftRow
                 anchors.left: parent.left
                 anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
 
-                Chip {
-                    id: nixosLogo
+                Repeater {
+                    id: leftRepeater
+                    model: BarState.leftOrder
+                    WidgetSlot { section: "left" }
+                }
+            }
+
+            // ---- centre: widgets centred as a group ----------------------
+            Row {
+                id: centerRow
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                Repeater {
+                    id: centerRepeater
+                    model: BarState.centerOrder
+                    WidgetSlot { section: "center" }
+                }
+            }
+
+            // ---- sections: reusable bar widgets ---------------------------
+            // Widgets live in the left, centre or right section so SUPER+drag
+            // can move them anywhere on the bar; BarState persists the layout.
+            Component {
+                id: nixosComponent
+                WidgetChip {
+                    widgetKey: "nixos"
                     color: Ui.detail === "nixos" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     Glyph {
                         text: "\u{f313}"
@@ -172,88 +655,112 @@ Scope {
                     }
                     onClicked: Ui.toggleDetail("nixos")
                 }
+            }
 
-                Repeater {
-                    model: 9
+            Component {
+                id: workspacesComponent
+                Item {
+                    implicitWidth: wsRow.implicitWidth
+                    implicitHeight: 22
 
-                    Rectangle {
-                        required property int index
-                        readonly property int wsId: index + 1
-                        readonly property var ws: Hyprland.workspaces.values.find(w => w.id === wsId)
-                        readonly property bool active: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id === wsId : false
-                        readonly property bool urgent: ws ? ws.urgent : false
-                        readonly property bool occupied: ws !== undefined
-                        width: 24
-                        height: 20
-                        radius: 4
-                        color: active ? Theme.base0D : urgent ? Theme.base08 : tagArea.containsMouse ? Theme.base01 : "transparent"
+                    Row {
+                        id: wsRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: wsId
-                            font.family: Theme.font
-                            font.pixelSize: 12
-                            font.bold: active
-                            color: active || urgent ? Theme.base00 : occupied ? Theme.base05 : Theme.base03
-                        }
-                        // occupied marker
-                        Rectangle {
-                            visible: occupied && !active
-                            anchors.bottom: parent.bottom
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 10
-                            height: 2
-                            radius: 1
-                            color: Theme.base0D
-                        }
-                        MouseArea {
-                            id: tagArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: Hyprland.dispatch('hl.dsp.focus({ workspace = "' + wsId + '" })')
+                        Repeater {
+                            model: 9
+
+                            Rectangle {
+                                required property int index
+                                readonly property int wsId: index + 1
+                                readonly property var ws: Hyprland.workspaces.values.find(w => w.id === wsId)
+                                readonly property bool active: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id === wsId : false
+                                readonly property bool urgent: ws ? ws.urgent : false
+                                readonly property bool occupied: ws !== undefined
+                                width: 24
+                                height: 20
+                                radius: 4
+                                color: active ? Theme.base0D : urgent ? Theme.base08 : tagArea.containsMouse ? Theme.base01 : "transparent"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: wsId
+                                    font.family: Theme.font
+                                    font.pixelSize: 12
+                                    font.bold: active
+                                    color: active || urgent ? Theme.base00 : occupied ? Theme.base05 : Theme.base03
+                                }
+                                // occupied marker
+                                Rectangle {
+                                    visible: occupied && !active
+                                    anchors.bottom: parent.bottom
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: 10
+                                    height: 2
+                                    radius: 1
+                                    color: Theme.base0D
+                                }
+                                MouseArea {
+                                    id: tagArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: Hyprland.dispatch('hl.dsp.focus({ workspace = "' + wsId + '" })')
+                                }
+                            }
                         }
                     }
                 }
+            }
 
+            Component {
+                id: titleComponent
                 Item {
-                    width: 8
-                    height: 1
-                }
+                    implicitWidth: titleRow.implicitWidth
+                    implicitHeight: 22
 
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, Math.min(280, bar.width / 4))
-                    elide: Text.ElideRight
-                    color: Theme.base04
-                    text: root.focusedTitle
-                }
-            }
+                    Row {
+                        id: titleRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
 
-            // ---- centre: clock (click for the calendar) ------------------
-            Chip {
-                anchors.centerIn: parent
-                color: Ui.calendarOpen ? Theme.base01 : hovered ? Theme.base01 : "transparent"
-                Label {
-                    font.bold: true
-                    text: Qt.formatDateTime(clock.date, "ddd MMM d  h:mm AP")
-                }
-                onClicked: {
-                    Ui.closeTrayMenu();
-                    Ui.detail = "";
-                    Ui.quickOpen = false;
-                    Ui.calendarOpen = !Ui.calendarOpen;
+                        Item {
+                            width: 8
+                            height: 1
+                        }
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, Math.min(280, bar.width / 4))
+                            elide: Text.ElideRight
+                            color: Theme.base04
+                            text: root.focusedTitle
+                        }
+                    }
                 }
             }
 
-            // ---- right: status -------------------------------------------
-            Row {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
+            Component {
+                id: clockComponent
+                WidgetChip {
+                    widgetKey: "clock"
+                    color: Ui.calendarOpen ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    Label {
+                        font.bold: true
+                        text: Qt.formatDateTime(clock.date, "ddd MMM d  h:mm AP")
+                    }
+                    onClicked: {
+                        Ui.closeTrayMenu();
+                        Ui.detail = "";
+                        Ui.quickOpen = false;
+                        Ui.calendarOpen = !Ui.calendarOpen;
+                    }
+                }
+            }
 
-                // Recording indicator: click stops it.
-                Chip {
+            Component {
+                id: recordingComponent
+                WidgetChip {
+                    widgetKey: "recording"
                     visible: root.recording
                     color: hovered ? Theme.base02 : Theme.base01
                     Glyph {
@@ -273,10 +780,13 @@ Scope {
                     }
                     onClicked: root.run(["screenrec"])
                 }
+            }
 
-                // Now playing
-                Chip {
+            Component {
+                id: mediaComponent
+                WidgetChip {
                     id: media
+                    widgetKey: "media"
                     visible: root.player !== null && root.player.trackTitle !== ""
                     Glyph {
                         text: root.player && root.player.isPlaying ? "\u{f03e4}" : "\u{f040a}"
@@ -296,53 +806,17 @@ Scope {
                             root.player.togglePlaying();
                     }
                 }
+            }
 
-                // System tray: left click activates, middle click secondary
-                // activates, right click opens its DBus menu; menu-only
-                // items open their menu on left click too.
-                Repeater {
-                    model: SystemTray.items
-                    Chip {
-                        id: trayChip
-                        required property var modelData
-                        Image {
-                            id: trayIcon
-                            width: 16
-                            height: 16
-                            sourceSize.width: 16
-                            sourceSize.height: 16
-                            smooth: true
-                            source: trayChip.modelData.icon
-                        }
-                        Glyph {
-                            visible: trayIcon.status === Image.Error
-                            text: "\u{f108}"
-                            font.pixelSize: 13
-                        }
-                        onClicked: mouse => {
-                            if (mouse.button === Qt.MiddleButton) {
-                                trayChip.modelData.secondaryActivate();
-                            } else if (mouse.button === Qt.RightButton || trayChip.modelData.onlyMenu) {
-                                if (trayChip.modelData.hasMenu && trayChip.modelData.menu) {
-                                    const p = trayChip.mapToItem(null, 0, 0);
-                                    Ui.openTrayMenu(
-                                        trayChip.modelData,
-                                        bar.screen,
-                                        p.x + trayChip.width,
-                                        bar.height + 4
-                                    );
-                                } else if (mouse.button === Qt.LeftButton) {
-                                    trayChip.modelData.activate();
-                                }
-                            } else {
-                                trayChip.modelData.activate();
-                            }
-                        }
-                    }
-                }
+            Component {
+                id: trayComponent
+                TrayBar {}
+            }
 
-                // Volume
-                Chip {
+            Component {
+                id: volumeComponent
+                WidgetChip {
+                    widgetKey: "volume"
                     visible: root.sink !== null
                     color: Ui.detail === "audio" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     Glyph {
@@ -367,10 +841,13 @@ Scope {
                         root.sink.audio.volume = Math.max(0, Math.min(1, v));
                     }
                 }
+            }
 
-                // Network: wired or the connected Wi-Fi's strength.
-                Chip {
+            Component {
+                id: networkComponent
+                WidgetChip {
                     id: net
+                    widgetKey: "network"
                     color: Ui.detail === "network" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     readonly property var device: Networking.devices.values.find(d => d.connected) || null
                     readonly property var wifi: device && device.type === DeviceType.Wifi ? device.networks.values.find(n => n.connected) || null : null
@@ -380,10 +857,13 @@ Scope {
                     }
                     onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "nmtui"]) : Ui.toggleDetail("network")
                 }
+            }
 
-                // Bluetooth: shown when there's an adapter.
-                Chip {
+            Component {
+                id: bluetoothComponent
+                WidgetChip {
                     id: bt
+                    widgetKey: "bluetooth"
                     visible: Bluetooth.defaultAdapter !== null
                     color: Ui.detail === "bluetooth" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     readonly property int connected: Bluetooth.devices.values.filter(d => d.connected).length
@@ -397,10 +877,13 @@ Scope {
                     }
                     onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "bluetui"]) : Ui.toggleDetail("bluetooth")
                 }
+            }
 
-                // AirPods: shown only while connected or reporting battery nearby.
-                Chip {
+            Component {
+                id: podsComponent
+                WidgetChip {
                     id: podsChip
+                    widgetKey: "pods"
                     visible: PodsState.available
                     color: Ui.detail === "pods" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     PodsIcon {
@@ -422,10 +905,13 @@ Scope {
                             Ui.toggleDetail("pods");
                     }
                 }
+            }
 
-                // Tailscale: 3x3 dot mark, dimmed/crossed when off.
-                Chip {
+            Component {
+                id: tailscaleComponent
+                WidgetChip {
                     id: tailscale
+                    widgetKey: "tailscale"
                     visible: TailscaleState.installed
                     color: Ui.detail === "tailscale" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     TailscaleIcon {
@@ -442,10 +928,13 @@ Scope {
                             Ui.toggleDetail("tailscale");
                     }
                 }
+            }
 
-                // Battery: laptops only.
-                Chip {
+            Component {
+                id: batteryComponent
+                WidgetChip {
                     id: battery
+                    widgetKey: "battery"
                     color: Ui.detail === "battery" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
                     readonly property var dev: UPower.displayDevice
                     readonly property real frac: dev ? (dev.percentage > 1 ? dev.percentage / 100 : dev.percentage) : 0
@@ -460,10 +949,12 @@ Scope {
                     }
                     onClicked: Ui.toggleDetail("battery")
                 }
+            }
 
-                // Notifications: bell (struck through with do-not-disturb on)
-                // and the unread count.
-                Chip {
+            Component {
+                id: notificationsComponent
+                WidgetChip {
+                    widgetKey: "notifications"
                     Glyph {
                         text: NotifState.dnd ? "\u{f009b}" : "\u{f009a}"
                         color: NotifState.dnd ? Theme.base03 : NotifState.unread > 0 ? Theme.base0A : Theme.base05
@@ -480,15 +971,89 @@ Scope {
                             NotifState.centerOpen = !NotifState.centerOpen;
                     }
                 }
+            }
 
-                // Power menu
-                Chip {
+            Component {
+                id: powerComponent
+                WidgetChip {
+                    widgetKey: "power"
                     Glyph {
                         text: "\u{f0425}"
                         color: Theme.base08
                     }
                     onClicked: root.run(["qs", "-c", "main", "ipc", "call", "power", "toggle"])
                 }
+            }
+
+            function componentForWidget(id) {
+                switch (id) {
+                case "nixos": return nixosComponent;
+                case "workspaces": return workspacesComponent;
+                case "title": return titleComponent;
+                case "clock": return clockComponent;
+                case "recording": return recordingComponent;
+                case "media": return mediaComponent;
+                case "tray": return trayComponent;
+                case "volume": return volumeComponent;
+                case "network": return networkComponent;
+                case "bluetooth": return bluetoothComponent;
+                case "pods": return podsComponent;
+                case "tailscale": return tailscaleComponent;
+                case "battery": return batteryComponent;
+                case "notifications": return notificationsComponent;
+                case "power": return powerComponent;
+                }
+                return null;
+            }
+
+            // Kept outside the loaded item so hiding a slot never creates a
+            // visibility binding loop through its Loader.
+            function widgetVisible(id) {
+                switch (id) {
+                case "nixos":
+                case "workspaces":
+                case "title":
+                case "clock":
+                    return true;
+                case "recording": return root.recording;
+                case "media": return root.player !== null && root.player.trackTitle !== "";
+                case "tray": return SystemTray.items.values.length > 0;
+                case "volume": return root.sink !== null;
+                case "bluetooth": return Bluetooth.defaultAdapter !== null;
+                case "pods": return PodsState.available;
+                case "tailscale": return TailscaleState.installed;
+                case "battery": {
+                    const dev = UPower.displayDevice;
+                    return dev !== null && dev.isLaptopBattery;
+                }
+                default: return id === "network" || id === "notifications" || id === "power";
+                }
+            }
+
+            Row {
+                id: rightRow
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                Repeater {
+                    id: rightRepeater
+                    model: BarState.rightOrder
+                    WidgetSlot { section: "right" }
+                }
+            }
+
+            // Insertion marker while dragging any bar widget.
+            Rectangle {
+                visible: bar.widgetDragId !== "" && bar.widgetDropIndex >= 0
+                x: Math.round(bar.widgetIndicatorX) - 1
+                y: 6
+                width: 2
+                height: 22
+                radius: 1
+                color: Theme.base0D
+                z: 10
             }
         }
     }

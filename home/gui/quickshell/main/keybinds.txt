@@ -10,6 +10,7 @@ Apps and shell
   SUPER+C                    Quick settings
   SUPER+N                    Notification centre
   SUPER+Shift+N              Do not disturb
+  SUPER + drag               Move bar icons (left / centre / right)
 
 Launcher (while open)
   Ctrl+K                     Action panel for selected result
