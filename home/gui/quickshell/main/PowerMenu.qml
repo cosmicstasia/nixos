@@ -14,7 +14,7 @@ Scope {
     readonly property var actions: [
         { key: "l", label: "Lock", icon: "\u{f033e}", cmd: ["loginctl", "lock-session"] },
         { key: "s", label: "Suspend", icon: "\u{f04b2}", cmd: ["systemctl", "suspend"] },
-        { key: "o", label: "Log out", icon: "\u{f0343}", cmd: ["hyprctl", "dispatch", "exit"] },
+        { key: "o", label: "Log out", icon: "\u{f0343}", cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
         { key: "r", label: "Reboot", icon: "\u{f0709}", cmd: ["systemctl", "reboot"] },
         { key: "p", label: "Shut down", icon: "\u{f0425}", cmd: ["systemctl", "poweroff"] }
     ]
