@@ -28,8 +28,23 @@ in
         owner = "root";
         mode = "0400";
       };
+      gcalcli_oauth = {
+        sopsFile = ../../secrets/gcalcli-oauth.bin;
+        format = "binary";
+        owner = "anastasia";
+        mode = "0400";
+      };
     };
   };
+
+  # Seed a writable copy of the gcalcli OAuth token on fresh deploys so
+  # gcalcli can still rewrite it when refreshing access tokens.
+  system.activationScripts.gcalcliOauth = ''
+    if [ -r /run/secrets/gcalcli_oauth ] && [ ! -s /home/anastasia/.local/share/gcalcli/oauth ]; then
+      install -d -o anastasia -g users -m 0700 /home/anastasia/.local/share/gcalcli
+      install -o anastasia -g users -m 0600 /run/secrets/gcalcli_oauth /home/anastasia/.local/share/gcalcli/oauth
+    fi
+  '';
 
   # Btrfs storage layout (subvolumes are defined in hardware-configuration.nix).
   fileSystems = {
@@ -140,8 +155,7 @@ in
   };
 
   # On-demand read-only FUSE mount of snapshots for restoring files from the
-  # tray. Started/stopped via restic-backup-ctl (passwordless sudo for that
-  # one helper only).
+  # tray. Started/stopped via restic-backup-ctl (scoped polkit rule below).
   systemd.services.restic-mount = {
     description = "Mount Restic snapshots for restore";
     after = [ "network-online.target" ];

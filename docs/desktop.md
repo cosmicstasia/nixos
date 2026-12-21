@@ -1,0 +1,65 @@
+# Desktop Guide
+
+The desktop runs **Hyprland** (Lua config in `home/gui/hyprland.nix`) with a custom **Quickshell** shell (`home/gui/quickshell/main`) and matching **lock screen** (`home/gui/quickshell/lock`) and **greetd login screen** (`modules/nixos/greeter/shell.qml`).
+
+## Top Bar
+
+The bar is organized into **left**, **centre**, and **right** sections. Hold **`SUPER`** and drag any widget to reorder it or move it into another section. Layout, tray order, pinned/hidden tray items, and drawer state persist in `~/.local/state/dotfiles/bar.json`.
+
+| Widget | Left Click | Right Click | Middle / Scroll |
+| --- | --- | --- | --- |
+| NixOS logo | System quick menu | — | — |
+| Workspaces | Switch workspace | — | — |
+| Clock | Calendar + Google Calendar | — | — |
+| Media | Play / pause | Rich Media popup (art, seek, shuffle/loop, player switcher) | Middle: next · Scroll: prev / next |
+| System tray chevron | Toggle collapsible drawer | **Manage tray** (pin beside chevron / hide) | — |
+| Tray icons | App default action | Themed DBusMenu popup | Middle: secondary activate |
+| Volume | Rich Audio popup (output/input pickers, mic, per-app sliders) | Mute | Scroll: output volume |
+| Network | Rich Wi-Fi menu (signal, IP, connect/forget, password form) | `nmtui` | — |
+| Bluetooth | Bluetooth devices menu | `bluetui` | — |
+| AirPods (Pods) | Battery, listening modes, adaptive slider, CA, One-Bud ANC, ear detection | Cycle listening mode | Shown only while connected or broadcasting |
+| Tailscale | Status, peers, exit nodes, copy IP/DNS | Toggle up / down | — |
+| Battery | Charge & power profile menu | — | Laptops only |
+| Notifications | Notification centre | Do Not Disturb | — |
+| Power | Power menu (Lock / Suspend / Log out / Reboot / Shut down) | — | — |
+
+## Launcher (`SUPER+Space`)
+
+Raycast-style unified root search covering apps, system commands, calculator & unit conversions, clipboard history (`SUPER+Shift+V`), emoji picker, web search fallback, and theme switcher (`SUPER+Ctrl+T`).
+
+- Ranks using frecency + learned query aliases.
+- **`Ctrl+K`** opens the action panel for the selected result (pin, copy command, cycle theme wallpaper, delete clipboard entry).
+- **`Ctrl+Shift+F`** pins/unpins a favorite.
+- **`Ctrl+1…9`** quick-picks a result.
+
+## Calendar & Google Calendar
+
+Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US Sunday-first calendar backed by **`gcalcli`**.
+
+- Event dots (up to 3) mark days with events.
+- Selected day shows all-day and 12-hour timed events, calendar name, location, and clickable **Join** / **Open** links.
+- Quick-add box at the bottom accepts natural language (`Lunch Friday 12pm`).
+- Keys: `←→↑↓` day · `[` / `]` or `PgUp`/`PgDn` month · `t`/`Home` today · `r` refresh · `Esc` close.
+- First-time auth: click **Run gcalcli init** (then save the token to sops with `./scripts/sync-gcal-secret.sh`).
+
+## Authentication & Lock Screen
+
+- **`sudo`** is routed through systemd's **`run0`** (`run0-sudo-shim`), so privilege prompts open the themed **Quickshell Polkit dialog** with a pulsing fingerprint scanner and password fallback. Auth is cached per session (`persistentAuth.enable = true`).
+- **`SUPER+Escape`** (or idle timeout: 5m lock / 6m display off / 30m suspend) opens the Quickshell lock screen with 12-hour US clock, animated wallpaper wash, pulsing fingerprint scanner, and password fallback.
+- **Greeter** (`modules/nixos/greeter/shell.qml`) skips clunky dropdowns: defaults to `anastasia` + `Hyprland` with the password box immediately focused. Click the username below the input to switch users; Reboot / Power Off pills sit at the bottom.
+
+## Superwhisper Dictation
+
+- Installed from the official `superultrainc/superwhisper-linux-releases` flake and Home Manager module (`superwhisper.service`).
+- **`Alt+Space`** toggles dictation (`superwhisper record`).
+- Configure Cloud vs Offline models with `superwhisper settings`.
+
+## Hyprspace Overview & Touchpad Gestures
+
+- **`SUPER+G`** or **4-finger swipe up** toggles the translucent **Hyprspace** workspace overview (bar stays fixed in place).
+- **3-finger ← / →:** workspace swipe (1:1).
+- **3-finger ↑ / ↓:** launcher / quick settings.
+- **4-finger ← / →:** move active window to adjacent workspace.
+- **4-finger ↓:** toggle fullscreen.
+- **4-finger ↑ + `SUPER`:** toggle floating.
+- **4-finger pinch:** live cursor zoom.
