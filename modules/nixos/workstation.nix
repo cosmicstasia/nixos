@@ -245,12 +245,11 @@ in
   services.thermald.enable = true;
   services.fwupd.enable = true;
 
-  # Keep the battery capped at 80% but start charging below 70%, avoiding the
-  # "stuck at 50%" pending-charge state of a 50/80 threshold pair.
-  # Write start before end, verify the EC accepted both values, and retry:
-  # the Dell firmware can transiently reject a write during boot.
+  # Keep the battery capped at 100% and start charging below 90%.
+  # Write end before start when raising thresholds so the Dell EC accepts the
+  # pair on the first try, verify both values, and retry during boot.
   systemd.services.battery-charge-thresholds = {
-    description = "Set battery charge thresholds (70-80%)";
+    description = "Set battery charge thresholds (90-100%)";
     wantedBy = [ "multi-user.target" ];
     after = [ "systemd-udevd.service" "power-profiles-daemon.service" ];
     serviceConfig = {
@@ -260,11 +259,11 @@ in
         for b in /sys/class/power_supply/BAT*; do
           [ -w "$b/charge_control_end_threshold" ] || continue
           for _ in 1 2 3 4 5; do
-            echo 70 > "$b/charge_control_start_threshold" 2>/dev/null || true
-            echo 80 > "$b/charge_control_end_threshold" 2>/dev/null || true
+            echo 100 > "$b/charge_control_end_threshold" 2>/dev/null || true
+            echo 90 > "$b/charge_control_start_threshold" 2>/dev/null || true
             start=$(cat "$b/charge_control_start_threshold" 2>/dev/null || true)
             end=$(cat "$b/charge_control_end_threshold" 2>/dev/null || true)
-            if [ "$start" = "70" ] && [ "$end" = "80" ]; then
+            if [ "$start" = "90" ] && [ "$end" = "100" ]; then
               break
             fi
             sleep 1
