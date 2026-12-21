@@ -32,7 +32,16 @@ let
     export XCURSOR_SIZE=24
     export XDG_CACHE_HOME="''${XDG_RUNTIME_DIR:-/tmp}/greeter-cache"
     mkdir -p "$XDG_CACHE_HOME"
-    exec ${pkgs.cage}/bin/cage -s -d -m last -- ${pkgs.quickshell}/bin/quickshell -p ${./greeter}
+    # Route cage/quickshell logs to the journal so nothing prints on tty1
+    # during the greeter -> Hyprland handoff.
+    exec ${pkgs.systemd}/bin/systemd-cat -t greeter \
+      ${pkgs.cage}/bin/cage -s -d -m last -- ${pkgs.quickshell}/bin/quickshell -p ${./greeter}
+  '';
+
+  hyprlandSession = pkgs.writeShellScript "hyprland-session" ''
+    # Keep Hyprland startup logs in the journal instead of flashing on tty1.
+    exec ${pkgs.systemd}/bin/systemd-cat -t hyprland \
+      ${config.programs.hyprland.package}/bin/start-hyprland
   '';
 in
 {
@@ -99,7 +108,11 @@ in
     ""
     "-${config.boot.plymouth.package}/bin/plymouth quit --retain-splash"
   ];
-  systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
+  systemd.services.greetd.serviceConfig = {
+    Type = lib.mkForce "simple";
+    StandardOutput = "journal";
+    StandardError = "journal";
+  };
   systemd.services.NetworkManager-wait-online.enable = false;
 
   networking.networkmanager.enable = true;
@@ -123,7 +136,7 @@ in
     user = user.name;
     displayName = lib.head (lib.splitString " " user.fullName);
     sessionName = "Hyprland";
-    sessionCommand = [ "${config.programs.hyprland.package}/bin/start-hyprland" ];
+    sessionCommand = [ "${hyprlandSession}" ];
     sessionEnv = [
       "XDG_SESSION_TYPE=wayland"
       "XDG_CURRENT_DESKTOP=Hyprland"
