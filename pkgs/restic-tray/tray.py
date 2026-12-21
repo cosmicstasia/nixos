@@ -20,7 +20,6 @@ SERVICE = "restic-backups-daily.service"
 MOUNT_UNIT = "restic-mount.service"
 MOUNT_PATH = "/run/restic-mount/snapshots"
 CTL = "/run/current-system/sw/bin/restic-backup-ctl"
-SUDO = "/run/wrappers/bin/sudo"
 
 state = {
     "percent": None,
@@ -169,7 +168,7 @@ class Tray:
 
     def ctl(self, action):
         try:
-            subprocess.Popen([SUDO, "-n", CTL, action])
+            subprocess.Popen([CTL, action])
         except Exception as exc:
             self.notify("Restic", f"Failed: {exc}")
 

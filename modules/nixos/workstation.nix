@@ -239,13 +239,21 @@ in
   services.libinput.enable = true;
 
   # Fingerprint auth (Goodix 27c6:63ac is supported by libfprint's goodixmoc).
-  # Use it for sudo and polkit prompts.
+  # Used for polkit prompts (which also back `sudo` via `run0`).
   services.fprintd = {
     enable = true;
     enablePam = false;
   };
-  security.pam.services.sudo.fprintAuth = true;
   security.pam.services.polkit-1.fprintAuth = true;
+
+  # Route `sudo` through systemd's `run0` so privilege prompts go through the
+  # Quickshell polkit dialog (fingerprint + password fallback) with cached auth.
+  security.sudo.enable = false;
+  security.run0 = {
+    enable = true;
+    sudo-shim.enable = true;
+    persistentAuth.enable = true;
+  };
 
   # Printing.
   services.printing.enable = true;
@@ -281,9 +289,10 @@ in
 
   environment.variables.EDITOR = "nvim";
 
-  # Keep the store tidy on this workstation.
+  # Keep the store tidy and make `nh os switch` / `update` fast.
   programs.nh = {
     enable = true;
+    flake = "/home/${user.name}/nixos";
     clean = {
       enable = true;
       extraArgs = "--keep-since 14d --keep 5";

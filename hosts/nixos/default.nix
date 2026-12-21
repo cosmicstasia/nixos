@@ -79,8 +79,7 @@ in
   # /home/.snapshots must be a nested Btrfs subvolume for snapper's home
   # config; create it once on activation if missing.
   system.activationScripts.homeSnapshotsSubvolume = ''
-    if [ -d /home ] && ! ${pkgs.btrfs-progs}/bin/btrfs subvolume show /home/.snapshots >/dev/null 2>&1; then
-      mkdir -p /home/.snapshots
+    if [ -d /home ] && [ ! -e /home/.snapshots ]; then
       ${pkgs.btrfs-progs}/bin/btrfs subvolume create /home/.snapshots || true
     fi
     if [ -d /home/.snapshots ]; then
@@ -183,17 +182,18 @@ in
 
   environment.systemPackages = [ resticBackupCtl liminePrimary pkgs.sops pkgs.age pkgs.ssh-to-age ];
 
-  security.sudo.extraRules = [
-    {
-      users = [ "anastasia" ];
-      commands = [
-        {
-          command = "/run/current-system/sw/bin/restic-backup-ctl";
-          options = [ "NOPASSWD" ];
-        }
-      ];
-    }
-  ];
+  # Allow the restic tray to start backups and mount/unmount snapshots without
+  # an interactive prompt (scoped to those two units only).
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          subject.user == "anastasia" &&
+          (action.lookup("unit") == "restic-backups-daily.service" ||
+           action.lookup("unit") == "restic-mount.service")) {
+        return polkit.Result.YES;
+      }
+    });
+  '';
 
   # Run Steam on the NVIDIA dGPU by default (same env as `nvidia-offload`).
   programs.steam.package = pkgs.steam.override {
