@@ -32,6 +32,7 @@ ShellRoot {
     BatteryMenu {}
     AudioMenu {}
     TailscaleMenu {}
+    MediaMenu {}
     TrayMenu {}
     TrayManageMenu {}
     Launcher {}

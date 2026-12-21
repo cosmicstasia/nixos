@@ -827,22 +827,56 @@ Scope {
                     id: media
                     widgetKey: "media"
                     visible: root.player !== null && root.player.trackTitle !== ""
-                    Glyph {
-                        text: root.player && root.player.isPlaying ? "\u{f03e4}" : "\u{f040a}"
-                        color: Theme.base0B
+                    color: Ui.detail === "media" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 16
+                        height: 16
+                        radius: 4
+                        clip: true
+                        color: "transparent"
+
+                        Image {
+                            id: barArt
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectCrop
+                            sourceSize.width: 32
+                            sourceSize.height: 32
+                            asynchronous: true
+                            source: root.player && root.player.trackArtUrl ? root.player.trackArtUrl : ""
+                        }
+                        Glyph {
+                            visible: barArt.status !== Image.Ready
+                            anchors.centerIn: parent
+                            text: root.player && root.player.isPlaying ? "\u{f03e4}" : "\u{f040a}"
+                            color: Theme.base0B
+                            font.pixelSize: 13
+                        }
                     }
+
                     Label {
-                        width: Math.min(implicitWidth, 260)
+                        width: Math.min(implicitWidth, 220)
                         elide: Text.ElideRight
                         text: root.player ? root.player.trackTitle + (root.player.trackArtist ? "  ·  " + root.player.trackArtist : "") : ""
                     }
                     onClicked: mouse => {
                         if (!root.player)
                             return;
-                        if (mouse.button === Qt.RightButton && root.player.canGoNext)
+                        if (mouse.button === Qt.RightButton)
+                            Ui.toggleDetail("media");
+                        else if (mouse.button === Qt.MiddleButton && root.player.canGoNext)
                             root.player.next();
                         else if (root.player.canTogglePlaying)
                             root.player.togglePlaying();
+                    }
+                    onScrolled: wheel => {
+                        if (!root.player)
+                            return;
+                        if (wheel.angleDelta.y > 0 && root.player.canGoPrevious)
+                            root.player.previous();
+                        else if (wheel.angleDelta.y < 0 && root.player.canGoNext)
+                            root.player.next();
                     }
                 }
             }
