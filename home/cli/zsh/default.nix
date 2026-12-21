@@ -59,6 +59,7 @@ in
       docker = "podman";
       cd = "z";
       update = "nh os switch ~/nixos";
+      upgrade = "nh os switch --update ~/nixos";
     }
     // lib.optionalAttrs cfg.gui {
       emacs = "emacs -nw"; # emacs is desktop-only (shared/home/gui/emacs.nix)

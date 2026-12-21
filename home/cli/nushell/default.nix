@@ -37,6 +37,7 @@ in
         py = "python3";
         docker = "podman";
         update = "nh os switch /home/anastasia/nixos";
+        upgrade = "nh os switch --update /home/anastasia/nixos";
       }
       // lib.optionalAttrs cfg.gui {
         emacs = "emacs -nw"; # emacs is desktop-only (shared/home/gui/emacs.nix)

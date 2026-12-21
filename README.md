@@ -38,6 +38,9 @@
 # Daily rebuild & switch (alias for `nh os switch ~/nixos`)
 update
 
+# Update all flake inputs (system packages, Home Manager, etc.) and switch
+upgrade
+
 # Explicit host switch
 nh os switch ~/nixos -- -H <host>
 
