@@ -3,19 +3,63 @@ name: flake-check
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: Test snapshot synchronization
-        run: python3 -m unittest discover -s tests
-      - uses: DeterminateSystems/nix-installer-action@main
-      - name: Evaluate flake and both hosts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Python syntax
+        run: git ls-files -z '*.py' | xargs -0 -r python3 -m py_compile
+      - name: Check shell syntax and lint scripts
         run: |
-          nix flake check --no-build --print-build-logs
-          nix eval .#nixosConfigurations.nixos.config.system.build.toplevel.drvPath
-          nix eval .#nixosConfigurations.framework.config.system.build.toplevel.drvPath
-          nix build --dry-run .#nixosConfigurations.nixos.config.system.build.toplevel
-          nix build --dry-run .#nixosConfigurations.framework.config.system.build.toplevel
+          git ls-files -z '*.sh' | xargs -0 -r -n1 bash -n
+          git ls-files -z '*.sh' | xargs -0 -r shellcheck --severity=warning
+      - name: Run regression tests
+        run: python3 -m unittest discover -s tests -v
+
+  nix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Parse all tracked Nix files
+        run: git ls-files -z '*.nix' | xargs -0 -r -n1 nix-instantiate --parse > /dev/null
+      - name: Check flake outputs and locked inputs
+        run: nix flake check --no-update-lock-file --all-systems --no-build --show-trace --keep-going
+      - name: Lint workflows
+        run: nix shell --inputs-from . --no-update-lock-file nixpkgs#actionlint -c actionlint
+      - name: Test secret migration with disposable credentials
+        run: nix shell --inputs-from . --no-update-lock-file nixpkgs#sops nixpkgs#age -c bash tests/migrate-restic.sh
+      - name: Evaluate and dry-run every NixOS host
+        run: bash scripts/check-hosts.sh
+
+  # Keep the original required status and fail if either job was skipped.
+  check:
+    needs: [scripts, nix]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all checks to pass
+        run: |
+          test "${{ needs.scripts.result }}" = success
+          test "${{ needs.nix.result }}" = success
