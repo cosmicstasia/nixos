@@ -53,6 +53,10 @@
     # Screenshot annotation: Gradia.
     gradia
 
+    # Editors.
+    zed-editor
+    vscode
+
     # T3 Code desktop app + `t3` CLI.
     t3code
 
