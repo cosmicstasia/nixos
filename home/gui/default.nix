@@ -50,7 +50,7 @@
     nautilus
     loupe
     evince
-    libreoffice-fresh
+    libreoffice
 
     # Screenshot annotation: Gradia.
     gradia
