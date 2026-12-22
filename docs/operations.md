@@ -1,5 +1,32 @@
 # Operations & Troubleshooting
 
+## Deploying a host
+
+Use a writable Git checkout with Nix, Git and the NixOS system tools available. On a minimal installer, `nix-shell -p git` provides Git. Use a NixOS release compatible with the configured state version (26.11 for the Framework). On an existing installation, review the state version and ensure the configured desktop user `anastasia` has login credentials before switching.
+
+### Fresh installation
+
+1. Boot in UEFI mode. Prepare the disks separately and mount the target root at `/mnt`, all additional filesystems below it, and a FAT EFI system partition at `/mnt/boot`. The installer validates local device paths, filesystem types and configured Btrfs subvolumes.
+2. Use a checkout that will persist after reboot. The desktop aliases expect `/home/anastasia/nixos` on the installed system. For a new Framework with the default first-user UID, run these commands as the live image's regular user after mounting the target home filesystem.
+
+   ```sh
+   sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /mnt/home/anastasia
+   git clone https://github.com/cosmicstasia/nixos.git /mnt/home/anastasia/nixos
+   cd /mnt/home/anastasia/nixos
+   ./install.sh framework --install /mnt --dry-run
+   ./install.sh framework --install /mnt
+   ```
+
+3. Follow the root and desktop password prompts. Check ownership of the checkout if your installer and desktop UIDs differ. Reboot when ready.
+
+The `nixos` profile is specific to the Dell. It requires its recorded Btrfs layout and the original SSH host identity for SOPS. Restore the private key securely to `/mnt/etc/ssh/ssh_host_ed25519_key` before installing. The script checks that the key exists, not whether it decrypts the secrets. Keep private keys outside the checkout.
+
+### Hardware and repeat deployments
+
+Only files marked `# PLACEHOLDER` are generated automatically. The installer restores the placeholder after a preview, cancellation or preflight failure. Once confirmed, the generated file stays in the checkout even if activation fails. Review and commit it so subsequent deployments use the same hardware configuration. Existing machine-specific files are preserved. If a disk changes, regenerate and review the hardware file manually.
+
+For another machine, copy `hosts/_template` to `hosts/<name>`, register the host in `flake.nix`, and `git add` its directory before running `./install.sh <name>`. Choose a matching hardware profile and state version first. Use `--yes` to skip only the deployment confirmation. Password prompts still apply.
+
 ## Rebuilding & Cleanup
 
 ```sh

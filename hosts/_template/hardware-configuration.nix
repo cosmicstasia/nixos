@@ -1,4 +1,4 @@
-# Replace with the output of `nixos-generate-config --show-hardware-config`
+# PLACEHOLDER — Replace with the output of `nixos-generate-config --show-hardware-config`
 # on the target machine.
 { config, lib, pkgs, modulesPath, ... }:
 

@@ -32,6 +32,20 @@
 
 ---
 
+## Install or deploy
+
+Clone the repository into `~/nixos` on the target NixOS machine. Run the installer as your normal user from the checkout. It requests elevated access when needed.
+
+```sh
+./install.sh --list                  # show hosts exported by the locked flake
+./install.sh framework --dry-run     # check mounts and preview the build
+./install.sh framework               # confirm and switch now
+./install.sh                         # use the current short hostname
+./install.sh --boot                  # activate on next boot
+```
+
+For a **fresh install**, boot the NixOS installer, mount the target filesystems and EFI partition, then run `./install.sh framework --install /mnt`. See the [deployment guide](docs/operations.md#deploying-a-host) for disk layout, account and secret requirements. The script never partitions or formats disks.
+
 ## Quick Start
 
 ```sh

@@ -4,27 +4,20 @@ This host uses the `nixos-hardware` profile `framework-intel-core-ultra-series3`
 
 ## First Deployment
 
-1. Install NixOS on the laptop (or boot the installer).
-2. Clone this repository to `~/nixos`.
-3. Generate the real hardware config and replace the placeholder:
+For a fresh installation, follow the [mounted-target instructions](../../docs/operations.md#fresh-installation). On an existing NixOS system, clone this repository to `~/nixos` and run the following from the checkout.
 
-   ```sh
-   sudo nixos-generate-config --show-hardware-config > hosts/framework/hardware-configuration.nix
-   ```
+```sh
+./install.sh framework --dry-run
+./install.sh framework
+```
 
-4. Build and switch:
+The installer replaces the placeholder with the machine's generated hardware configuration after confirmation. Review and commit the generated file. Use NixOS 26.11 or newer for a fresh installation.
 
-   ```sh
-   nh os switch ~/nixos -- -H framework
-   # or: sudo nixos-rebuild switch --flake ~/nixos#framework
-   ```
+## Optional post-install setup
 
-   Since `system.stateVersion` is `26.11`, a fresh install should be on NixOS 26.11 or newer.
-
-5. Optional post-install setup:
-   - Run `herdr-sync-plugins` to install Herdr plugins on demand.
-   - Run `gcalcli init` (or add this host's age key to `.sops.yaml` to reuse encrypted secrets).
-   - Run `superwhisper settings` to configure Cloud or Offline dictation.
+- Run `herdr-sync-plugins` to install Herdr plugins on demand.
+- Run `gcalcli init` (or add this host's age key to `.sops.yaml` to reuse encrypted secrets).
+- Run `superwhisper settings` to configure Cloud or Offline dictation.
 
 ## Notes
 
