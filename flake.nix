@@ -28,9 +28,15 @@
       url = "github:superultrainc/pods";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Claude Code updated hourly (nixpkgs lags by days/weeks).
+    # Bump with `nix flake update claude-code`.
+    claude-code = {
+      url = "github:sadjow/claude-code-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, superwhisper, pods, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, superwhisper, pods, claude-code, ... }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
@@ -47,6 +53,9 @@
             ./modules/nixos/workstation.nix
             ./hosts/${hostName}
             {
+              # pkgs.claude-code (system + Home Manager via useGlobalPkgs).
+              nixpkgs.overlays = [ claude-code.overlays.default ];
+
               home-manager = {
                 # Share the system nixpkgs + daemon build/download settings
                 # so Home Manager switches don't rebuild or re-fetch deps.
