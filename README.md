@@ -81,7 +81,7 @@ Home Manager is integrated into the NixOS configuration (`useGlobalPkgs = true`)
 │   ├── options.nix            # Shared dotfiles.* options
 │   ├── cli/                   # Headless tools: zsh, nushell, git, ssh, tmux, nvim, yazi, herdr, agents
 │   └── gui/                   # Hyprland Lua, Quickshell (main + lock), theme engine, GUI apps
-├── pkgs/                      # Local packages (hermes-desktop, lock-screen, restic-tray, ...)
+├── pkgs/                      # Local packages (hermes-desktop, artcraft-launcher, lock-screen, restic-tray, ...)
 ├── secrets/                   # sops-encrypted secrets (nixos.yaml, gcalcli-oauth.bin)
 ├── scripts/                   # Secret migration & sync helpers
 ├── themes/                    # 19 theme palettes (colors.toml, btop.theme, neovim.lua)

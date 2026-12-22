@@ -238,6 +238,13 @@ in
   # Hosts with a dGPU can override programs.steam.package in their host module.
   programs.steam.enable = true;
 
+  # Run AppImages directly (double-click, ./App.AppImage). ArtCraft Launcher
+  # installs the Craft apps as AppImages in ~/Applications.
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
+  };
+
   # Audio.
   services.pipewire = {
     enable = true;

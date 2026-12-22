@@ -72,5 +72,6 @@
 
     # Hermes Desktop (prebuilt AppImage).
     (callPackage ../../pkgs/hermes-desktop.nix { })
+    (callPackage ../../pkgs/artcraft-launcher.nix { })
   ];
 }
