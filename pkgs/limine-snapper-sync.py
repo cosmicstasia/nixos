@@ -83,8 +83,6 @@ def load_snapshots(args, gens):
     snapshots = []
     snapshots_dir = Path(args.snapshots_dir)
     kernels_dir = Path(args.limine_dir) / "kernels"
-    if not snapshots_dir.is_dir():
-        return snapshots
     for entry in sorted(snapshots_dir.iterdir(), key=lambda p: p.name):
         if not entry.is_dir() or not entry.name.isdigit():
             continue
@@ -191,12 +189,43 @@ def current_root_subvol():
     return None
 
 
-def btrfs(*cmd, check=True):
+def btrfs(*cmd):
     full = ["btrfs", *cmd]
-    proc = subprocess.run(full, text=True, capture_output=True)
-    if check and proc.returncode != 0:
+    proc = subprocess.run(full, text=True, capture_output=True, env={**os.environ, "LC_ALL": "C"})
+    if proc.returncode != 0:
         raise RuntimeError(f"{' '.join(full)} failed: {proc.stderr.strip()}")
     return proc
+
+
+def clone_revision(path):
+    """Identify a specific subvolume and its last modifying transaction."""
+    result = btrfs("subvolume", "show", str(path))
+    fields = dict(line.strip().split(":", 1) for line in result.stdout.splitlines() if ":" in line)
+    uuid = fields.get("UUID", "").strip()
+    generation = fields.get("Generation", "").strip()
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", uuid) or not generation.isdigit():
+        raise RuntimeError(f"Unable to identify clone revision for {path}")
+    return f"{uuid} {generation}\n"
+
+
+def prune_clones(top, wanted, current_subvol):
+    candidates = []
+    for child in top.iterdir():
+        if not child.name.isdigit() or not child.is_dir() or child.is_symlink():
+            continue
+        if int(child.name) in wanted or current_subvol == f"{CLONE_SUBVOL}/{child.name}":
+            continue
+        baseline = top / f".{child.name}.revision"
+        # Legacy clones may contain recovery work. Never infer a baseline.
+        if baseline.is_file():
+            candidates.append((child, baseline))
+    if candidates:
+        btrfs("filesystem", "sync", str(top))
+    for child, baseline in candidates:
+        if baseline.read_text() != clone_revision(child):
+            continue
+        btrfs("subvolume", "delete", str(child))
+        baseline.unlink()
 
 
 def manage_clones(args, snapshots):
@@ -218,16 +247,8 @@ def manage_clones(args, snapshots):
         if not top.exists():
             btrfs("subvolume", "create", str(top))
         snapshot_subvol = args.snapshot_subvol.strip("/")
-        wanted = {s["num"] for s in snapshots}
-        for child in list(top.iterdir()):
-            if not child.is_dir() or not child.name.isdigit():
-                continue
-            sid = int(child.name)
-            if sid in wanted:
-                continue
-            if current_subvol == f"{CLONE_SUBVOL}/{sid}":
-                continue
-            btrfs("subvolume", "delete", str(child), check=False)
+        prune_clones(top, {s["num"] for s in snapshots}, current_subvol)
+        created = []
         for snap in snapshots:
             sid = snap["num"]
             clone = top / str(sid)
@@ -236,9 +257,15 @@ def manage_clones(args, snapshots):
                 if not source.exists():
                     continue
                 btrfs("subvolume", "snapshot", str(source), str(clone))
+                created.append(clone)
             clone_subvol = f"{CLONE_SUBVOL}/{sid}"
             patch_fstab(clone, clone_subvol)
             mappings[sid] = clone_subvol
+        if created:
+            # Commit the fstab patch before recording the initial generation.
+            btrfs("filesystem", "sync", str(top))
+            for clone in created:
+                (top / f".{clone.name}.revision").write_text(clone_revision(clone))
         return mappings
     finally:
         if mounted:
@@ -354,10 +381,8 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
-    gens = load_generations(args.profiles_dir)
-    snapshots = load_snapshots(args, gens)
-
     if args.dry_run:
+        snapshots = load_snapshots(args, load_generations(args.profiles_dir))
         mappings = {s["num"]: f"{CLONE_SUBVOL}/{s['num']}" for s in snapshots}
         print(render_entries(args, snapshots, mappings))
         return 0
@@ -366,13 +391,13 @@ def main(argv=None):
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with open(lock_path, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        mappings = manage_clones(args, snapshots)
-        block = render_entries(args, snapshots, mappings)
         config_path = Path(args.limine_config)
         if not config_path.exists():
             print(f"limine config not found: {config_path}", file=sys.stderr)
             return 1
-        update_config(config_path, block)
+        snapshots = load_snapshots(args, load_generations(args.profiles_dir))
+        mappings = manage_clones(args, snapshots)
+        update_config(config_path, render_entries(args, snapshots, mappings))
     return 0
 
 

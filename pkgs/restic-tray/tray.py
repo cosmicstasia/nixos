@@ -18,7 +18,7 @@ from gi.repository import AppIndicator3, GLib, Gtk
 
 SERVICE = "restic-backups-daily.service"
 MOUNT_UNIT = "restic-mount.service"
-MOUNT_PATH = "/run/restic-mount/snapshots"
+MOUNT_PATH = "/run/restic-mount/repository/snapshots"
 CTL = "/run/current-system/sw/bin/restic-backup-ctl"
 
 state = {

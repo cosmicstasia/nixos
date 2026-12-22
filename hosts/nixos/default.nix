@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ lib, pkgs, user, ... }:
 let
   resticBackupCtl = pkgs.callPackage ../../pkgs/restic-backup-ctl.nix { };
   liminePrimary = pkgs.callPackage ../../pkgs/limine-set-primary.nix { };
@@ -156,6 +156,8 @@ in
 
   # On-demand read-only FUSE mount of snapshots for restoring files from the
   # tray. Started/stopped via restic-backup-ctl (scoped polkit rule below).
+  # FUSE covers the mountpoint's permissions, so restrict its parent.
+  users.groups.restic-restore.members = [ user.name ];
   systemd.services.restic-mount = {
     description = "Mount Restic snapshots for restore";
     after = [ "network-online.target" ];
@@ -168,9 +170,11 @@ in
     serviceConfig = {
       Type = "simple";
       EnvironmentFile = "/run/secrets/restic_environment";
-      ExecStart = "${pkgs.restic}/bin/restic mount /run/restic-mount --allow-other --no-default-permissions --no-lock";
+      Group = "restic-restore";
+      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p /run/restic-mount/repository";
+      ExecStart = "${pkgs.restic}/bin/restic mount /run/restic-mount/repository --allow-other --no-lock";
       RuntimeDirectory = "restic-mount";
-      RuntimeDirectoryMode = "0755";
+      RuntimeDirectoryMode = "0750";
     };
   };
 

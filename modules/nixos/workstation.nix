@@ -352,5 +352,4 @@ in
       extraArgs = "--keep-since 14d --keep 5";
     };
   };
-  nix.gc.automatic = lib.mkForce false;
 }

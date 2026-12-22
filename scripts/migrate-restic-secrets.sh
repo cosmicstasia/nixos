@@ -13,17 +13,17 @@ fi
 command -v sops >/dev/null || { echo "sops not found in PATH (run 'update' first)" >&2; exit 1; }
 
 umask 077
-tmp="secrets/.plain.$$.yaml"
+tmp=$(mktemp secrets/.encrypted.XXXXXXXX)
 trap 'rm -f "$tmp"' EXIT
 
 {
   echo "restic_password: |"
-  sudo cat /etc/restic/password | sed 's/^/  /'
+  sudo cat /etc/restic/password | awk '{print "  " $0}' || exit 1
   echo "restic_environment: |"
-  sudo cat /etc/restic/env | sed 's/^/  /'
-} > "$tmp"
-
-sops --encrypt --in-place "$tmp"
+  sudo cat /etc/restic/env | awk '{print "  " $0}' || exit 1
+} | sops --encrypt --input-type yaml --output-type yaml \
+  --filename-override secrets/nixos.yaml /dev/stdin > "$tmp"
+test -s "$tmp"
 mv "$tmp" secrets/nixos.yaml
 chmod 644 secrets/nixos.yaml
 trap - EXIT

@@ -18,10 +18,13 @@ sudo nh clean all --keep-since 14d --keep 5   # prune old generations & GC
 - **Bootable Limine entries:** `limine-snapper-sync` populates `/+Snapshots` in Limine with writable COW clones (`@limine-snapshot-boot/<id>`) paired with the matching kernel/initrd.
 
 ```sh
+journalctl -t limine-snapper-sync  # switch-time recovery warnings
 sudo snapper -c root list
 sudo snapper -c home list
 sudo limine-snapper-sync            # manually refresh boot menu entries
 ```
+
+When a menu entry expires, sync removes its clone only if the Btrfs UUID and generation still match the values recorded just after creation. Modified clones and older clones without a revision record remain under `@limine-snapshot-boot` and can consume space. Review them manually before deleting them.
 
 For a full system rollback, prefer choosing an older NixOS generation in Limine or running `sudo nixos-rebuild switch --rollback`. Use `/+Snapshots` for inspecting or recovering individual files.
 
@@ -32,7 +35,7 @@ Nightly backups run at ~02:00 to `s3:https://s3.brookmimir.com/dell-xps-nixos-ba
 - Retention: `7 daily / 4 weekly / 3 monthly`, `10%` read check.
 - `restic-wait-network` waits up to 60s for S3 reachability before pre-start so boot-time catch-up runs don't fail before Wi-Fi connects.
 - Failed backups trigger a desktop notification via `restic-backup-notify.service`.
-- Use the **Restic tray icon** (or `restic-backup-ctl {backup-now|mount|unmount}`) to run backups on demand or browse snapshots at `/run/restic-mount/snapshots`. Both actions are allowed without a prompt via a scoped Polkit rule.
+- Use the **Restic tray icon** (or `restic-backup-ctl {backup-now|mount|unmount}`) to run backups on demand or browse snapshots at `/run/restic-mount/repository/snapshots`. A scoped Polkit rule allows both actions without a prompt. The parent directory requires membership in `restic-restore`. Start a fresh login session after the first switch to pick up this group. Original file permissions apply, so restoring root-only files requires elevated privileges.
 
 ```sh
 journalctl -u restic-backups-daily.service -n 80

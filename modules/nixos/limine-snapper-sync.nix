@@ -32,6 +32,13 @@ let
   limineMountPoint = config.boot.loader.efi.efiSysMountPoint;
   limineDir = "${limineMountPoint}/limine";
   limineConfig = "${limineDir}/limine.conf";
+  syncOnSwitch = ''
+    if ! ${script}/bin/limine-snapper-sync; then
+      warning="Limine snapshot sync failed. Recovery entries may be stale. Run limine-snapper-sync as root to retry."
+      echo "warning: $warning" >&2
+      ${pkgs.util-linux}/bin/logger -p daemon.warning -t limine-snapper-sync -- "$warning" || echo "Could not log warning to journal" >&2
+    fi
+  '';
   script = pkgs.callPackage ../../pkgs/limine-snapper-sync.nix {
     inherit
       limineDir
@@ -76,12 +83,8 @@ in
         '';
 
         # Refresh the snapshot menu right after Limine rewrites limine.conf.
-        boot.loader.limine.extraInstallCommands = lib.mkAfter ''
-          ${script}/bin/limine-snapper-sync || true
-        '';
-        system.activationScripts.limineSnapperSync = lib.mkAfter ''
-          ${script}/bin/limine-snapper-sync || true
-        '';
+        boot.loader.limine.extraInstallCommands = lib.mkAfter syncOnSwitch;
+        system.activationScripts.limineSnapperSync = lib.mkAfter syncOnSwitch;
 
         environment.systemPackages = [ script ];
 
