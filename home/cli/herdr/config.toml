@@ -1,6 +1,6 @@
 onboarding = false
 
-# Match the Catppuccin Mocha styling used by tmux.
+# Catppuccin Mocha defaults; the theme engine replaces every colour below.
 [theme]
 name = "catppuccin"
 

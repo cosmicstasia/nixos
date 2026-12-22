@@ -1,6 +1,6 @@
 # Runtime theme engine. `theme <name>` switches the palette for
-# GNOME/GTK/Qt, Ghostty, kitty, tmux, Neovim, btop, Starship, yazi, bat, Emacs
-# and the GNOME wallpaper without a rebuild.
+# GNOME/GTK/Qt, Ghostty, kitty, tmux, herdr, OpenCode, Neovim, btop, Starship,
+# yazi, bat, Emacs and the wallpaper without a rebuild.
 { config, lib, pkgs, ... }:
 let
   root = ../../themes;
@@ -86,6 +86,7 @@ let
       pkgs.glib
       pkgs.procps
       pkgs.tmux
+      pkgs.herdr
       pkgs.bat
       pkgs.swaybg
       pkgs.hyprland
@@ -112,7 +113,7 @@ in
   # Seed/refresh the runtime theme files after Home Manager writes the config
   # and dconf settings (runs after dconfSettings so it wins on color-scheme /
   # icon-theme, and then restores the user's last chosen theme).
-  home.activation.themeInit = lib.hm.dag.entryAfter [ "writeBoundary" "dconfSettings" ] ''
+  home.activation.themeInit = lib.hm.dag.entryAfter [ "linkGeneration" "dconfSettings" ] ''
     run ${theme}/bin/theme --init --quiet || true
   '';
 

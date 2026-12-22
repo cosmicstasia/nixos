@@ -41,7 +41,7 @@ selection="$({
       --pointer='▶' \
       --header='Search Herdr workspaces · Enter to switch · Esc to close' \
       --border=rounded \
-      --color='bg+:#313244,bg:#1e1e2e,spinner:#f5e0dc,hl:#f38ba8,fg:#cdd6f4,header:#a6adc8,info:#cba6f7,pointer:#f5e0dc,marker:#b4befe,fg+:#cdd6f4,prompt:#cba6f7,hl+:#f38ba8'
+      --color='fg:-1,bg:-1,fg+:-1:bold,bg+:-1,hl:1,hl+:1,header:-1:dim,info:5,prompt:5,pointer:4,marker:4,spinner:4'
 } )" || exit 0
 
 workspace_id="${selection%%$'\t'*}"

@@ -54,10 +54,12 @@ in
   home.packages = [ herdrSyncPlugins ];
 
   xdg.configFile = {
-    # Colours follow the theme engine (identity under Catppuccin Mocha).
-    "herdr/config.toml".text = config.lib.dotfiles.recolor (fixShell (builtins.readFile ./config.toml));
+    # On desktops this is only a template: `theme` renders config.toml from it
+    # with the active palette. Headless hosts have no theme engine.
+    ${if cfg.gui then "herdr/config.base.toml" else "herdr/config.toml"}.text =
+      config.lib.dotfiles.recolor (fixShell (builtins.readFile ./config.toml));
     "herdr/herdr-sesh.sh" = {
-      text = config.lib.dotfiles.recolor (builtins.readFile ./herdr-sesh.sh);
+      source = ./herdr-sesh.sh;
       executable = true;
     };
     # Link individual files so ~/.config/herdr/plugins/config stays writable
