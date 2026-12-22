@@ -1,6 +1,6 @@
 # Runtime theme engine. `theme <name>` switches the palette for
-# GNOME/GTK/Qt, Ghostty, kitty, tmux, herdr, OpenCode, Neovim, btop, Starship,
-# yazi, bat, Emacs and the wallpaper without a rebuild.
+# GNOME/GTK/Qt, Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code,
+# btop, Starship, yazi, bat, Emacs and the wallpaper without a rebuild.
 { config, lib, pkgs, ... }:
 let
   root = ../../themes;

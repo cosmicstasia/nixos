@@ -7,6 +7,8 @@
     ./ghostty.nix
     ./rex.nix
     ./emacs.nix
+    ./zed.nix
+    ./vscode.nix
     ./session.nix
     ./hyprland.nix
     ./desktop-shell.nix
@@ -52,10 +54,6 @@
 
     # Screenshot annotation: Gradia.
     gradia
-
-    # Editors.
-    zed-editor
-    vscode
 
     # T3 Code desktop app + `t3` CLI.
     t3code

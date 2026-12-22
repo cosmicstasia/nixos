@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runtime theme switcher: one palette drives GNOME/GTK, Qt (via GTK),
-Ghostty, kitty, tmux, herdr, OpenCode, Neovim, btop, Starship, yazi, bat,
-Emacs and the wallpaper."""
+Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code, btop, Starship,
+yazi, bat, Emacs and the wallpaper."""
 import json
 import os
 import re
@@ -113,6 +113,12 @@ def write(path, text):
     tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
     tmp.write_text(text)
     os.replace(tmp, path)
+
+
+def write_in_place(path, text):
+    """For files watched through a symlink, which lose track on a rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
 
 
 def contrast_fg(color):
@@ -690,6 +696,393 @@ def reload_opencode():
             continue
 
 
+ANSI_NAMES = ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
+
+
+def zed_theme(c, pal):
+    """Zed theme family; both appearances carry the active palette."""
+    bg, fg, accent = pal["base00"], pal["base05"], c["accent"]
+    surface, border, faint, muted = (pal[k] for k in ("base01", "base02", "base03", "base04"))
+    panel = mix_hex(bg, fg, 0.04)
+    red, green, yellow = c["color1"], c["color2"], c["color3"]
+    blue, purple, cyan = c["color4"], c["color5"], c["color6"]
+    style = {
+        "border": border,
+        "border.variant": surface,
+        "border.focused": accent,
+        "border.selected": accent,
+        "border.transparent": "#00000000",
+        "border.disabled": surface,
+        "background": bg,
+        "surface.background": panel,
+        "elevated_surface.background": panel,
+        "drop_target.background": accent + "40",
+        "text": fg,
+        "text.muted": muted,
+        "text.placeholder": faint,
+        "text.disabled": faint,
+        "text.accent": accent,
+        "icon": fg,
+        "icon.muted": muted,
+        "icon.placeholder": faint,
+        "icon.disabled": faint,
+        "icon.accent": accent,
+        "status_bar.background": bg,
+        "title_bar.background": bg,
+        "title_bar.inactive_background": bg,
+        "toolbar.background": bg,
+        "tab_bar.background": panel,
+        "tab.active_background": bg,
+        "tab.inactive_background": panel,
+        "panel.background": panel,
+        "panel.focused_border": accent,
+        "search.match_background": yellow + "55",
+        "search.active_match_background": accent + "66",
+        "scrollbar.thumb.background": faint + "66",
+        "scrollbar.thumb.hover_background": faint,
+        "scrollbar.thumb.border": "#00000000",
+        "scrollbar.track.background": "#00000000",
+        "scrollbar.track.border": "#00000000",
+        "editor.background": bg,
+        "editor.foreground": fg,
+        "editor.gutter.background": bg,
+        "editor.subheader.background": panel,
+        "editor.active_line.background": panel,
+        "editor.highlighted_line.background": surface,
+        "editor.line_number": faint,
+        "editor.active_line_number": accent,
+        "editor.hover_line_number": fg,
+        "editor.invisible": border,
+        "editor.wrap_guide": surface,
+        "editor.active_wrap_guide": border,
+        "editor.document_highlight.read_background": accent + "26",
+        "editor.document_highlight.write_background": accent + "40",
+        "terminal.background": bg,
+        "terminal.foreground": fg,
+        "terminal.bright_foreground": pal["base07"],
+        "terminal.dim_foreground": muted,
+        "link_text.hover": accent,
+        "version_control.added": green,
+        "version_control.modified": yellow,
+        "version_control.deleted": red,
+        "version_control.word_added": green + "40",
+        "version_control.word_deleted": red + "40",
+    }
+    for kind, idle in (("element", surface), ("ghost_element", "#00000000")):
+        style[f"{kind}.background"] = idle
+        style[f"{kind}.hover"] = border if kind == "element" else surface
+        style[f"{kind}.active"] = border
+        style[f"{kind}.selected"] = border
+        style[f"{kind}.disabled"] = idle
+    for i, name in enumerate(ANSI_NAMES):
+        style[f"terminal.ansi.{name}"] = c[f"color{i}"]
+        style[f"terminal.ansi.bright_{name}"] = c[f"color{i + 8}"]
+        style[f"terminal.ansi.dim_{name}"] = mix_hex(c[f"color{i}"], bg, 0.3)
+    statuses = {
+        "conflict": purple,
+        "created": green,
+        "deleted": red,
+        "error": red,
+        "hidden": faint,
+        "hint": muted,
+        "ignored": faint,
+        "info": blue,
+        "modified": yellow,
+        "predictive": faint,
+        "renamed": blue,
+        "success": green,
+        "unreachable": faint,
+        "warning": yellow,
+    }
+    for name, color in statuses.items():
+        style[name] = color
+        style[f"{name}.background"] = mix_hex(bg, color, 0.12)
+        style[f"{name}.border"] = mix_hex(bg, color, 0.35)
+    style["players"] = [
+        {"cursor": p, "background": p, "selection": p + "40"}
+        for p in (accent, purple, cyan, green, yellow, red, blue, c["color9"])
+    ]
+    syntax = {
+        "comment": faint,
+        "comment.doc": muted,
+        "string": green,
+        "string.escape": cyan,
+        "string.regex": cyan,
+        "string.special": cyan,
+        "string.special.symbol": green,
+        "text.literal": green,
+        "number": yellow,
+        "boolean": purple,
+        "constant": purple,
+        "keyword": purple,
+        "preproc": purple,
+        "function": blue,
+        "constructor": blue,
+        "type": yellow,
+        "enum": yellow,
+        "variant": yellow,
+        "namespace": yellow,
+        "attribute": cyan,
+        "property": cyan,
+        "label": cyan,
+        "tag": purple,
+        "selector": purple,
+        "selector.pseudo": cyan,
+        "operator": cyan,
+        "punctuation": muted,
+        "punctuation.special": cyan,
+        "variable": fg,
+        "variable.parameter": c["color9"],
+        "variable.special": red,
+        "embedded": fg,
+        "primary": fg,
+        "hint": muted,
+        "predictive": faint,
+        "title": accent,
+        "emphasis": yellow,
+        "emphasis.strong": purple,
+        "link_text": blue,
+        "link_uri": cyan,
+        "diff.plus": green,
+        "diff.minus": red,
+    }
+    style["syntax"] = {k: {"color": v} for k, v in syntax.items()}
+    style["syntax"]["comment"]["font_style"] = "italic"
+    style["syntax"]["emphasis"]["font_style"] = "italic"
+    for k in ("title", "emphasis.strong"):
+        style["syntax"][k]["font_weight"] = 700
+    doc = {
+        "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
+        "name": "Desktop",
+        "author": "theme engine",
+        "themes": [
+            {"name": "Desktop Dark", "appearance": "dark", "style": style},
+            {"name": "Desktop Light", "appearance": "light", "style": style},
+        ],
+    }
+    return json.dumps(doc, indent=2) + "\n"
+
+
+def vscode_theme(c, pal):
+    """VS Code colour theme, used by the local extension in vscode.nix."""
+    bg, fg, accent = pal["base00"], pal["base05"], c["accent"]
+    surface, border, faint, muted = (pal[k] for k in ("base01", "base02", "base03", "base04"))
+    panel = mix_hex(bg, fg, 0.04)
+    on_accent = contrast_fg(accent)
+    red, green, yellow = c["color1"], c["color2"], c["color3"]
+    blue, purple, cyan = c["color4"], c["color5"], c["color6"]
+    colors = {
+        "foreground": fg,
+        "descriptionForeground": muted,
+        "disabledForeground": faint,
+        "errorForeground": red,
+        "icon.foreground": muted,
+        "focusBorder": accent,
+        "widget.border": border,
+        "selection.background": accent + "55",
+        "textLink.foreground": accent,
+        "textLink.activeForeground": accent,
+        "textBlockQuote.background": panel,
+        "textCodeBlock.background": surface,
+        "textPreformat.foreground": green,
+        "button.background": accent,
+        "button.foreground": on_accent,
+        "button.hoverBackground": mix_hex(accent, fg, 0.15),
+        "button.secondaryBackground": border,
+        "button.secondaryForeground": fg,
+        "badge.background": accent,
+        "badge.foreground": on_accent,
+        "progressBar.background": accent,
+        "checkbox.background": surface,
+        "checkbox.border": border,
+        "dropdown.background": surface,
+        "dropdown.border": border,
+        "input.background": surface,
+        "input.border": border,
+        "input.foreground": fg,
+        "input.placeholderForeground": faint,
+        "inputOption.activeBackground": accent + "40",
+        "inputOption.activeBorder": accent,
+        "scrollbarSlider.background": faint + "40",
+        "scrollbarSlider.hoverBackground": faint + "80",
+        "scrollbarSlider.activeBackground": faint + "a0",
+        "list.activeSelectionBackground": border,
+        "list.activeSelectionForeground": fg,
+        "list.inactiveSelectionBackground": surface,
+        "list.hoverBackground": surface,
+        "list.focusOutline": accent,
+        "list.highlightForeground": accent,
+        "list.errorForeground": red,
+        "list.warningForeground": yellow,
+        "tree.indentGuidesStroke": border,
+        "activityBar.background": bg,
+        "activityBar.foreground": fg,
+        "activityBar.inactiveForeground": faint,
+        "activityBar.activeBorder": accent,
+        "activityBar.border": surface,
+        "activityBarBadge.background": accent,
+        "activityBarBadge.foreground": on_accent,
+        "sideBar.background": panel,
+        "sideBar.foreground": fg,
+        "sideBar.border": surface,
+        "sideBarTitle.foreground": fg,
+        "sideBarSectionHeader.background": panel,
+        "sideBarSectionHeader.border": surface,
+        "titleBar.activeBackground": bg,
+        "titleBar.activeForeground": fg,
+        "titleBar.inactiveBackground": bg,
+        "titleBar.inactiveForeground": faint,
+        "titleBar.border": surface,
+        "commandCenter.background": surface,
+        "commandCenter.border": border,
+        "statusBar.background": bg,
+        "statusBar.foreground": muted,
+        "statusBar.border": surface,
+        "statusBar.noFolderBackground": bg,
+        "statusBar.debuggingBackground": yellow,
+        "statusBar.debuggingForeground": contrast_fg(yellow),
+        "statusBarItem.remoteBackground": accent,
+        "statusBarItem.remoteForeground": on_accent,
+        "editorGroup.border": border,
+        "editorGroupHeader.tabsBackground": panel,
+        "editorGroupHeader.tabsBorder": surface,
+        "tab.activeBackground": bg,
+        "tab.activeForeground": fg,
+        "tab.activeBorderTop": accent,
+        "tab.inactiveBackground": panel,
+        "tab.inactiveForeground": muted,
+        "tab.hoverBackground": surface,
+        "tab.border": surface,
+        "breadcrumb.background": bg,
+        "breadcrumb.foreground": muted,
+        "breadcrumb.focusForeground": fg,
+        "editor.background": bg,
+        "editor.foreground": fg,
+        "editorCursor.foreground": c.get("cursor", fg),
+        "editorLineNumber.foreground": faint,
+        "editorLineNumber.activeForeground": accent,
+        "editor.lineHighlightBackground": panel,
+        "editor.selectionBackground": accent + "40",
+        "editor.selectionHighlightBackground": accent + "26",
+        "editor.wordHighlightBackground": accent + "26",
+        "editor.wordHighlightStrongBackground": accent + "40",
+        "editor.findMatchBackground": yellow + "80",
+        "editor.findMatchHighlightBackground": yellow + "40",
+        "editorBracketMatch.background": accent + "26",
+        "editorBracketMatch.border": accent,
+        "editorIndentGuide.background1": surface,
+        "editorIndentGuide.activeBackground1": faint,
+        "editorWhitespace.foreground": border,
+        "editorRuler.foreground": surface,
+        "editorCodeLens.foreground": faint,
+        "editorInlayHint.background": surface,
+        "editorInlayHint.foreground": muted,
+        "editorGhostText.foreground": faint,
+        "editorLink.activeForeground": accent,
+        "editorError.foreground": red,
+        "editorWarning.foreground": yellow,
+        "editorInfo.foreground": blue,
+        "editorHint.foreground": cyan,
+        "editorGutter.addedBackground": green,
+        "editorGutter.modifiedBackground": yellow,
+        "editorGutter.deletedBackground": red,
+        "editorBracketHighlight.foreground1": blue,
+        "editorBracketHighlight.foreground2": purple,
+        "editorBracketHighlight.foreground3": cyan,
+        "editorWidget.background": panel,
+        "editorWidget.border": border,
+        "editorSuggestWidget.background": panel,
+        "editorSuggestWidget.border": border,
+        "editorSuggestWidget.selectedBackground": border,
+        "editorHoverWidget.background": panel,
+        "editorHoverWidget.border": border,
+        "editorStickyScroll.background": panel,
+        "peekView.border": accent,
+        "peekViewEditor.background": panel,
+        "peekViewResult.background": panel,
+        "peekViewTitle.background": surface,
+        "diffEditor.insertedTextBackground": green + "26",
+        "diffEditor.removedTextBackground": red + "26",
+        "diffEditor.insertedLineBackground": green + "1a",
+        "diffEditor.removedLineBackground": red + "1a",
+        "gitDecoration.addedResourceForeground": green,
+        "gitDecoration.untrackedResourceForeground": green,
+        "gitDecoration.modifiedResourceForeground": yellow,
+        "gitDecoration.deletedResourceForeground": red,
+        "gitDecoration.ignoredResourceForeground": faint,
+        "gitDecoration.conflictingResourceForeground": purple,
+        "panel.background": bg,
+        "panel.border": border,
+        "panelTitle.activeForeground": fg,
+        "panelTitle.activeBorder": accent,
+        "panelTitle.inactiveForeground": muted,
+        "terminal.background": bg,
+        "terminal.foreground": fg,
+        "terminalCursor.foreground": c.get("cursor", fg),
+        "terminal.selectionBackground": accent + "40",
+        "menu.background": panel,
+        "menu.foreground": fg,
+        "menu.border": border,
+        "menu.selectionBackground": border,
+        "menu.separatorBackground": border,
+        "notifications.background": panel,
+        "notifications.border": border,
+        "notificationCenterHeader.background": surface,
+        "quickInput.background": panel,
+        "quickInput.foreground": fg,
+        "quickInputList.focusBackground": border,
+        "pickerGroup.border": border,
+        "pickerGroup.foreground": accent,
+        "keybindingLabel.background": surface,
+        "keybindingLabel.foreground": fg,
+        "keybindingLabel.border": border,
+    }
+    for i, name in enumerate(ANSI_NAMES):
+        colors[f"terminal.ansi{name.capitalize()}"] = c[f"color{i}"]
+        colors[f"terminal.ansiBright{name.capitalize()}"] = c[f"color{i + 8}"]
+
+    def token(scope, color, style=None):
+        settings = {"foreground": color}
+        if style:
+            settings["fontStyle"] = style
+        return {"scope": scope.split(", "), "settings": settings}
+
+    tokens = [
+        token("comment, punctuation.definition.comment", faint, "italic"),
+        token("string, punctuation.definition.string", green),
+        token("constant.character.escape, string.regexp", cyan),
+        token("constant.numeric", yellow),
+        token("constant.language, constant.other, constant.character", purple),
+        token("keyword, storage", purple),
+        token("keyword.operator, punctuation.accessor", cyan),
+        token("punctuation, meta.brace", muted),
+        token("entity.name.function, support.function, meta.function-call", blue),
+        token("entity.name.type, entity.name.class, entity.name.namespace, support.type, support.class", yellow),
+        token("entity.name.tag", purple),
+        token("entity.other.attribute-name, support.type.property-name, variable.other.property", cyan),
+        token("variable", fg),
+        token("variable.parameter", c["color9"]),
+        token("variable.language", red),
+        token("invalid", red),
+        token("markup.heading, entity.name.section", accent, "bold"),
+        token("markup.bold", purple, "bold"),
+        token("markup.italic", yellow, "italic"),
+        token("markup.inline.raw, markup.fenced_code", green),
+        token("markup.quote", muted, "italic"),
+        token("markup.underline.link", blue),
+        token("markup.inserted", green),
+        token("markup.deleted", red),
+        token("markup.changed", yellow),
+    ]
+    doc = {
+        "name": "Desktop",
+        "semanticHighlighting": True,
+        "colors": colors,
+        "tokenColors": tokens,
+    }
+    return json.dumps(doc, indent=2) + "\n"
+
+
 def hyprctl_reload():
     """Reload the active Hyprland instance even when HYPRLAND_INSTANCE_SIGNATURE is stale."""
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
@@ -879,6 +1272,10 @@ def apply_theme(
     # OpenCode TUI
     write(XDG_CONFIG / "opencode" / "themes" / "desktop.json", opencode_theme(c, pal))
     select_opencode_theme()
+
+    # Zed and VS Code watch these files and repaint live.
+    write(XDG_CONFIG / "zed" / "themes" / "desktop.json", zed_theme(c, pal))
+    write_in_place(XDG_CONFIG / "vscode-theme" / "desktop.json", vscode_theme(c, pal))
 
     # Neovim (read by lua/plugins/colorscheme.lua): use the theme's dedicated
     # colorscheme plugin spec when it has one, else fall back to mini.base16.

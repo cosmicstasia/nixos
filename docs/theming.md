@@ -29,6 +29,8 @@ You can also switch themes visually via **`SUPER+Ctrl+T`** (theme picker shows w
 | tmux | `~/.config/tmux/{theme.conf,themes/dotfiles.tmuxtheme}` | Yes (`tmux source-file`) |
 | herdr | `~/.config/herdr/config.toml` (rendered from `config.base.toml`) | Yes (`herdr server reload-config`) |
 | OpenCode | `~/.config/opencode/themes/desktop.json`, `theme.name` in `cli.json` | Yes (`SIGUSR2` to open TUIs) |
+| Zed | `~/.config/zed/themes/desktop.json` | Yes (watches the file) |
+| VS Code | `~/.config/vscode-theme/desktop.json` (via the local extension in `home/gui/vscode.nix`) | Yes (`_watch`) |
 | Emacs | `~/.config/emacs/{desktop-palette.el,current-theme}` | Yes (via `emacsclient`) |
 | GTK3 / GTK4 / libadwaita / Qt | `~/.config/gtk-{3.0,4.0}/gtk*.css` + `gsettings` | New windows / apps |
 | Neovim | `~/.config/nvim/dotfiles-theme.lua` | New instances |
