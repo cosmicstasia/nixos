@@ -192,14 +192,24 @@ in
     });
   '';
 
-  # Portals for Hyprland: screenshots/screen sharing + GTK file pickers.
+  # Portals for Hyprland: screenshots/screen sharing, Strata for Open/Save
+  # dialogs (GTK as the fallback) and GTK for the rest.
   xdg.portal = {
     enable = true;
-    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
-    config.common.default = [
-      "hyprland"
-      "gtk"
+    extraPortals = [
+      pkgs.xdg-desktop-portal-gtk
+      pkgs.strata.fileChooserPortal
     ];
+    config.common = {
+      default = [
+        "hyprland"
+        "gtk"
+      ];
+      "org.freedesktop.impl.portal.FileChooser" = [
+        "strata"
+        "gtk"
+      ];
+    };
   };
 
   # Electron/Chromium apps run as native Wayland clients.
@@ -344,7 +354,7 @@ in
     fastfetch
     dconf-editor
     opencode
-    firefox
+    (firefox.override { extraPolicies = import ../../home/gui/firefox-policies.nix; })
     btrfs-progs
     efibootmgr
     nushell

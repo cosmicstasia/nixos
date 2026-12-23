@@ -59,7 +59,7 @@
     t3code
 
     # Zen Browser (from the zen-browser flake input).
-    zenBrowser
+    (zenBrowser.override { extraPolicies = import ./firefox-policies.nix; })
 
     # Weather app.
     mousam

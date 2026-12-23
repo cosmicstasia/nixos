@@ -48,6 +48,11 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 - **`SUPER+Escape`** (or idle timeout: 5m lock / 6m display off / 30m suspend) opens the Quickshell lock screen with 12-hour US clock, animated wallpaper wash, pulsing fingerprint scanner, and password fallback.
 - **Greeter** (`modules/nixos/greeter/shell.qml`) skips clunky dropdowns: defaults to `anastasia` + `Hyprland` with the password box immediately focused. Click the username below the input to switch users; Reboot / Power Off pills sit at the bottom.
 
+## File Manager
+
+- **Strata** (`SUPER+Shift+F`) opens folders, answers "open file location", and provides Open/Save dialogs through the desktop portal, with GTK as the fallback.
+- Apps that draw their own file dialogs instead of using the portal are unaffected. Firefox and Zen are switched to the portal in `home/gui/firefox-policies.nix`.
+
 ## ArtCraft Launcher
 
 - `artcraft-launcher` installs, updates and opens the Craft apps (PhotoCraft, FilmCraft, ...).
