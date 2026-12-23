@@ -7,6 +7,7 @@
     ./ghostty.nix
     ./rex.nix
     ./emacs.nix
+    ./fileindex.nix
     ./zed.nix
     ./vscode.nix
     ./session.nix

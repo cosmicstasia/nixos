@@ -41,6 +41,7 @@ UEFI → Limine (2s timeout, Tokyo Night theme, /+Snapshots submenu)
      → Hyprland (Lua config + Hyprspace plugin)
      → hyprland-session.target
           ├── quickshell.service (PartOf, KillMode=process)
+          ├── fileindex.service (home file + content indexer)
           ├── theme-restore.service (KillMode=process for swaybg)
           ├── hypridle.service
           ├── wlsunset.service

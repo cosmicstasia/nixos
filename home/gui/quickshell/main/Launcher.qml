@@ -182,34 +182,155 @@ Scope {
     }
 
     // ---- files -------------------------------------------------------------
-    // Everything in the home folder except hidden and git-ignored files. `fd`
-    // lists it in milliseconds, so it is simply re-read on every open instead
-    // of keeping an index; matching then happens in memory.
+    // Names and text content are indexed by `fileindex` (safe-Rust daemon):
+    // home folder minus hidden files, symlinks and heavy build folders. The
+    // launcher asks it over a local socket, debounced while typing.
     readonly property string home: Quickshell.env("HOME") || ""
-    property var files: [] // { path, name, dir, folder, lname, lpath }
+    property var nameHits: []
+    property var contentHits: []
+    property string _nameKey: ""
+    property string _contentKey: ""
+
+    Timer {
+        id: nameSearchDebounce
+        interval: 70
+        onTriggered: root.runScheduledSearch()
+    }
+
+    Timer {
+        id: contentSearchDebounce
+        interval: 90
+        onTriggered: root.runScheduledSearch()
+    }
 
     Process {
-        id: fileList
-        command: ["fd", "--color", "never", "--type", "f", "--type", "d",
-            "--exclude", "node_modules", "--exclude", "__pycache__",
-            "--max-results", "200000", "--base-directory", root.home, "."]
+        id: nameSearchProc
         stdout: StdioCollector {
             waitForEnd: true
             onStreamFinished: {
-                root.files = text.split("\n").filter(l => l.length > 0).map(line => {
-                    const raw = line.startsWith("./") ? line.slice(2) : line;
-                    const folder = raw.endsWith("/");
-                    const path = folder ? raw.slice(0, -1) : raw;
-                    const cut = path.lastIndexOf("/");
-                    const name = path.slice(cut + 1);
-                    return {
-                        path: path, name: name, dir: cut < 0 ? "" : path.slice(0, cut),
-                        folder: folder, lname: name.toLowerCase(), lpath: path.toLowerCase()
-                    };
-                });
+                if (root.actionOpen || root.query.trim().toLowerCase() !== root._nameKey)
+                    return;
+                root.nameHits = root.parseFileHits(text, false);
             }
         }
     }
+
+    Process {
+        id: contentSearchProc
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                if (root.actionOpen || root.mode !== "contents" || root.query.trim().toLowerCase() !== root._contentKey)
+                    return;
+                root.contentHits = root.parseFileHits(text, true);
+            }
+        }
+    }
+
+    function parseFileHits(raw, content) {
+        try {
+            const doc = JSON.parse(raw);
+            if (!doc.ok)
+                return [];
+            return (doc.results || []).map(r => {
+                const folder = r.folder === true;
+                const dir = String(r.dir || "");
+                const rel = String(r.rel || "");
+                const name = String(r.name || "");
+                return {
+                    kind: "file", id: "file:" + rel, name: name, folder: folder,
+                    path: String(r.path || ""), rel: rel, dir: dir,
+                    subtitle: content
+                        ? (r.snippet || ("~/" + rel))
+                        : ("~/" + dir),
+                    glyph: root.fileGlyph({ folder: folder, lname: name.toLowerCase() }),
+                    section: content ? "Contents" : "Files", showHeader: false,
+                    baseScore: Number(r.score) || 0, content: content,
+                    line: Number(r.line) || 0, snippet: String(r.snippet || "")
+                };
+            });
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function requestNameSearch(q) {
+        root._nameKey = q;
+        nameSearchProc.running = false;
+        nameSearchProc.command = ["fileindex", "search", "--name", "--limit", "100", "--", q];
+        nameSearchProc.running = true;
+    }
+
+    function requestContentSearch(q) {
+        root._contentKey = q;
+        contentSearchProc.running = false;
+        contentSearchProc.command = ["fileindex", "search", "--content", "--limit", "80", "--", q];
+        contentSearchProc.running = true;
+    }
+
+    function scheduleSearch() {
+        const ql = root.query.trim().toLowerCase();
+        if (root.actionOpen || !root.open) {
+            nameSearchDebounce.stop();
+            contentSearchDebounce.stop();
+            return;
+        }
+        if (root.mode === "all" || root.mode === "files") {
+            contentSearchDebounce.stop();
+            contentSearchProc.running = false;
+            root._contentKey = "";
+            root.contentHits = [];
+            const minLen = root.mode === "files" ? 1 : 2;
+            if (ql.length < minLen) {
+                nameSearchDebounce.stop();
+                nameSearchProc.running = false;
+                root._nameKey = "";
+                root.nameHits = [];
+                return;
+            }
+            nameSearchDebounce.restart();
+        } else if (root.mode === "contents") {
+            nameSearchDebounce.stop();
+            nameSearchProc.running = false;
+            root._nameKey = "";
+            root.nameHits = [];
+            if (ql.length < 2) {
+                contentSearchDebounce.stop();
+                contentSearchProc.running = false;
+                root._contentKey = "";
+                root.contentHits = [];
+                return;
+            }
+            contentSearchDebounce.restart();
+        } else {
+            nameSearchDebounce.stop();
+            contentSearchDebounce.stop();
+            nameSearchProc.running = false;
+            contentSearchProc.running = false;
+            root._nameKey = "";
+            root._contentKey = "";
+            root.nameHits = [];
+            root.contentHits = [];
+        }
+    }
+
+    function runScheduledSearch() {
+        if (!root.open || root.actionOpen)
+            return;
+        const q = root.query.trim();
+        const ql = q.toLowerCase();
+        if (root.mode === "all" || root.mode === "files") {
+            if (ql.length === 0 || (root.mode === "all" && ql.length < 2))
+                return;
+            root.requestNameSearch(ql);
+        } else if (root.mode === "contents") {
+            if (ql.length < 2)
+                return;
+            root.requestContentSearch(ql);
+        }
+    }
+
+    onQueryChanged: root.scheduleSearch()
 
     function fileGlyph(f) {
         if (f.folder)
@@ -228,53 +349,6 @@ Scope {
         if (/^(js|ts|tsx|jsx|py|rs|go|nix|lua|qml|c|h|cpp|java|sh|json|toml|ya?ml|html|css)$/.test(ext))
             return "\u{f1c9}";
         return "\u{f0f6}";
-    }
-
-    // Every word must appear in the path. Matches in the name rank above
-    // matches in the folder, and short, shallow paths above long ones.
-    function searchFiles(q, limit) {
-        const words = q.split(/\s+/).filter(w => w.length > 0);
-        if (words.length === 0)
-            return [];
-        const hits = [];
-        const all = root.files;
-        for (let i = 0; i < all.length; i++) {
-            const f = all[i];
-            let score = 0;
-            for (let w = 0; w < words.length; w++) {
-                const at = f.lname.indexOf(words[w]);
-                if (at === 0)
-                    score += 300;
-                else if (at > 0)
-                    score += /[a-z0-9]/.test(f.lname[at - 1]) ? 120 : 220;
-                else if (f.lpath.indexOf(words[w]) !== -1)
-                    score += 40;
-                else {
-                    score = -1;
-                    break;
-                }
-            }
-            if (score < 0)
-                continue;
-            if (f.lname === q)
-                score += 300;
-            else if (f.lname.startsWith(q + "."))
-                score += 200;
-            score -= Math.min(60, f.lname.length) + Math.min(60, f.path.split("/").length * 6);
-            hits.push({ file: f, score: score });
-        }
-        for (let i = 0; i < hits.length; i++)
-            hits[i].score += root.frecency("file:" + hits[i].file.path);
-        hits.sort((a, b) => b.score - a.score || a.file.path.localeCompare(b.file.path));
-        return hits.slice(0, limit).map(h => root.fileItem(h.file));
-    }
-
-    function fileItem(f) {
-        return {
-            kind: "file", id: "file:" + f.path, name: f.name, folder: f.folder,
-            path: root.home + "/" + f.path, subtitle: "~/" + f.dir,
-            glyph: root.fileGlyph(f), section: "Files", showHeader: false
-        };
     }
 
     function fileUri(path) {
@@ -485,6 +559,7 @@ Scope {
     // ---- command catalog --------------------------------------------------
     property var commandList: [
         { id: "cmd:search-files", name: "Search Files", subtitle: "Find files and folders in your home folder", glyph: "\u{f002}", keywords: "find file folder document search", action: "mode", arg: "files" },
+        { id: "cmd:search-contents", name: "Search File Contents", subtitle: "Find text inside files in your home folder", glyph: "\u{f002}", keywords: "content grep text inside files search", action: "mode", arg: "contents" },
         { id: "cmd:clipboard", name: "Clipboard History", subtitle: "Search, preview and copy clipboard entries", glyph: "\u{f0ea}", keywords: "clipboard paste copy history", action: "mode", arg: "clipboard" },
         { id: "cmd:emoji", name: "Emoji & Symbols", subtitle: "Search emoji and copy one", glyph: "😀", keywords: "emoji symbols smile picker", action: "mode", arg: "emoji" },
         { id: "cmd:themes", name: "Switch Theme", subtitle: "Preview and apply a desktop theme", glyph: "\u{f043}", keywords: "theme color palette appearance look", action: "mode", arg: "themes" },
@@ -791,8 +866,17 @@ Scope {
             return root.withHeaders(filtered.slice(0, 120));
         }
 
-        if (root.mode === "files")
-            return root.withHeaders(root.searchFiles(ql, 100));
+        if (root.mode === "files") {
+            const list = root.nameHits.slice();
+            list.sort((a, b) => (b.baseScore + root.frecency(b.id)) - (a.baseScore + root.frecency(a.id)));
+            return root.withHeaders(list.slice(0, 100));
+        }
+
+        if (root.mode === "contents") {
+            const list = root.contentHits.slice();
+            list.sort((a, b) => (b.baseScore + root.frecency(b.id)) - (a.baseScore + root.frecency(a.id)));
+            return root.withHeaders(list.map(x => Object.assign({}, x, { section: "Contents", showHeader: false })));
+        }
 
         // ---- root "all" mode ---------------------------------------------
         if (ql.length === 0) {
@@ -837,7 +921,11 @@ Scope {
             .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
             .slice(0, 80);
         // Files go below real app matches but above loose fuzzy ones.
-        const found = ql.length >= 2 ? root.searchFiles(ql, 8) : [];
+        let found = ql.length >= 2 ? root.nameHits.slice() : [];
+        if (found.length > 0) {
+            found.sort((a, b) => (b.baseScore + root.frecency(b.id)) - (a.baseScore + root.frecency(a.id)));
+            found = found.slice(0, 8);
+        }
         const strong = found.length > 0 ? matches.filter(m => m.score >= 300).length : matches.length;
         const pushMatches = (from, to, section) => {
             for (let i = from; i < to; i++) {
@@ -901,8 +989,12 @@ Scope {
         }
         if (it.kind === "emoji")
             return it.name + "\n\n" + it.keywords;
-        if (it.kind === "file")
-            return root.fileInfo;
+        if (it.kind === "file") {
+            const match = it.content && it.snippet
+                ? (it.line > 0 ? "Line " + it.line + ": " + it.snippet + "\n\n" : it.snippet + "\n\n")
+                : "";
+            return match + root.fileInfo;
+        }
         return it.subtitle || "";
     }
 
@@ -925,6 +1017,14 @@ Scope {
         root.closeLauncher();
         root.mode = "all";
         root.query = "";
+        nameSearchDebounce.stop();
+        contentSearchDebounce.stop();
+        nameSearchProc.running = false;
+        contentSearchProc.running = false;
+        root._nameKey = "";
+        root._contentKey = "";
+        root.nameHits = [];
+        root.contentHits = [];
     }
 
     function show(m) {
@@ -939,9 +1039,8 @@ Scope {
         list.currentIndex = 0;
         if (m === "clipboard")
             clipList.running = true;
-        if (m === "all" || m === "files")
-            fileList.running = true;
         root.open = true;
+        root.scheduleSearch();
         Qt.callLater(() => input.forceActiveFocus());
     }
 
@@ -1157,6 +1256,9 @@ Scope {
         }
         function files(): void {
             root.open && root.mode === "files" ? root.closeAndReset() : root.show("files");
+        }
+        function contents(): void {
+            root.open && root.mode === "contents" ? root.closeAndReset() : root.show("contents");
         }
         function clipboard(): void {
             root.open && root.mode === "clipboard" ? root.closeAndReset() : root.show("clipboard");
@@ -1383,6 +1485,7 @@ Scope {
                         font.pixelSize: 15
                         text: root.actionOpen ? "Search actions…"
                             : root.mode === "files" ? "Search files…"
+                            : root.mode === "contents" ? "Search file contents…"
                             : root.mode === "clipboard" ? "Search clipboard…"
                             : root.mode === "themes" ? "Switch theme…"
                             : root.mode === "emoji" ? "Search emoji…"
@@ -1405,6 +1508,7 @@ Scope {
                             text: root.actionOpen ? "Actions"
                                 : root.mode === "all" ? "All"
                                 : root.mode === "files" ? "Files"
+                                : root.mode === "contents" ? "Contents"
                                 : root.mode === "clipboard" ? "Clipboard"
                                 : root.mode === "themes" ? "Themes" : "Emoji"
                             color: Theme.base05
@@ -1551,7 +1655,7 @@ Scope {
                                         }
                                         Text {
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: { const k = resultDelegate.modelData.kind; return k === "app" ? "App" : k === "command" ? "Command" : k === "calc" ? "Calc" : k === "web" ? "Web" : k === "clipboard" ? "Clip" : k === "theme" ? "Theme" : k === "emoji" ? "Emoji" : k === "action" ? "Action" : k === "file" ? (resultDelegate.modelData.folder ? "Folder" : "File") : ""; }
+                                            text: { const k = resultDelegate.modelData.kind; return k === "app" ? "App" : k === "command" ? "Command" : k === "calc" ? "Calc" : k === "web" ? "Web" : k === "clipboard" ? "Clip" : k === "theme" ? "Theme" : k === "emoji" ? "Emoji" : k === "action" ? "Action" : k === "file" ? (resultDelegate.modelData.content ? "Content" : resultDelegate.modelData.folder ? "Folder" : "File") : ""; }
                                             color: Theme.base03
                                             font.family: Theme.font
                                             font.pixelSize: 9

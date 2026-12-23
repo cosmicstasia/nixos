@@ -28,7 +28,8 @@ The bar is organized into **left**, **centre**, and **right** sections. Hold **`
 Raycast-style unified root search covering apps, files, system commands, calculator & unit conversions, clipboard history (`SUPER+Shift+V`), emoji picker, web search fallback, and theme switcher (`SUPER+Ctrl+T`).
 
 - Ranks using frecency + learned query aliases.
-- **Files:** matches names and folders across the home folder, listed fresh by `fd` on every open (hidden and git-ignored files are skipped). Several words narrow the path, e.g. `docs theming`. Run "Search Files" (or `qs -c main ipc call launcher files`) for files only.
+- **Files:** names and folders across the home folder, searched through the `fileindex` daemon (safe Rust, standard library only: `#![forbid(unsafe_code)]` in `pkgs/fileindex/src/`). It indexes the home folder, skipping hidden paths, symlinks, and heavy build folders (`node_modules`, `target`, `__pycache__`), rescans every 5 s, and keeps the index in `~/.local/state/dotfiles/fileindex/index.bin`. Several words narrow the path, e.g. `docs theming`. Run "Search Files" (or `qs -c main ipc call launcher files`) for files only.
+- **File contents:** "Search File Contents" (or `qs -c main ipc call launcher contents`) searches the text of indexed UTF-8 files up to 2 MiB using an inverted token index. Prefix matching is case-insensitive and all words must match; results show the matching line and snippet, e.g. `battery threshold`.
 - **`Enter`** opens a file, **`Ctrl+Enter`** shows it in Strata.
 - **`Ctrl+K`** opens the action panel for the selected result (pin, copy command, cycle theme wallpaper, delete clipboard entry).
 - **`Ctrl+Shift+F`** pins/unpins a favorite.

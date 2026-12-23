@@ -21,7 +21,7 @@
 - **Silent, fast boot chain (~13.8s):** Limine bootloader (Tokyo Night themed) → Plymouth `hexagon` splash → custom **Quickshell greetd** login screen under Cage → **Hyprland** (Lua config).
 - **Custom Quickshell desktop shell** (`home/gui/quickshell/main`):
   - **Top bar** with NixOS menu, workspaces, clock, media player with album art & seek popup, collapsible/pinnable system tray, volume/audio mixer, rich Wi-Fi menu, Bluetooth, **AirPods (Superwhisper Pods)**, **Tailscale**, battery, notifications, and power menu — **hold `SUPER` + drag** to rearrange widgets across left / centre / right.
-  - **Raycast-style launcher** (`SUPER+Space`) with instant file search, frecency ranking, calculator, unit conversions, clipboard history, emoji picker, theme switcher with live wallpaper/window previews, and `Ctrl+K` action panel.
+  - **Raycast-style launcher** (`SUPER+Space`) with instant file + content search (safe-Rust `fileindex` daemon), frecency ranking, calculator, unit conversions, clipboard history, emoji picker, theme switcher with live wallpaper/window previews, and `Ctrl+K` action panel.
   - **Two-pane Calendar** with **Google Calendar** sync (`gcalcli`), event dots, join links, and quick-add.
   - **Hyprspace** translucent workspace overview (`SUPER+G` or 4-finger swipe up).
   - **Custom lock screen & Polkit dialog** with animated fingerprint authentication and password fallback (`sudo` routes through `run0` + Polkit!).
@@ -95,7 +95,7 @@ Home Manager is integrated into the NixOS configuration (`useGlobalPkgs = true`)
 │   ├── options.nix            # Shared dotfiles.* options
 │   ├── cli/                   # Headless tools: zsh, nushell, git, ssh, tmux, nvim, yazi, herdr, agents
 │   └── gui/                   # Hyprland Lua, Quickshell (main + lock), theme engine, GUI apps
-├── pkgs/                      # Local packages (hermes-desktop, artcraft-launcher, lock-screen, restic-tray, ...)
+├── pkgs/                      # Local packages (hermes-desktop, artcraft-launcher, fileindex, lock-screen, restic-tray, ...)
 ├── secrets/                   # sops-encrypted secrets (nixos.yaml, gcalcli-oauth.bin)
 ├── scripts/                   # Secret migration & sync helpers
 ├── themes/                    # 19 theme palettes (colors.toml, btop.theme, neovim.lua)
