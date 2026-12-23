@@ -31,6 +31,7 @@ You can also switch themes visually via **`SUPER+Ctrl+T`** (theme picker shows w
 | OpenCode | `~/.config/opencode/themes/desktop.json`, `theme.name` in `cli.json` | Yes (`SIGUSR2` to open TUIs) |
 | Zed | `~/.config/zed/themes/desktop.json` | Yes (watches the file) |
 | VS Code | `~/.config/vscode-theme/desktop.json` (via the local extension in `home/gui/vscode.nix`) | Yes (`_watch`) |
+| Strata | `~/.config/strata/themes/desktop.toml`, `theme` in `settings.toml` | Yes (watches the file) |
 | Emacs | `~/.config/emacs/{desktop-palette.el,current-theme}` | Yes (via `emacsclient`) |
 | GTK3 / GTK4 / libadwaita / Qt | `~/.config/gtk-{3.0,4.0}/gtk*.css` + `gsettings` | New windows / apps |
 | Neovim | `~/.config/nvim/dotfiles-theme.lua` | New instances |

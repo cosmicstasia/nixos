@@ -26,7 +26,7 @@
   - **Hyprspace** translucent workspace overview (`SUPER+G` or 4-finger swipe up).
   - **Custom lock screen & Polkit dialog** with animated fingerprint authentication and password fallback (`sudo` routes through `run0` + Polkit!).
   - **Superwhisper** dictation toggled with `Alt+Space`.
-- **19 dynamic themes** (`theme <name>`) with perceptual contrast ramps, live cross-fades, per-theme wallpaper cycling, and full sync across Hyprland, Quickshell, lock screen, greeter, GTK3/GTK4/libadwaita, Qt, Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code, btop, Starship, yazi, bat, and Emacs.
+- **19 dynamic themes** (`theme <name>`) with perceptual contrast ramps, live cross-fades, per-theme wallpaper cycling, and full sync across Hyprland, Quickshell, lock screen, greeter, GTK3/GTK4/libadwaita, Qt, Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code, Strata, btop, Starship, yazi, bat, and Emacs.
 - **Resilient backups & secrets:** hourly Snapper snapshots + bootable Limine COW recovery entries, nightly Restic S3 backups (`s3.brookmimir.com`) with tray controls, and **sops-nix** encrypted secrets (Restic/S3 creds + `gcalcli` OAuth token).
 - **Fast rebuilds** using `nh os switch`, `@wheel` trusted users, disabled HTML doc builds, and on-demand `herdr-sync-plugins`.
 
@@ -126,6 +126,7 @@ Press **`SUPER+/`** anywhere for the live cheat sheet.
 | `SUPER+G` / `4-finger ↑` | Hyprspace workspace overview |
 | `SUPER+Ctrl+T` | Theme picker (live preview + wallpaper cycle) |
 | `SUPER+Shift+V` | Clipboard history |
+| `SUPER+Shift+T` | btop in a floating window |
 | `SUPER+C` / `SUPER+N` | Quick settings / Notification centre |
 | `SUPER+Esc` / `SUPER+Shift+Esc` | Lock screen / Power menu |
 | `SUPER+1…9` / `SUPER+Shift+1…9` | Switch workspace / send window |

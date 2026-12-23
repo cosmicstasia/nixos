@@ -2,7 +2,8 @@
 { config, lib, pkgs, ... }:
 let
   ghostty = "${pkgs.ghostty}/bin/ghostty";
-  nautilus = "${pkgs.nautilus}/bin/nautilus";
+  fileManager = lib.getExe pkgs.strata;
+  btop = "${pkgs.btop}/bin/btop";
   qs = "${pkgs.quickshell}/bin/qs";
   lockScreen = "${pkgs.callPackage ../../pkgs/lock-screen.nix { }}/bin/lock-screen";
   screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { }}/bin/screenshot";
@@ -255,6 +256,15 @@ in
         end
       end)
 
+      -- System monitor (SUPER+SHIFT+T): a centred floating terminal.
+      hl.window_rule({
+        name = "btop-floating",
+        match = { class = "^dev\\.dotfiles\\.btop$" },
+        float = true,
+        center = true,
+        size = { "monitor_w*0.64", "monitor_h*0.7" },
+      })
+
       local mod = "SUPER"
 
       -- Apps and shell
@@ -308,7 +318,8 @@ in
 
       -- Terminals and tools
       hl.bind(mod .. " + ALT + RETURN", hl.dsp.exec_cmd("${ghostty} -e tmux new-session -A -s Work"))
-      hl.bind(mod .. " + SHIFT + F", hl.dsp.exec_cmd("${nautilus}"))
+      hl.bind(mod .. " + SHIFT + F", hl.dsp.exec_cmd("${fileManager}"))
+      hl.bind(mod .. " + SHIFT + T", hl.dsp.exec_cmd("${ghostty} --class=dev.dotfiles.btop -e ${btop}"))
       hl.bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd("${ghostty} -e ${podman-tui}"))
 
       -- Wi-Fi and Bluetooth

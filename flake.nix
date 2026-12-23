@@ -34,9 +34,15 @@
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Strata file manager. Pinned to a release: it is compiled locally, so
+    # following its main branch would mean a long build on every `upgrade`.
+    strata = {
+      url = "github:lgse/strata/v1.5.1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, superwhisper, pods, claude-code, ... }:
+  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, superwhisper, pods, claude-code, strata, ... }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
@@ -53,8 +59,17 @@
             ./modules/nixos/workstation.nix
             ./hosts/${hostName}
             {
-              # pkgs.claude-code (system + Home Manager via useGlobalPkgs).
-              nixpkgs.overlays = [ claude-code.overlays.default ];
+              # pkgs.claude-code and pkgs.strata (system + Home Manager via
+              # useGlobalPkgs).
+              nixpkgs.overlays = [
+                claude-code.overlays.default
+                (final: _prev: {
+                  strata = final.callPackage "${strata}/package.nix" {
+                    rarSupport = true;
+                    buildCommit = strata.shortRev;
+                  };
+                })
+              ];
 
               home-manager = {
                 # Share the system nixpkgs + daemon build/download settings

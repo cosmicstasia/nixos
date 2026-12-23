@@ -106,6 +106,7 @@
         "nixpkgs": "nixpkgs",
         "pods": "pods",
         "sops-nix": "sops-nix",
+        "strata": "strata",
         "superwhisper": "superwhisper",
         "zen-browser": "zen-browser"
       }
@@ -148,6 +149,27 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
+        "type": "github"
+      }
+    },
+    "strata": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798052103,
+        "narHash": "sha256-fmCg9DsWCpfcS0fSgKbcDr1rTJ9D6mrc/ZxZGioDjHc=",
+        "owner": "lgse",
+        "repo": "strata",
+        "rev": "64c7fa5dd937dcbe34374a829f68a6c195dab8e6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "lgse",
+        "ref": "v1.5.1",
+        "repo": "strata",
         "type": "github"
       }
     },

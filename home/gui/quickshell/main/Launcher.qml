@@ -360,7 +360,7 @@ Scope {
         { id: "cmd:power", name: "Power Menu", subtitle: "Lock, suspend, log out, reboot or shut down", glyph: "\u{f0425}", keywords: "power menu shutdown reboot logout suspend", action: "ipc", ipc: ["power", "toggle"] },
         { id: "cmd:cheatsheet", name: "Keyboard Shortcuts", subtitle: "Open the keybind cheat sheet", glyph: "\u{f11c}", keywords: "keybinds shortcuts cheat sheet help", action: "ipc", ipc: ["cheatsheet", "toggle"] },
         { id: "cmd:terminal", name: "Terminal", subtitle: "Open Ghostty", glyph: "\u{f120}", keywords: "terminal shell console ghostty", action: "exec", exec: ["ghostty"] },
-        { id: "cmd:files", name: "Files", subtitle: "Open Nautilus", glyph: "\u{f07b}", keywords: "files file manager nautilus folder", action: "exec", exec: ["nautilus"] },
+        { id: "cmd:files", name: "Files", subtitle: "Open Strata", glyph: "\u{f07b}", keywords: "files file manager strata folder", action: "exec", exec: ["strata"] },
         { id: "cmd:browser", name: "Browser", subtitle: "Open the default browser", glyph: "\u{f002}", keywords: "browser web zen firefox internet", action: "exec", exec: ["zen-beta"] },
         { id: "cmd:screenshot", name: "Screenshot (Annotate)", subtitle: "Capture a region and annotate", glyph: "\u{f0104}", keywords: "screenshot capture region annotate satty", action: "exec", exec: ["screenshot", "edit"] },
         { id: "cmd:screenshot-screen", name: "Screenshot Whole Screen", subtitle: "Capture the entire screen", glyph: "\u{f0104}", keywords: "screenshot screen full capture", action: "exec", exec: ["screenshot", "screen"] },

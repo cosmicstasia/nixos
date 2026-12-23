@@ -82,7 +82,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         "x-scheme-handler/about" = browser;
         "x-scheme-handler/unknown" = browser;
         "application/pdf" = "org.gnome.Evince.desktop";
-        "inode/directory" = "org.gnome.Nautilus.desktop";
+        "inode/directory" = "io.github.lgse.Strata.desktop";
         "text/plain" = "nvim.desktop";
         "image/png" = images;
         "image/jpeg" = images;

@@ -332,6 +332,8 @@ in
 
   programs.dconf.enable = true;
   services.gvfs.enable = true;
+  # "Open file location" in other apps opens Strata.
+  services.dbus.packages = [ pkgs.strata.fileManagerService ];
 
   environment.systemPackages = with pkgs; [
     batteryThresholdCtl

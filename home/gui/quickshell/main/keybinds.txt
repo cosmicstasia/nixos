@@ -43,6 +43,7 @@ Focus and layout
 Tools
   SUPER+Alt+Return           Terminal in the Work tmux session
   SUPER+Shift+F              File manager
+  SUPER+Shift+T              System monitor (btop)
   SUPER+Shift+D              Podman TUI
   SUPER+Ctrl+W               Wi-Fi
   SUPER+Ctrl+B               Bluetooth

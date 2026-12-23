@@ -124,7 +124,7 @@ DetailPanel {
         MenuRow {
             icon: "\u{f07b}"
             label: "Files"
-            onClicked: root.run(["nautilus"])
+            onClicked: root.run(["strata"])
         }
     }
 

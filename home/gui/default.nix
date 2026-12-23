@@ -47,7 +47,7 @@
     bibata-cursors
 
     # Standalone desktop apps.
-    nautilus
+    strata
     loupe
     evince
     libreoffice

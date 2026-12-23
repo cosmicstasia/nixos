@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runtime theme switcher: one palette drives GNOME/GTK, Qt (via GTK),
-Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code, btop, Starship,
-yazi, bat, Emacs and the wallpaper."""
+Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code, Strata, btop,
+Starship, yazi, bat, Emacs and the wallpaper."""
 import json
 import os
 import re
@@ -661,6 +661,43 @@ def opencode_theme(c, pal):
     return json.dumps(doc, indent=2) + "\n"
 
 
+def strata_theme(c, pal):
+    """Strata custom theme; open windows re-read it when it changes."""
+    colors = {
+        "background": pal["base00"],
+        "surface": mix_hex(pal["base00"], pal["base05"], 0.04),
+        "text": pal["base05"],
+        "accent": c["accent"],
+        "danger": c["color1"],
+        "muted": pal["base01"],
+        "highlight": pal["base02"],
+        "border": pal["base02"],
+        "dim_text": pal["base04"],
+        "syntax_keyword": c["color5"],
+        "syntax_string": c["color2"],
+        "syntax_constant": c["color9"],
+        "syntax_type": c["color3"],
+        "syntax_preprocessor": c["color6"],
+    }
+    return 'name = "Desktop"\n' + "".join(f'{k} = "{v}"\n' for k, v in colors.items())
+
+
+def select_strata_theme():
+    """Point Strata's own (writable) settings.toml at the generated theme."""
+    path = XDG_CONFIG / "strata" / "settings.toml"
+    text = path.read_text() if path.exists() else ""
+    # Only top-level keys, which TOML puts before the first table.
+    head, table, rest = re.match(r"(?s)(.*?)(^\[|\Z)(.*)", text, re.M).groups()
+    new = head
+    for key, value in (("theme", "desktop"), ("mode", "theme")):
+        line = f'{key} = "{value}"'
+        new, found = re.subn(rf"(?m)^{key}\s*=.*$", line, new)
+        if not found:
+            new = f"{line}\n{new}"
+    if new != head:
+        write(path, new + table + rest)
+
+
 def select_opencode_theme():
     """Point OpenCode's own (writable) cli.json at the generated theme."""
     path = XDG_CONFIG / "opencode" / "cli.json"
@@ -1272,6 +1309,10 @@ def apply_theme(
     # OpenCode TUI
     write(XDG_CONFIG / "opencode" / "themes" / "desktop.json", opencode_theme(c, pal))
     select_opencode_theme()
+
+    # Strata file manager
+    write(XDG_CONFIG / "strata" / "themes" / "desktop.toml", strata_theme(c, pal))
+    select_strata_theme()
 
     # Zed and VS Code watch these files and repaint live.
     write(XDG_CONFIG / "zed" / "themes" / "desktop.json", zed_theme(c, pal))

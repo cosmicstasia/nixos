@@ -149,6 +149,7 @@ Singleton {
             "ghostty": "Ghostty",
             "firefox": "Firefox",
             "org.gnome.nautilus": "Files",
+            "io.github.lgse.strata": "Strata",
             "org.gnome.evince": "Document Viewer",
             "org.gnome.loupe": "Image Viewer",
             "1password": "1Password",
