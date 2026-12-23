@@ -34,6 +34,14 @@ in
         owner = "anastasia";
         mode = "0400";
       };
+    } // lib.optionalAttrs (builtins.pathExists ../../secrets/attic.yaml) {
+      # Encrypted with the same host age key as secrets/nixos.yaml. Kept in a
+      # separate file so adding it never requires re-encrypting the Restic secrets.
+      attic_push_token = {
+        sopsFile = ../../secrets/attic.yaml;
+        owner = "anastasia";
+        mode = "0400";
+      };
     };
   };
 

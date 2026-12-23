@@ -134,7 +134,6 @@ in
         trivy
         butane
         ansible
-        attic-client
         podman-tui
         dive # podman itself: NixOS virtualisation.podman / nix-darwin
       ]

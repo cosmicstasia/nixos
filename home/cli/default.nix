@@ -21,6 +21,7 @@
     ./agents
     ./btop.nix
     ./nix-index.nix
+    ./attic.nix
   ];
 
   programs.home-manager.enable = true;
