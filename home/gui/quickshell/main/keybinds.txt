@@ -16,6 +16,7 @@ Launcher (while open)
   Ctrl+K                     Action panel for selected result
   Ctrl+Shift+F               Pin / unpin selected result
   Ctrl+Shift+C               Copy selected result
+  Ctrl+Enter                 Show selected file in Strata
   Ctrl+1…9                   Quick-pick result
   PageUp / PageDown          Jump through results
   ↑ on empty search          Recall last search

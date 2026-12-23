@@ -1,6 +1,6 @@
 // Raycast-style launcher (SUPER+Space), clipboard history (SUPER+Shift+V) and
-// theme picker (SUPER+Ctrl+T). One root search covers apps, system commands,
-// calculator, themes, emoji, clipboard history and web fallbacks. Ranking
+// theme picker (SUPER+Ctrl+T). One root search covers apps, files, system
+// commands, calculator, themes, emoji, clipboard history and web fallbacks. Ranking
 // learns frecency plus query aliases; Ctrl+K opens a per-result action panel.
 import QtQuick
 import Quickshell
@@ -11,7 +11,7 @@ Scope {
     id: root
 
     property bool open: false
-    property string mode: "all" // "all" | "clipboard" | "themes" | "emoji"
+    property string mode: "all" // "all" | "files" | "clipboard" | "themes" | "emoji"
     property string query: ""
     property var clipItems: []
 
@@ -181,6 +181,145 @@ Scope {
         return list;
     }
 
+    // ---- files -------------------------------------------------------------
+    // Everything in the home folder except hidden and git-ignored files. `fd`
+    // lists it in milliseconds, so it is simply re-read on every open instead
+    // of keeping an index; matching then happens in memory.
+    readonly property string home: Quickshell.env("HOME") || ""
+    property var files: [] // { path, name, dir, folder, lname, lpath }
+
+    Process {
+        id: fileList
+        command: ["fd", "--color", "never", "--type", "f", "--type", "d",
+            "--exclude", "node_modules", "--exclude", "__pycache__",
+            "--max-results", "200000", "--base-directory", root.home, "."]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                root.files = text.split("\n").filter(l => l.length > 0).map(line => {
+                    const raw = line.startsWith("./") ? line.slice(2) : line;
+                    const folder = raw.endsWith("/");
+                    const path = folder ? raw.slice(0, -1) : raw;
+                    const cut = path.lastIndexOf("/");
+                    const name = path.slice(cut + 1);
+                    return {
+                        path: path, name: name, dir: cut < 0 ? "" : path.slice(0, cut),
+                        folder: folder, lname: name.toLowerCase(), lpath: path.toLowerCase()
+                    };
+                });
+            }
+        }
+    }
+
+    function fileGlyph(f) {
+        if (f.folder)
+            return "\u{f07b}";
+        const ext = f.lname.slice(f.lname.lastIndexOf(".") + 1);
+        if (/^(png|jpe?g|gif|webp|svg|bmp|avif|heic|ico)$/.test(ext))
+            return "\u{f1c5}";
+        if (/^(mp4|mkv|webm|mov|avi)$/.test(ext))
+            return "\u{f1c8}";
+        if (/^(mp3|flac|wav|ogg|m4a|opus)$/.test(ext))
+            return "\u{f1c7}";
+        if (/^(zip|tar|gz|xz|zst|7z|rar|bz2)$/.test(ext))
+            return "\u{f1c6}";
+        if (ext === "pdf")
+            return "\u{f1c1}";
+        if (/^(js|ts|tsx|jsx|py|rs|go|nix|lua|qml|c|h|cpp|java|sh|json|toml|ya?ml|html|css)$/.test(ext))
+            return "\u{f1c9}";
+        return "\u{f0f6}";
+    }
+
+    // Every word must appear in the path. Matches in the name rank above
+    // matches in the folder, and short, shallow paths above long ones.
+    function searchFiles(q, limit) {
+        const words = q.split(/\s+/).filter(w => w.length > 0);
+        if (words.length === 0)
+            return [];
+        const hits = [];
+        const all = root.files;
+        for (let i = 0; i < all.length; i++) {
+            const f = all[i];
+            let score = 0;
+            for (let w = 0; w < words.length; w++) {
+                const at = f.lname.indexOf(words[w]);
+                if (at === 0)
+                    score += 300;
+                else if (at > 0)
+                    score += /[a-z0-9]/.test(f.lname[at - 1]) ? 120 : 220;
+                else if (f.lpath.indexOf(words[w]) !== -1)
+                    score += 40;
+                else {
+                    score = -1;
+                    break;
+                }
+            }
+            if (score < 0)
+                continue;
+            if (f.lname === q)
+                score += 300;
+            else if (f.lname.startsWith(q + "."))
+                score += 200;
+            score -= Math.min(60, f.lname.length) + Math.min(60, f.path.split("/").length * 6);
+            hits.push({ file: f, score: score });
+        }
+        for (let i = 0; i < hits.length; i++)
+            hits[i].score += root.frecency("file:" + hits[i].file.path);
+        hits.sort((a, b) => b.score - a.score || a.file.path.localeCompare(b.file.path));
+        return hits.slice(0, limit).map(h => root.fileItem(h.file));
+    }
+
+    function fileItem(f) {
+        return {
+            kind: "file", id: "file:" + f.path, name: f.name, folder: f.folder,
+            path: root.home + "/" + f.path, subtitle: "~/" + f.dir,
+            glyph: root.fileGlyph(f), section: "Files", showHeader: false
+        };
+    }
+
+    function fileUri(path) {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    function revealFile(item) {
+        Quickshell.execDetached(["busctl", "--user", "call", "org.freedesktop.FileManager1",
+            "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1",
+            "ShowItems", "ass", "1", root.fileUri(item.path), ""]);
+        root.closeAndReset();
+    }
+
+    // Size, date and the first lines of text files for the detail pane.
+    property string fileInfo: ""
+    readonly property string previewPath: detailItem && detailItem.kind === "file" ? detailItem.path : ""
+    onPreviewPathChanged: {
+        root.fileInfo = "";
+        fileInfoDelay.restart();
+    }
+
+    Timer {
+        id: fileInfoDelay
+        interval: 60
+        onTriggered: {
+            fileInfoProc.running = false;
+            if (root.previewPath === "")
+                return;
+            fileInfoProc.command = ["sh", "-c",
+                'if [ -d "$1" ]; then stat -c "%.16y" -- "$1"; ls -- "$1" | head -n 14; exit; fi; '
+                + 'printf "%s · %s\n" "$(stat -c %s -- "$1" | numfmt --to=iec --suffix=B)" "$(stat -c %.16y -- "$1")"; '
+                + 'head -c 1500 -- "$1" | grep -Iq . && head -c 700 -- "$1" | head -n 14',
+                "sh", root.previewPath];
+            fileInfoProc.running = true;
+        }
+    }
+
+    Process {
+        id: fileInfoProc
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: root.fileInfo = text.replace("\n", "\n\n").trim()
+        }
+    }
+
     // ---- calculator -------------------------------------------------------
     function formatNumber(v) {
         if (typeof v !== "number" || !isFinite(v))
@@ -345,6 +484,7 @@ Scope {
 
     // ---- command catalog --------------------------------------------------
     property var commandList: [
+        { id: "cmd:search-files", name: "Search Files", subtitle: "Find files and folders in your home folder", glyph: "\u{f002}", keywords: "find file folder document search", action: "mode", arg: "files" },
         { id: "cmd:clipboard", name: "Clipboard History", subtitle: "Search, preview and copy clipboard entries", glyph: "\u{f0ea}", keywords: "clipboard paste copy history", action: "mode", arg: "clipboard" },
         { id: "cmd:emoji", name: "Emoji & Symbols", subtitle: "Search emoji and copy one", glyph: "😀", keywords: "emoji symbols smile picker", action: "mode", arg: "emoji" },
         { id: "cmd:themes", name: "Switch Theme", subtitle: "Preview and apply a desktop theme", glyph: "\u{f043}", keywords: "theme color palette appearance look", action: "mode", arg: "themes" },
@@ -535,6 +675,12 @@ Scope {
             out.push(root.makeAction("copy-name", "Copy Name", item.name, "\u{f0ea}"));
             out.push(root.makeAction("copy-id", "Copy Command ID", item.id, "\u{f0ea}"));
             out.push(root.makeAction("pin", root.isPinned(item.id) ? "Unpin" : "Pin to Top", "Toggle pinned favorite", "\u{f08d}"));
+        } else if (item.kind === "file") {
+            out.push(root.makeAction("run", "Open", item.subtitle, "\u{f00c}"));
+            out.push(root.makeAction("reveal", "Show in Strata", "Ctrl+Enter", "\u{f07b}"));
+            out.push(root.makeAction("terminal", "Open Terminal Here", item.folder ? item.path : item.subtitle, "\u{f120}"));
+            out.push(root.makeAction("copy-path", "Copy Path", item.path, "\u{f0ea}"));
+            out.push(root.makeAction("copy-file", "Copy File", "Paste it into a file manager or chat", "\u{f0ea}"));
         } else if (item.kind === "calc") {
             out.push(root.makeAction("copy-calc", "Copy Result", item.value, "\u{f0ea}"));
             out.push(root.makeAction("copy-calc-both", "Copy Expression + Result", item.expression + " = " + item.value, "\u{f0ea}"));
@@ -645,6 +791,9 @@ Scope {
             return root.withHeaders(filtered.slice(0, 120));
         }
 
+        if (root.mode === "files")
+            return root.withHeaders(root.searchFiles(ql, 100));
+
         // ---- root "all" mode ---------------------------------------------
         if (ql.length === 0) {
             const list = [];
@@ -687,13 +836,22 @@ Scope {
             .filter(x => x.score > 0)
             .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
             .slice(0, 80);
-        for (let i = 0; i < matches.length; i++) {
-            const it = matches[i].item;
-            list.push(Object.assign({}, it, {
-                section: "Results", showHeader: i === 0, score: matches[i].score,
-                pinned: root.isPinned(it.id)
-            }));
-        }
+        // Files go below real app matches but above loose fuzzy ones.
+        const found = ql.length >= 2 ? root.searchFiles(ql, 8) : [];
+        const strong = found.length > 0 ? matches.filter(m => m.score >= 300).length : matches.length;
+        const pushMatches = (from, to, section) => {
+            for (let i = from; i < to; i++) {
+                const it = matches[i].item;
+                list.push(Object.assign({}, it, {
+                    section: section, showHeader: i === from, score: matches[i].score,
+                    pinned: root.isPinned(it.id)
+                }));
+            }
+        };
+        pushMatches(0, strong, "Results");
+        for (let i = 0; i < found.length; i++)
+            list.push(Object.assign(found[i], { showHeader: i === 0 }));
+        pushMatches(strong, matches.length, "More Results");
         const enc = encodeURIComponent(q);
         list.push({
             kind: "web", id: "web:ddg", name: "Search DuckDuckGo for \"" + q + "\"",
@@ -743,6 +901,8 @@ Scope {
         }
         if (it.kind === "emoji")
             return it.name + "\n\n" + it.keywords;
+        if (it.kind === "file")
+            return root.fileInfo;
         return it.subtitle || "";
     }
 
@@ -779,6 +939,8 @@ Scope {
         list.currentIndex = 0;
         if (m === "clipboard")
             clipList.running = true;
+        if (m === "all" || m === "files")
+            fileList.running = true;
         root.open = true;
         Qt.callLater(() => input.forceActiveFocus());
     }
@@ -824,6 +986,11 @@ Scope {
         if (item.kind === "calc") {
             root.bump(item.id, root.query);
             root.copyText(item.value);
+            root.closeAndReset();
+        } else if (item.kind === "file") {
+            root.bump(item.id, root.query);
+            // gio, unlike xdg-open, opens terminal apps such as Neovim in a terminal.
+            Quickshell.execDetached(["gio", "open", item.path]);
             root.closeAndReset();
         } else if (item.kind === "web") {
             Quickshell.execDetached(["xdg-open", item.url]);
@@ -895,6 +1062,17 @@ Scope {
         } else if (run === "copy-url") {
             root.copyText(t.url);
             root.closeAndReset();
+        } else if (run === "reveal") {
+            root.revealFile(t);
+        } else if (run === "terminal") {
+            Quickshell.execDetached(["ghostty", "--working-directory=" + (t.folder ? t.path : t.path.replace(/\/[^/]*$/, ""))]);
+            root.closeAndReset();
+        } else if (run === "copy-path") {
+            root.copyText(t.path);
+            root.closeAndReset();
+        } else if (run === "copy-file") {
+            Quickshell.execDetached(["wl-copy", "--type", "text/uri-list", root.fileUri(t.path) + "\r\n"]);
+            root.closeAndReset();
         } else if (run === "copy-theme") {
             root.copyText(t.theme ? t.theme.name : t.name);
             root.closeAndReset();
@@ -923,6 +1101,8 @@ Scope {
             return;
         else if (item.kind === "web")
             root.copyText(item.url);
+        else if (item.kind === "file")
+            root.copyText(item.path);
         else
             root.copyText(item.id || item.name);
         root.notice = "Copied";
@@ -974,6 +1154,9 @@ Scope {
         target: "launcher"
         function toggle(): void {
             root.open ? root.closeAndReset() : root.show("all");
+        }
+        function files(): void {
+            root.open && root.mode === "files" ? root.closeAndReset() : root.show("files");
         }
         function clipboard(): void {
             root.open && root.mode === "clipboard" ? root.closeAndReset() : root.show("clipboard");
@@ -1115,7 +1298,13 @@ Scope {
                                 list.currentIndex = 0;
                         }
                         Keys.onEscapePressed: root.handleEscape()
-                        Keys.onReturnPressed: root.handleEnter()
+                        // Ctrl+Enter falls through to onPressed below.
+                        Keys.onReturnPressed: event => {
+                            if (event.modifiers & Qt.ControlModifier)
+                                event.accepted = false;
+                            else
+                                root.handleEnter();
+                        }
                         Keys.onEnterPressed: root.handleEnter()
                         Keys.onUpPressed: {
                             if (input.text.length === 0 && !root.actionOpen && root.mode === "all"
@@ -1129,6 +1318,13 @@ Scope {
                         Keys.onPressed: event => {
                             const ctrl = event.modifiers & Qt.ControlModifier;
                             const shift = event.modifiers & Qt.ShiftModifier;
+                            if (ctrl && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                                const item = root.results[root.selectedIndex()];
+                                if (item && item.kind === "file")
+                                    root.revealFile(item);
+                                event.accepted = true;
+                                return;
+                            }
                             if (ctrl && event.key === Qt.Key_K) {
                                 if (root.actionOpen)
                                     root.closeActions();
@@ -1186,10 +1382,11 @@ Scope {
                         font.family: Theme.font
                         font.pixelSize: 15
                         text: root.actionOpen ? "Search actions…"
+                            : root.mode === "files" ? "Search files…"
                             : root.mode === "clipboard" ? "Search clipboard…"
                             : root.mode === "themes" ? "Switch theme…"
                             : root.mode === "emoji" ? "Search emoji…"
-                            : "Search apps, commands, math, web…"
+                            : "Search apps, files, commands, math, web…"
                     }
 
                     Rectangle {
@@ -1207,6 +1404,7 @@ Scope {
                             anchors.centerIn: parent
                             text: root.actionOpen ? "Actions"
                                 : root.mode === "all" ? "All"
+                                : root.mode === "files" ? "Files"
                                 : root.mode === "clipboard" ? "Clipboard"
                                 : root.mode === "themes" ? "Themes" : "Emoji"
                             color: Theme.base05
@@ -1353,7 +1551,7 @@ Scope {
                                         }
                                         Text {
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: { const k = resultDelegate.modelData.kind; return k === "app" ? "App" : k === "command" ? "Command" : k === "calc" ? "Calc" : k === "web" ? "Web" : k === "clipboard" ? "Clip" : k === "theme" ? "Theme" : k === "emoji" ? "Emoji" : k === "action" ? "Action" : ""; }
+                                            text: { const k = resultDelegate.modelData.kind; return k === "app" ? "App" : k === "command" ? "Command" : k === "calc" ? "Calc" : k === "web" ? "Web" : k === "clipboard" ? "Clip" : k === "theme" ? "Theme" : k === "emoji" ? "Emoji" : k === "action" ? "Action" : k === "file" ? (resultDelegate.modelData.folder ? "Folder" : "File") : ""; }
                                             color: Theme.base03
                                             font.family: Theme.font
                                             font.pixelSize: 9
@@ -1468,6 +1666,16 @@ Scope {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.detailItem !== null && root.detailItem.kind === "emoji" ? root.detailItem.emoji : ""
                                 font.pixelSize: 72
+                            }
+
+                            Image {
+                                visible: root.previewPath !== "" && status === Image.Ready
+                                width: parent.width
+                                height: 150
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                sourceSize.width: 480
+                                source: /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(root.previewPath) ? root.fileUri(root.previewPath) : ""
                             }
 
                             // Rich theme preview: wallpaper thumbnail, mini desktop card and swatches.
@@ -1604,6 +1812,9 @@ Scope {
                             Text {
                                 width: parent.width
                                 wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                maximumLineCount: 18
+                                elide: Text.ElideRight
                                 text: root.detailBody
                                 color: Theme.base04
                                 font.family: Theme.font
@@ -1627,6 +1838,7 @@ Scope {
                         text: root.notice.length > 0 ? root.notice
                             : root.confirmItem !== null ? "Enter confirms · Esc cancels"
                             : root.actionOpen ? "↑↓ Actions · Enter Run · Esc Back"
+                            : root.previewPath !== "" ? "Enter Open · Ctrl+Enter Show in Strata · Ctrl+K Actions · Esc Close"
                             : "↑↓ Navigate · Enter Run · Ctrl+K Actions · Ctrl+Shift+F Pin · Esc Close"
                         color: root.notice.length > 0 ? Theme.base0B : Theme.base03
                         font.family: Theme.font

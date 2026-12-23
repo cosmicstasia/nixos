@@ -72,6 +72,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     defaultApplications =
       let
         browser = "zen-beta.desktop";
+        editor = "org.neovim.nvim.desktop";
         images = "org.gnome.Loupe.desktop";
         video = "mpv.desktop";
       in
@@ -83,7 +84,12 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         "x-scheme-handler/unknown" = browser;
         "application/pdf" = "org.gnome.Evince.desktop";
         "inode/directory" = "io.github.lgse.Strata.desktop";
-        "text/plain" = "nvim.desktop";
+        "text/plain" = editor;
+        "text/markdown" = editor;
+        "application/json" = editor;
+        "application/toml" = editor;
+        "application/yaml" = editor;
+        "application/x-shellscript" = editor;
         "image/png" = images;
         "image/jpeg" = images;
         "image/gif" = images;

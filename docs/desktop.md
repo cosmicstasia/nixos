@@ -25,9 +25,11 @@ The bar is organized into **left**, **centre**, and **right** sections. Hold **`
 
 ## Launcher (`SUPER+Space`)
 
-Raycast-style unified root search covering apps, system commands, calculator & unit conversions, clipboard history (`SUPER+Shift+V`), emoji picker, web search fallback, and theme switcher (`SUPER+Ctrl+T`).
+Raycast-style unified root search covering apps, files, system commands, calculator & unit conversions, clipboard history (`SUPER+Shift+V`), emoji picker, web search fallback, and theme switcher (`SUPER+Ctrl+T`).
 
 - Ranks using frecency + learned query aliases.
+- **Files:** matches names and folders across the home folder, listed fresh by `fd` on every open (hidden and git-ignored files are skipped). Several words narrow the path, e.g. `docs theming`. Run "Search Files" (or `qs -c main ipc call launcher files`) for files only.
+- **`Enter`** opens a file, **`Ctrl+Enter`** shows it in Strata.
 - **`Ctrl+K`** opens the action panel for the selected result (pin, copy command, cycle theme wallpaper, delete clipboard entry).
 - **`Ctrl+Shift+F`** pins/unpins a favorite.
 - **`Ctrl+1…9`** quick-picks a result.
