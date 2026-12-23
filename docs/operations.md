@@ -70,6 +70,21 @@ sudo systemctl start restic-backups-daily.service
 sudo systemctl reset-failed restic-backups-daily restic-backup-notify snapper-timeline
 ```
 
+## Binary Cache (Attic)
+
+- **Endpoint:** `https://attic.brookmimir.com/nix-cache` (public read, no token; configured in `modules/nixos/common.nix`).
+- **Public key:** `nix-cache:DIECAygIp4vfjOgu2V+McoBEqn/Up6eZOAf4AsikIkg=`
+- **DNS:** requires a Cloudflare `CNAME attic -> home.brookmimir.com` (DNS only / not proxied). Until that record exists, Nix falls back to `cache.nixos.org` after the 5 s connect timeout.
+- **Push token:** `kubectl -n attic get secret attic-push-token -o jsonpath='{.data.token}' | base64 -d` (valid one year, `nix-cache` only).
+- **Push:**
+
+  ```sh
+  attic login attic https://attic.brookmimir.com/ "$PUSH_TOKEN"   # once
+  attic push attic:nix-cache $(readlink -f result)
+  ```
+
+- **Ops:** deployed in the `attic` namespace on the k8s cluster; SQLite index + signing key live on PVC `attic-data` (back this volume up separately from the S3 bucket `nix-attic`). The container image currently tracks `:latest`; pin it to a digest when convenient.
+
 ## Secrets (sops-nix)
 
 Secrets are encrypted with the host SSH ed25519 key (age recipient listed in `.sops.yaml`).
