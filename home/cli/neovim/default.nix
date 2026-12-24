@@ -76,8 +76,12 @@ in
       cargo
       rustfmt
       clippy
-      # c/c++ (clangd extra); lldb-dap backs Rust DAP via rustaceanvim
+      # c/c++ (clangd extra); clang/clang++/cmake/ninja for building; lldb-dap
+      # backs C/C++ and Rust DAP
+      clang
       clang-tools
+      cmake
+      ninja
       lldb
       # java (java extra, nvim-jdtls)
       # headless JDK on servers keeps gtk+3 out of the closure
