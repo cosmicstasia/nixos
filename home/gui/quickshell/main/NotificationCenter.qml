@@ -209,7 +209,7 @@ Scope {
                     // Click a card to remove it from the history.
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: NotifState.history.remove(card.index)
+                        onClicked: NotifState.removeHistory(card.index)
                     }
                 }
             }

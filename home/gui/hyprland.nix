@@ -283,6 +283,8 @@ in
       hl.bind(mod .. " + C", hl.dsp.exec_cmd("${qs} -c main ipc call quicksettings toggle"))
       hl.bind(mod .. " + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications center"))
       hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications dnd"))
+      hl.bind(mod .. " + ALT + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications showHistory"))
+      hl.bind(mod .. " + CTRL + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications keyboard"))
 
       -- Windows and session
       hl.bind(mod .. " + W", hl.dsp.window.close())

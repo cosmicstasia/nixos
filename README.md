@@ -132,6 +132,7 @@ Press **`SUPER+/`** anywhere for the live cheat sheet.
 | `SUPER+Shift+V` | Clipboard history |
 | `SUPER+Shift+T` | btop in a floating window |
 | `SUPER+C` / `SUPER+N` | Quick settings / Notification centre |
+| `SUPER+Shift+N` / `SUPER+Alt+N` / `SUPER+Ctrl+N` | Notifications: Do Not Disturb / replay history / keyboard control |
 | `SUPER+Esc` / `SUPER+Shift+Esc` | Lock screen / Power menu |
 | `SUPER+1…9` / `SUPER+Shift+1…9` | Switch workspace / send window |
 | `SUPER+H/J/K/L` | Focus window (`+Shift` swaps) |

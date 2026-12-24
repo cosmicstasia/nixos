@@ -1,6 +1,7 @@
-// Shared notification state: history (newest first, last 50), unread count,
-// do-not-disturb, and whether the centre is open. Written by
-// Notifications.qml, read by the bar's bell and NotificationCenter.qml.
+// Shared notification state: do-not-disturb, unread count, the history shown
+// in the notification centre panel, and whether that panel is open. The deck
+// daemon (Notifications.qml) owns the real state and mirrors it here for the
+// bar, QuickSettings, launcher and NotificationCenter.
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -12,24 +13,23 @@ Singleton {
     property bool centerOpen: false
     property int unread: 0
     property ListModel history: ListModel {}
-
-    function add(n) {
-        history.insert(0, {
-            appName: n.appName || "",
-            summary: n.summary || "",
-            body: n.body || "",
-            critical: n.urgency === 2,
-            time: Qt.formatTime(new Date(), "HH:mm")
-        });
-        if (history.count > 50)
-            history.remove(50, history.count - 50);
-        if (!centerOpen)
-            unread++;
-    }
+    property var service: null
 
     function clear() {
-        history.clear();
-        unread = 0;
+        if (service) {
+            service.clearHistory();
+        } else {
+            history.clear();
+            unread = 0;
+        }
+    }
+
+    function removeHistory(index) {
+        if (service) {
+            service.removeHistoryAt(index);
+        } else {
+            history.remove(index);
+        }
     }
 
     onCenterOpenChanged: if (centerOpen)

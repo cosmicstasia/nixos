@@ -35,6 +35,13 @@ Raycast-style unified root search covering apps, files, system commands, calcula
 - **`Ctrl+Shift+F`** pins/unpins a favorite.
 - **`Ctrl+1…9`** quick-picks a result.
 
+## Notifications
+
+- Quickshell owns `org.freedesktop.Notifications` and draws cards as grouped decks on the focused output. Hover a deck to expand it; left-click activates the card (click command, app action, window/source focus or link), while right/middle-click or the hover close button dismisses it.
+- Cards support app/image icons, safe body markup and clickable links, verification-code detection with **Copy code** (kept out of clipboard history and cleared after a minute), sender action buttons and transient/restored rows.
+- **`SUPER+N`** opens the history centre, **`SUPER+Shift+N`** toggles Do Not Disturb, **`SUPER+Alt+N`** replays recent cards on the deck, and **`SUPER+Ctrl+N`** gives the deck keyboard control (`j`/`k`, `1`–`9`, `Enter`, `Delete`, `Esc`). DND and fullscreen windows silence ordinary cards while still recording them in history; critical battery/CLI alerts, user confirmations and verification codes get through.
+- State persists in `~/.local/state/dotfiles/notifications/{live,history,quiet}.json` (0600, private directory).
+
 ## Calendar & Google Calendar
 
 Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US Sunday-first calendar backed by **`gcalcli`**.
