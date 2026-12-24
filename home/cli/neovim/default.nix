@@ -73,6 +73,8 @@ in
       rust-analyzer
       rustc
       cargo
+      rustfmt
+      clippy
       # c/c++ (clangd extra)
       clang-tools
       # java (java extra, nvim-jdtls)

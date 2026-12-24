@@ -23,6 +23,19 @@ return {
           },
         },
         ty = {},
+        bashls = { mason = false },
+        yamlls = {
+          mason = false,
+          settings = {
+            redhat = { telemetry = { enabled = false } },
+            yaml = {
+              keyOrdering = false,
+              format = { enable = true },
+              validate = true,
+              schemaStore = { enable = true },
+            },
+          },
+        },
       },
     },
   },
