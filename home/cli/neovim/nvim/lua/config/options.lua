@@ -9,3 +9,7 @@ if zsh ~= "" then
   vim.opt.shell = zsh
   vim.opt.shellcmdflag = "-c"
 end
+
+-- LazyVim language extras: use Nix-provided ty LSP and ruff diagnostics.
+vim.g.lazyvim_python_lsp = "ty"
+vim.g.lazyvim_python_ruff = "ruff"

@@ -59,10 +59,11 @@ in
       nixd
       nixfmt
       statix
-      # python (ty is configured in lsp.lua; venv-selector uses fd)
+      # python (ty is configured in lsp.lua; venv-selector uses fd; debugpy for nvim-dap)
       pyright
       ruff
       ty
+      python3Packages.debugpy
       # go
       gopls
       gotools
@@ -75,8 +76,9 @@ in
       cargo
       rustfmt
       clippy
-      # c/c++ (clangd extra)
+      # c/c++ (clangd extra); lldb-dap backs Rust DAP via rustaceanvim
       clang-tools
+      lldb
       # java (java extra, nvim-jdtls)
       # headless JDK on servers keeps gtk+3 out of the closure
       (if cfg.gui then jdt-language-server else jdt-language-server.override { jdk = jdk21_headless; })
