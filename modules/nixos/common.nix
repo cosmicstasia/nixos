@@ -1,4 +1,19 @@
 { lib, pkgs, hostName, user, ... }:
+let
+  atticPush = pkgs.callPackage ../../pkgs/attic-push.nix { };
+  # Runs after every local build on hosts where sops provides the Attic push
+  # token. Failures are logged and never fail the build itself.
+  atticPostBuildHook = pkgs.writeShellScript "attic-post-build-hook" ''
+    set -u
+    if [ -z "''${OUT_PATHS:-}" ] || [ ! -r /run/secrets/attic_push_token ]; then
+      exit 0
+    fi
+    if ! printf '%s\n' $OUT_PATHS | ${atticPush}/bin/attic-push push -j 1 attic:nix-cache --stdin; then
+      echo "attic-post-build-hook: upload failed; build still succeeded" >&2
+    fi
+    exit 0
+  '';
+in
 {
   networking.hostName = hostName;
 
@@ -33,6 +48,8 @@
       ];
       # Don't let a sleeping/offline NAS slow down builds.
       connect-timeout = 5;
+      # Auto-push locally built paths to Attic (no-op without the sops token).
+      post-build-hook = "${atticPostBuildHook}";
     };
     optimise = {
       automatic = true;
@@ -112,6 +129,7 @@
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 3773 ];
 
   environment.systemPackages = with pkgs; [
+    atticPush
     git
     vim
     curl
