@@ -231,6 +231,11 @@ metadata:
   namespace: attic
   annotations:
     cert-manager.io/cluster-issuer: <DISCOVERED_ISSUER>
+    # Large pushes upload many chunks; ingress-nginx's default 60 s read
+    # timeout returns 504 midway through big paths (e.g. Strata).
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
 spec:
   ingressClassName: <DISCOVERED_INGRESS_CLASS>
   tls:

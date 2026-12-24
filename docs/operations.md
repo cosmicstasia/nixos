@@ -75,7 +75,7 @@ sudo systemctl reset-failed restic-backups-daily restic-backup-notify snapper-ti
 - **Endpoint:** `https://attic.brookmimir.com/nix-cache` (public read, no token; configured in `modules/nixos/common.nix`).
 - **Public key:** `nix-cache:DIECAygIp4vfjOgu2V+McoBEqn/Up6eZOAf4AsikIkg=`
 - **DNS:** requires a Cloudflare `CNAME attic -> home.brookmimir.com` (DNS only / not proxied). Until that record exists, Nix falls back to `cache.nixos.org` after the 5 s connect timeout.
-- **Push token:** `kubectl -n attic get secret attic-push-token -o jsonpath='{.data.token}' | base64 -d` (valid one year, `nix-cache` only).
+- **Push token:** stored encrypted in `secrets/attic.yaml` (same sops age key as the Restic secrets), written to `~/.config/attic/config.toml` on activation; the k8s Secret `attic-push-token` remains the source of truth if it needs re-encrypting.
 - **Push:**
 
   ```sh
@@ -83,6 +83,7 @@ sudo systemctl reset-failed restic-backups-daily restic-backup-notify snapper-ti
   attic push attic:nix-cache $(readlink -f result)
   ```
 
+- **Large pushes:** ingress-nginx needs `proxy-read-timeout`/`proxy-send-timeout` of 600s; the default 60s returns HTTP 504 partway through big paths.
 - **Ops:** deployed in the `attic` namespace on the k8s cluster; SQLite index + signing key live on PVC `attic-data` (back this volume up separately from the S3 bucket `nix-attic`). The container image currently tracks `:latest`; pin it to a digest when convenient.
 
 ## Secrets (sops-nix)
