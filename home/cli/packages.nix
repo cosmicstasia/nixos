@@ -109,6 +109,8 @@ in
         uv
         maven
         cmake
+        clang
+        gcc
         ruby
         # Python tooling
         ruff
