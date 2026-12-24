@@ -48,6 +48,9 @@ in
       ripgrep
       lazygit
       nodejs_24
+      # formatters used by LazyVim extras (Markdown/JSON/etc)
+      prettier
+      markdown-toc
       # lua
       lua-language-server
       stylua
@@ -66,8 +69,10 @@ in
       gofumpt
       golangci-lint
       delve
-      # rust
+      # rust (rust-analyzer needs rustc/cargo for sysroot and Cargo projects)
       rust-analyzer
+      rustc
+      cargo
       # c/c++ (clangd extra)
       clang-tools
       # java (java extra, nvim-jdtls)
@@ -90,7 +95,7 @@ in
       bash-language-server
       shellcheck
       shfmt
-    ];
+    ] ++ lib.optional cfg.gui zathura;
   };
 
   # lua/ is a read-only links into the store (atomic, rollbackable).
@@ -113,5 +118,9 @@ in
 
   home.sessionVariables = lib.optionalAttrs (cfg.obsidianVault != "") {
     OBSIDIAN_VAULT = cfg.obsidianVault; # read by lua/plugins/obsidian.lua
+  } // {
+    # Use the Nix-packaged plugin (node-based) instead of letting
+    # markdown-preview.nvim download a generic Linux ELF that NixOS can't run.
+    NEOVIM_MARKDOWN_PREVIEW_DIR = "${pkgs.vimPlugins.markdown-preview-nvim}";
   };
 }
