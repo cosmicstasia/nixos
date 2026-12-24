@@ -55,6 +55,9 @@ update
 # Update all flake inputs (system packages, Home Manager, etc.) and switch
 upgrade
 
+# Bump release-pinned flake inputs (Hermes Agent, Strata) and lock them
+./scripts/update-tag-pins.sh
+
 # Explicit host switch
 nh os switch ~/nixos -- -H <host>
 
@@ -95,9 +98,9 @@ Home Manager is integrated into the NixOS configuration (`useGlobalPkgs = true`)
 │   ├── options.nix            # Shared dotfiles.* options
 │   ├── cli/                   # Headless tools: zsh, nushell, git, ssh, tmux, nvim, yazi, herdr, agents
 │   └── gui/                   # Hyprland Lua, Quickshell (main + lock), theme engine, GUI apps
-├── pkgs/                      # Local packages (hermes-desktop, artcraft-launcher, fileindex, lock-screen, restic-tray, ...)
+├── pkgs/                      # Local packages (artcraft-launcher, fileindex, lock-screen, restic-tray, ...)
 ├── secrets/                   # sops-encrypted secrets (nixos.yaml, gcalcli-oauth.bin)
-├── scripts/                   # Secret migration & sync helpers
+├── scripts/                   # Secret migration, sync & release-pin helpers
 ├── themes/                    # 19 theme palettes (colors.toml, btop.theme, neovim.lua)
 ├── wallpapers/                # Theme wallpaper packs
 └── docs/                      # Detailed documentation

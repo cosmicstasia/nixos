@@ -45,6 +45,14 @@
       url = "github:nickmartin1ee7/grok-bot-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Hermes Agent + Desktop from the official Nix flake (compiled from
+    # source, no manually hashed AppImage). Pinned to a release tag; bump it
+    # with `scripts/update-tag-pins.sh`. Keep its locked nixpkgs: v1.1.0's
+    # patchelf workaround does not apply to our newer nixpkgs.
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent/v1.1.0";
+      inputs.home-manager.follows = "home-manager";
+    };
   };
 
   outputs =
@@ -60,11 +68,20 @@
       claude-code,
       strata,
       grok-bot,
+      hermes-agent,
       ...
     }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
+      # Upstream's flake leaves the package version at 0.0.0; recover the
+      # release version from the locked tag so runtime/plugin checks see it.
+      hermesVersion =
+        let
+          lock = builtins.fromJSON (builtins.readFile ./flake.lock);
+          node = lock.nodes.${lock.nodes.root.inputs.hermes-agent};
+        in
+        lib.removePrefix "v" (node.original.ref or "0.0.0");
 
       mkNixos =
         {
@@ -104,6 +121,9 @@
                   inherit user;
                   zenBrowser = zen-browser.packages.${system}.default;
                   grokBot = grok-bot.packages.${system}.grok-bot;
+                  hermesAgent = hermes-agent.packages.${system}.default.override {
+                    version = hermesVersion;
+                  };
                 };
                 users.${user.name} = {
                   imports = [
@@ -111,6 +131,7 @@
                     ./home/gui
                     superwhisper.homeManagerModules.default
                     pods.homeManagerModules.default
+                    hermes-agent.homeManagerModules.default
                   ];
                   dotfiles = {
                     profile = "workstation";

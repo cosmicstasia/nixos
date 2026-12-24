@@ -62,6 +62,11 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 - Apps are installed as AppImages in `~/Applications` with their own menu entries; `programs.appimage.binfmt` lets them (and any other AppImage) run directly.
 - The apps are managed by the launcher, not by Nix. The launcher itself is pinned in `pkgs/artcraft-launcher.nix`: bump `version` and `sha256` (from the release's `SHA256SUMS.txt`).
 
+## Hermes Desktop
+
+- Hermes Agent and Hermes Desktop come from the official `NousResearch/hermes-agent` flake (`hermes-agent` input + upstream Home Manager module), built from source with the Nix-built agent runtime instead of wrapping the AppImage.
+- Pinned to a tagged release; bump Hermes Agent and Strata together with `./scripts/update-tag-pins.sh`, then run `nix flake check --no-build` and `update`.
+
 ## Superwhisper Dictation
 
 - Installed from the official `superultrainc/superwhisper-linux-releases` flake and Home Manager module (`superwhisper.service`).

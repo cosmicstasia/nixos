@@ -7,6 +7,7 @@
     ./ghostty.nix
     ./rex.nix
     ./emacs.nix
+    ./hermes.nix
     ./fileindex.nix
     ./zed.nix
     ./vscode.nix
@@ -77,8 +78,6 @@
     # Google Calendar CLI (backs the Quickshell calendar popup).
     gcalcli
 
-    # Hermes Desktop (prebuilt AppImage).
-    (callPackage ../../pkgs/hermes-desktop.nix { })
     (callPackage ../../pkgs/artcraft-launcher.nix { })
   ];
 }
