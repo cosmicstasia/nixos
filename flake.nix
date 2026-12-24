@@ -40,15 +40,38 @@
       url = "github:lgse/strata/v1.5.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Grok Bot desktop (official Linux builds, updated daily upstream).
+    grok-bot = {
+      url = "github:nickmartin1ee7/grok-bot-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, nixos-hardware, sops-nix, superwhisper, pods, claude-code, strata, ... }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      home-manager,
+      zen-browser,
+      nixos-hardware,
+      sops-nix,
+      superwhisper,
+      pods,
+      claude-code,
+      strata,
+      grok-bot,
+      ...
+    }:
     let
       lib = nixpkgs.lib;
       user = import ./users/anastasia.nix;
 
       mkNixos =
-        { hostName, system ? "x86_64-linux", extraModules ? [ ] }:
+        {
+          hostName,
+          system ? "x86_64-linux",
+          extraModules ? [ ],
+        }:
         lib.nixosSystem {
           inherit system;
           specialArgs = { inherit hostName user; };
@@ -80,6 +103,7 @@
                 extraSpecialArgs = {
                   inherit user;
                   zenBrowser = zen-browser.packages.${system}.default;
+                  grokBot = grok-bot.packages.${system}.grok-bot;
                 };
                 users.${user.name} = {
                   imports = [

@@ -1,5 +1,5 @@
 # Desktop home: Hyprland + Quickshell, terminals, GUI apps, editor GUIs.
-{ pkgs, zenBrowser, ... }:
+{ pkgs, zenBrowser, grokBot, ... }:
 {
   imports = [
     ../options.nix
@@ -70,6 +70,9 @@
 
     # AirDrop-style local file transfer.
     localsend
+
+    # Grok Bot desktop (official Linux build).
+    grokBot
 
     # Google Calendar CLI (backs the Quickshell calendar popup).
     gcalcli

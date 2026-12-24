@@ -21,6 +21,26 @@
         "type": "github"
       }
     },
+    "grok-bot": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798034671,
+        "narHash": "sha256-D7b6xHrq+A1gHxyyEv3DKGBN7r0308NJ9rq0yOSl+GA=",
+        "owner": "nickmartin1ee7",
+        "repo": "grok-bot-nix",
+        "rev": "a2c0840d3fdd18e3d7646cc1493d359c2e9d6f40",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nickmartin1ee7",
+        "repo": "grok-bot-nix",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -101,6 +121,7 @@
     "root": {
       "inputs": {
         "claude-code": "claude-code",
+        "grok-bot": "grok-bot",
         "home-manager": "home-manager",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs",
@@ -218,11 +239,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798002116,
-        "narHash": "sha256-9jW0w9zu8jpfkimW4lPRvefMLYd8xzh6ZC0Ci0JNBMw=",
+        "lastModified": 1798070494,
+        "narHash": "sha256-kL++s227tJdg7x/pz6OfDANA9kM/Ysgqd8ps+fnCHGg=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "cb75f999cdc39fb1640c4fb54b7c70ca580adf2e",
+        "rev": "740861e0cf729d9cde7288bb9d2ab403ba21b989",
         "type": "github"
       },
       "original": {
