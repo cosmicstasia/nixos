@@ -1,18 +1,7 @@
 { lib, pkgs, hostName, user, ... }:
 let
   atticPush = pkgs.callPackage ../../pkgs/attic-push.nix { };
-  # Runs after every local build on hosts where sops provides the Attic push
-  # token. Failures are logged and never fail the build itself.
-  atticPostBuildHook = pkgs.writeShellScript "attic-post-build-hook" ''
-    set -u
-    if [ -z "''${OUT_PATHS:-}" ] || [ ! -r /run/secrets/attic_push_token ]; then
-      exit 0
-    fi
-    if ! printf '%s\n' $OUT_PATHS | ${atticPush}/bin/attic-push push -j 1 attic:nix-cache --stdin; then
-      echo "attic-post-build-hook: upload failed; build still succeeded" >&2
-    fi
-    exit 0
-  '';
+  atticWatchStore = pkgs.callPackage ../../pkgs/attic-watch-store.nix { };
 in
 {
   networking.hostName = hostName;
@@ -48,12 +37,27 @@ in
       ];
       # Don't let a sleeping/offline NAS slow down builds.
       connect-timeout = 5;
-      # Auto-push locally built paths to Attic (no-op without the sops token).
-      post-build-hook = "${atticPostBuildHook}";
     };
     optimise = {
       automatic = true;
       dates = [ "Sun 03:45" ];
+    };
+  };
+
+  # Upload new store paths to Attic in the background (waiting for the sops
+  # token on hosts that have one); builds never block on uploads.
+  systemd.services.attic-watch-store = {
+    description = "Watch the Nix store and upload new paths to the Attic cache";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      ExecStart = "${atticWatchStore}/bin/attic-watch-store";
+      Restart = "always";
+      RestartSec = 10;
+      RuntimeDirectory = "attic-watch-store";
+      Nice = 10;
+      IOSchedulingClass = "idle";
     };
   };
 

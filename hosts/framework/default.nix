@@ -9,8 +9,8 @@
   ];
 
   # Attic push token. secrets/attic.yaml must include this host's SSH-derived
-  # age recipient; install.sh adds it on deployment. The post-build-hook then
-  # pushes local builds to the cache.
+  # age recipient; install.sh adds it on deployment. The attic-watch-store
+  # service then pushes local builds to the cache in the background.
   sops = {
     defaultSopsFile = ../../secrets/attic.yaml;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];

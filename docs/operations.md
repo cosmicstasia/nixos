@@ -28,7 +28,7 @@ On an actual deployment (after confirmation, not `--dry-run`) the installer prep
 1. If `/etc/ssh/ssh_host_ed25519_key{.pub}` is missing on a fresh non-`nixos` install, it generates an ed25519 host key on the target.
 2. It derives the host's age recipient with `ssh-to-age` and appends it under the `secrets/attic.yaml` rule in `.sops.yaml` if missing.
 3. It runs `sops updatekeys --yes secrets/attic.yaml` so the new host can decrypt the Attic push token. This needs an existing age identity that can decrypt the file: the host's own key when deploying from an existing host (e.g. the Dell), or `SOPS_AGE_KEY_FILE`/`SOPS_AGE_KEY` for a fresh Framework install (use your backed-up recovery identity). If no decrypting key is available, the script leaves the recipient in `.sops.yaml`, restores `secrets/attic.yaml`, and exits with the next command to run on a machine that can decrypt.
-4. The Framework host config includes `sops.secrets.attic_push_token`; with the post-build hook, local builds on both hosts then push to `nix-cache`.
+4. The Framework host config includes `sops.secrets.attic_push_token`; the `attic-watch-store` service then pushes local builds on both hosts to `nix-cache` in the background.
 
 Review and commit `.sops.yaml` and `secrets/attic.yaml` after the install (and after any failure that added a recipient). To finish a recipient update from the Dell manually:
 
@@ -96,7 +96,7 @@ sudo systemctl reset-failed restic-backups-daily restic-backup-notify snapper-ti
 - **Public key:** `nix-cache:DIECAygIp4vfjOgu2V+McoBEqn/Up6eZOAf4AsikIkg=`
 - **DNS:** requires a Cloudflare `CNAME attic -> home.brookmimir.com` (DNS only / not proxied). Until that record exists, Nix falls back to `cache.nixos.org` after the 5 s connect timeout.
 - **Push token:** stored encrypted in `secrets/attic.yaml` (same sops age key as the Restic secrets), written to `~/.config/attic/config.toml` on activation; the k8s Secret `attic-push-token` remains the source of truth if it needs re-encrypting.
-- **Push:** locally built paths are pushed automatically by Nix's `post-build-hook` (`attic-push -j 1`, failures only logged). Manual pushes use `attic-push push attic:nix-cache <store-path>` (or `attic push ...`; the user's config comes from sops via `home/cli/attic.nix`).
+- **Push:** `attic-watch-store.service` watches `/nix/store` and uploads new paths asynchronously (`attic watch-store -j 1`), so builds and `update` never wait on uploads. Manual pushes use `attic-push push attic:nix-cache <store-path>` (or `attic push ...`; the user's config comes from sops via `home/cli/attic.nix`).
 
 - **Large pushes:** ingress-nginx needs `proxy-read-timeout`/`proxy-send-timeout` of 600s; the default 60s returns HTTP 504 partway through big paths.
 - **Ops:** deployed in the `attic` namespace on the k8s cluster; SQLite index + signing key live on PVC `attic-data` (back this volume up separately from the S3 bucket `nix-attic`). The container image currently tracks `:latest`; pin it to a digest when convenient.
