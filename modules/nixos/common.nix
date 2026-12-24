@@ -1,6 +1,7 @@
 { lib, pkgs, hostName, user, ... }:
 let
   atticPush = pkgs.callPackage ../../pkgs/attic-push.nix { };
+  atticWatchStore = pkgs.callPackage ../../pkgs/attic-watch-store.nix { };
 in
 {
   networking.hostName = hostName;
@@ -40,6 +41,23 @@ in
     optimise = {
       automatic = true;
       dates = [ "Sun 03:45" ];
+    };
+  };
+
+  # Upload new store paths to Attic in the background (waiting for the sops
+  # token on hosts that have one); builds never block on uploads.
+  systemd.services.attic-watch-store = {
+    description = "Watch the Nix store and upload new paths to the Attic cache";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      ExecStart = "${atticWatchStore}/bin/attic-watch-store";
+      Restart = "always";
+      RestartSec = 10;
+      RuntimeDirectory = "attic-watch-store";
+      Nice = 10;
+      IOSchedulingClass = "idle";
     };
   };
 
