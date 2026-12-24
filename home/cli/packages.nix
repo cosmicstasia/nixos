@@ -27,14 +27,6 @@ let
   # gradle's setup hook hard-codes the full openjdk (gtk+3), so on the
   # headless server gradle lives only in `nix develop .#java`.
   gradle = optionals gui [ pkgs.gradle ];
-  # clang and gcc wrappers both ship `cc`/`c++`/`cpp`, which collide in a
-  # buildEnv profile; combine them once with collision-tolerant linking.
-  cppToolchain = pkgs.buildEnv {
-    name = "cpp-toolchain";
-    paths = [ pkgs.gcc pkgs.clang ];
-    pathsToLink = [ "/bin" ];
-    ignoreCollisions = true;
-  };
 in
 {
   options.dotfiles.packages = {
@@ -116,7 +108,7 @@ in
         uv
         maven
         cmake
-        cppToolchain
+        clang
         ruby
         # Python tooling
         ruff
