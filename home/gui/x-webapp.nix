@@ -9,7 +9,7 @@ in
   xdg.desktopEntries.x-webapp = {
     name = "X";
     genericName = "X Web App";
-    comment = "Open X in a fullscreen kiosk window";
+    comment = "Open X in a frameless app window";
     exec = "${xWebapp}/bin/x-webapp";
     icon = "twitter-x";
     terminal = false;

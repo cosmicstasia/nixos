@@ -65,7 +65,7 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 
 ## Web Apps
 
-- **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a fullscreen Chromium kiosk window with its own profile in `~/.local/share/x-webapp`. Sign in once on first launch; the session persists across restarts. Close the window with `SUPER+W`.
+- **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a frameless Chromium app window (`--app`) with its own profile in `~/.local/share/x-webapp`. It tiles and behaves like a normal window; press `SUPER+F` for fullscreen and `SUPER+W` to close. Sign in once on first launch; the session persists across restarts.
 
 ## ArtCraft Launcher
 

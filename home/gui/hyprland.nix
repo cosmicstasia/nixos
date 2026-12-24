@@ -232,6 +232,12 @@ in
           match = { float = false },
           ["hyprbars:no_bar"] = true,
         })
+
+        hl.window_rule({
+          name = "no-hyprbars-on-x-webapp",
+          match = { class = "^x-webapp$" },
+          ["hyprbars:no_bar"] = true,
+        })
       end
 
       -- Shrink and center windows whenever they switch to floating (SUPER+T,
@@ -264,6 +270,14 @@ in
         float = true,
         center = true,
         size = { "monitor_w*0.64", "monitor_h*0.7" },
+      })
+
+      -- Chromium app windows (the X web app): tile like any other window
+      -- instead of opening floating with a title bar.
+      hl.window_rule({
+        name = "x-webapp-tiled",
+        match = { class = "^x-webapp$" },
+        tile = true,
       })
 
       local mod = "SUPER"

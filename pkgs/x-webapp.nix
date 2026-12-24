@@ -1,5 +1,5 @@
-# X web app: a fullscreen Chromium kiosk window with its own persistent
-# profile, opened by the launcher shortcut or SUPER+Shift+X.
+# X web app: a frameless Chromium app window with its own persistent profile,
+# opened by the launcher shortcut or SUPER+Shift+X.
 { pkgs, lib, ... }:
 pkgs.writeShellApplication {
   name = "x-webapp";
@@ -23,13 +23,12 @@ pkgs.writeShellApplication {
 
     exec ${lib.getExe pkgs.chromium} \
       --user-data-dir="$profile" \
-      --kiosk \
       --class=x-webapp \
+      --app=https://x.com/ \
       --no-first-run \
       --no-default-browser-check \
       --disable-session-crashed-bubble \
       --hide-crash-restore-bubble \
-      --password-store=gnome-libsecret \
-      https://x.com
+      --password-store=gnome-libsecret
   '';
 }
