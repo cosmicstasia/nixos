@@ -1,6 +1,7 @@
 Apps and shell
   SUPER+Return               Terminal
   SUPER+Shift+Return         Default browser
+  SUPER+Shift+X              X web app (fullscreen Chromium kiosk)
   Alt+Space                  Toggle Superwhisper dictation
   SUPER+Space                App launcher / root search
   SUPER+G                    Workspace overview

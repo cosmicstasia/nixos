@@ -63,6 +63,10 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 - **Strata** (`SUPER+Shift+F`) opens folders, answers "open file location", and provides Open/Save dialogs through the desktop portal, with GTK as the fallback.
 - Apps that draw their own file dialogs instead of using the portal are unaffected. Firefox and Zen are switched to the portal in `home/gui/firefox-policies.nix`.
 
+## Web Apps
+
+- **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a fullscreen Chromium kiosk window with its own profile in `~/.local/share/x-webapp`. Sign in once on first launch; the session persists across restarts. Close the window with `SUPER+W`.
+
 ## ArtCraft Launcher
 
 - `artcraft-launcher` installs, updates and opens the Craft apps (PhotoCraft, FilmCraft, ...).

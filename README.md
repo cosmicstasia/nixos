@@ -125,6 +125,7 @@ Press **`SUPER+/`** anywhere for the live cheat sheet.
 | Keys | Action |
 | --- | --- |
 | `SUPER+Return` / `SUPER+Shift+Return` | Ghostty terminal / Zen Browser |
+| `SUPER+Shift+X` | X web app in a fullscreen Chromium kiosk window |
 | `SUPER+Space` | Raycast-style launcher |
 | `Alt+Space` | Toggle Superwhisper dictation |
 | `SUPER+G` / `4-finger ↑` | Hyprspace workspace overview |
