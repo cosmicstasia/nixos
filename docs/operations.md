@@ -99,6 +99,7 @@ sudo systemctl reset-failed restic-backups-daily restic-backup-notify snapper-ti
 - **Push:** `attic-watch-store.service` watches `/nix/store` and uploads new paths asynchronously (`attic watch-store -j 1`), so builds and `update` never wait on uploads. Manual pushes use `attic-push push attic:nix-cache <store-path>` (or `attic push ...`; the user's config comes from sops via `home/cli/attic.nix`).
 
 - **Large pushes:** ingress-nginx needs `proxy-read-timeout`/`proxy-send-timeout` of 600s; the default 60s returns HTTP 504 partway through big paths.
+- **Chunking:** 1 MiB average chunks (`nar-size-threshold = 1048576`, `min-size = 262144`, `avg-size = 1048576`, `max-size = 4194304`) to avoid RustFS small-write limits (60 writes/s).
 - **Ops:** deployed in the `attic` namespace on the k8s cluster; SQLite index + signing key live on PVC `attic-data` (back this volume up separately from the S3 bucket `nix-attic`). The container image currently tracks `:latest`; pin it to a digest when convenient.
 
 ## Secrets (sops-nix)

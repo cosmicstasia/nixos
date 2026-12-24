@@ -125,10 +125,10 @@ data:
     endpoint = "https://s3.brookmimir.com"
 
     [chunking]
-    nar-size-threshold = 65536
-    min-size = 16384
-    avg-size = 65536
-    max-size = 262144
+    nar-size-threshold = 1048576
+    min-size = 262144
+    avg-size = 1048576
+    max-size = 4194304
 
     [compression]
     type = "zstd"
