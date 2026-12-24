@@ -37,7 +37,7 @@ in
         py = "python3";
         docker = "podman";
         update = "nh os switch /home/anastasia/nixos";
-        upgrade = "nh os switch --update /home/anastasia/nixos";
+        upgrade = "${config.home.homeDirectory}/nixos/scripts/upgrade.sh";
         gc = "sudo nh clean all --keep-since 14d --keep 5";
       }
       // lib.optionalAttrs cfg.gui {

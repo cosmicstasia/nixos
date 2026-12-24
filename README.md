@@ -52,10 +52,11 @@ For a **fresh install**, boot the NixOS installer, mount the target filesystems 
 # Daily rebuild & switch (alias for `nh os switch ~/nixos`)
 update
 
-# Update all flake inputs (system packages, Home Manager, etc.) and switch
+# Bump release-pinned inputs (Hermes Agent, Strata), update all flake inputs,
+# and switch
 upgrade
 
-# Bump release-pinned flake inputs (Hermes Agent, Strata) and lock them
+# Only bump release-pinned flake inputs (Hermes Agent, Strata) and lock them
 ./scripts/update-tag-pins.sh
 
 # Explicit host switch

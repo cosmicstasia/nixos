@@ -59,7 +59,7 @@ in
       docker = "podman";
       cd = "z";
       update = "nh os switch ~/nixos";
-      upgrade = "nh os switch --update ~/nixos";
+      upgrade = "${config.home.homeDirectory}/nixos/scripts/upgrade.sh";
       gc = "sudo nh clean all --keep-since 14d --keep 5";
     }
     // lib.optionalAttrs cfg.gui {

@@ -65,7 +65,7 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 ## Hermes Desktop
 
 - Hermes Agent and Hermes Desktop come from the official `NousResearch/hermes-agent` flake (`hermes-agent` input + upstream Home Manager module), built from source with the Nix-built agent runtime instead of wrapping the AppImage.
-- Pinned to a tagged release; bump Hermes Agent and Strata together with `./scripts/update-tag-pins.sh`, then run `nix flake check --no-build` and `update`.
+- Pinned to a tagged release; `upgrade` bumps Hermes Agent and Strata via `./scripts/update-tag-pins.sh` before updating all inputs and switching. To bump only the tags without switching, run `./scripts/update-tag-pins.sh`.
 
 ## Superwhisper Dictation
 

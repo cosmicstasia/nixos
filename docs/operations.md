@@ -50,6 +50,7 @@ For another machine, copy `hosts/_template` to `hosts/<name>`, register the host
 
 ```sh
 update                                        # nh os switch ~/nixos
+upgrade                                       # bump release tags + nix flake update + switch
 nix flake check --no-build                    # fast eval check
 sudo nixos-rebuild switch --rollback          # roll back immediately
 gc                                            # sudo nh clean all --keep-since 14d --keep 5
