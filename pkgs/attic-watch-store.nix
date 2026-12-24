@@ -28,6 +28,9 @@ writeShellApplication {
     } > "$config_dir/attic/config.toml"
     chmod 600 "$config_dir/attic/config.toml"
     export XDG_CONFIG_HOME="$config_dir"
-    exec attic watch-store -j 1 attic:nix-cache
+    # Keep running across server outages so activation never fails on a 503.
+    until attic watch-store -j 1 attic:nix-cache; do
+      sleep 30
+    done
   '';
 }
