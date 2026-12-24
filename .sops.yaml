@@ -1,3 +1,8 @@
 creation_rules:
+  # Hosts that receive the Attic push token: install.sh appends each host's
+  # SSH-derived age recipient below.
+  - path_regex: secrets/attic\.yaml$
+    age:
+      - age13j2x35hlwp6zrdggx9d325a84rhzwfpueacu52fhy2ty0q0d4geqnfmfgu
   - path_regex: secrets/[^/]+\.(yaml|bin)$
     age: age13j2x35hlwp6zrdggx9d325a84rhzwfpueacu52fhy2ty0q0d4geqnfmfgu

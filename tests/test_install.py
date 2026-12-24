@@ -12,7 +12,18 @@ class InstallerTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name)
-        shutil.copy(Path(__file__).resolve().parents[1] / "install.sh", self.repo)
+        source = Path(__file__).resolve().parents[1]
+        shutil.copy(source / "install.sh", self.repo)
+        shutil.copy(source / ".sops.yaml", self.repo)
+        self.sops_file = self.repo / ".sops.yaml"
+        self.secret = self.repo / "secrets/attic.yaml"
+        self.secret.parent.mkdir(parents=True)
+        self.secret.write_text(
+            "attic_push_token: ENC[test]\n"
+            "sops:\n"
+            "    age:\n"
+            "        - recipient: age13j2x35hlwp6zrdggx9d325a84rhzwfpueacu52fhy2ty0q0d4geqnfmfgu\n"
+        )
         self.hardware = self.repo / "hosts/framework/hardware-configuration.nix"
         self.hardware.parent.mkdir(parents=True)
         self.hardware.write_text("# PLACEHOLDER\n")
@@ -20,10 +31,38 @@ class InstallerTests(unittest.TestCase):
         self.target.mkdir()
         self.log = self.repo / "commands"
         self.log.touch()
+        fake_ssh_to_age = """#!/usr/bin/env bash
+if [[ "$*" == *"-private-key"* ]]; then
+  echo AGE-SECRET-KEY-1TEST
+else
+  echo age1testrecipient
+fi
+"""
+        fake_sops = """#!/usr/bin/env bash
+echo "sops $*" >> sops.log
+if [[ "$1" == "updatekeys" ]]; then
+  grep -q "recipient: age1testrecipient" "$3" 2>/dev/null || \\
+    printf '          recipient: age1testrecipient\\n' >> "$3"
+fi
+exit 0
+"""
+        fake_ssh_keygen = """#!/usr/bin/env bash
+while [[ $# -gt 0 ]]; do
+  case "$1" in -f) shift; key=$1 ;; esac
+  shift
+done
+mkdir -p "$(dirname "$key")"
+echo private > "$key"
+echo pub > "$key.pub"
+chmod 600 "$key"
+"""
         for command, body in {
-            "sudo": 'exec "$@"',
-            "git": "exit 0",
-            "nix": """
+            "sudo": '#!/usr/bin/env bash\nexec "$@"',
+            "git": "#!/usr/bin/env bash\nexit 0",
+            "ssh-to-age": fake_ssh_to_age,
+            "sops": fake_sops,
+            "ssh-keygen": fake_ssh_keygen,
+            "nix": """#!/usr/bin/env bash
 case "$*" in
   *"nixosConfigurations --apply"*) printf 'framework\\nnixos' ;;
   *getFlake*) echo /nix/store/source ;;
@@ -31,21 +70,21 @@ case "$*" in
   *build*) exit "${BUILD_STATUS:-0}" ;;
   *) exit 2 ;;
 esac""",
-            "findmnt": """
+            "findmnt": """#!/usr/bin/env bash
 case "$*" in
   *boot*SOURCE*) echo /dev/zero ;;
   *SOURCE*) echo "${DEVICE:-/dev/null}" ;;
   *boot*FSTYPE*) echo vfat ;;
   *FSTYPE*) echo ext4 ;;
 esac""",
-            "nixos-generate-config": 'echo generated; exit "${GEN_STATUS:-0}"',
-            "nixos-rebuild": 'echo "rebuild $*" >> commands',
-            "uname": "echo framework.example.org",
-            "nixos-install": 'echo "install $*" >> commands',
-            "nixos-enter": 'echo "enter $*" >> commands',
+            "nixos-generate-config": '#!/usr/bin/env bash\necho generated; exit "${GEN_STATUS:-0}"',
+            "nixos-rebuild": '#!/usr/bin/env bash\necho "rebuild $*" >> commands',
+            "uname": "#!/usr/bin/env bash\necho framework.example.org",
+            "nixos-install": '#!/usr/bin/env bash\necho "install $*" >> commands',
+            "nixos-enter": '#!/usr/bin/env bash\necho "enter $*" >> commands',
         }.items():
             path = self.repo / command
-            path.write_text("#!/bin/bash\n" + body + "\n")
+            path.write_text(body + "\n")
             path.chmod(0o755)
 
     def deploy(self, *args, success=False, **env):
@@ -77,6 +116,20 @@ esac""",
         self.deploy("framework", "--yes", GEN_STATUS="1")
         self.deploy("framework", "--yes", DEVICE="/dev/zero")
         self.deploy("framework", "--yes", BUILD_STATUS="1")
+
+    def test_install_adds_host_sops_recipient_and_updates_attic_secret(self):
+        self.assertNotIn("age1testrecipient", self.sops_file.read_text())
+        self.deploy("framework", "--yes", success=True)
+        self.assertIn("- age1testrecipient", self.sops_file.read_text())
+        self.assertIn("recipient: age1testrecipient", self.secret.read_text())
+        self.assertIn("sops updatekeys --yes secrets/attic.yaml", (self.repo / "sops.log").read_text())
+
+    def test_dry_run_does_not_change_sops_files(self):
+        before_sops = self.sops_file.read_text()
+        before_secret = self.secret.read_text()
+        self.deploy("framework", "--dry-run", success=True)
+        self.assertEqual(self.sops_file.read_text(), before_sops)
+        self.assertEqual(self.secret.read_text(), before_secret)
 
     def test_install_keeps_hardware_and_does_not_regenerate(self):
         self.deploy("framework", "--yes", success=True)

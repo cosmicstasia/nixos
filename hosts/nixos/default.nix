@@ -229,7 +229,7 @@ in
     ${liminePrimary}/bin/limine-set-primary || true
   '';
 
-  environment.systemPackages = [ resticBackupCtl liminePrimary pkgs.sops pkgs.age pkgs.ssh-to-age ];
+  environment.systemPackages = [ resticBackupCtl liminePrimary ];
 
   # Allow the restic tray to start backups and mount/unmount snapshots without
   # an interactive prompt (scoped to those two units only).

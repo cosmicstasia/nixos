@@ -130,6 +130,9 @@ in
 
   environment.systemPackages = with pkgs; [
     atticPush
+    sops
+    age
+    ssh-to-age
     git
     vim
     curl

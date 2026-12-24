@@ -15,6 +15,9 @@ Default: switch the running NixOS system using its short hostname.
   --list          List the hosts exported by this flake
   -h, --help      Show this help
 Only placeholder hardware files are generated. No disks are formatted.
+The installer adds the target host's SSH-derived age recipient to .sops.yaml
+and updates secrets/attic.yaml (needs sops, ssh-to-age, and an age key that can
+decrypt it; set SOPS_AGE_KEY_FILE on a fresh non-Dell install).
 HELP
 }
 
@@ -66,6 +69,8 @@ fi
 
 need findmnt
 need git
+need sops
+need ssh-to-age
 priv=()
 if (( EUID != 0 )); then need sudo; priv=(sudo); fi
 base=${root%/}
@@ -88,13 +93,95 @@ git ls-files --error-unmatch -- "$hardware" >/dev/null ||
 [[ -f $hardware && ! -L $hardware ]] || die "Expected a hardware file at $hardware"
 generated=false
 backup=
+sops_backup=
+sops_pending=false
 cleanup() {
   if [[ -n $backup ]]; then
     rm -f -- "$backup.new"
     if $generated; then mv -f -- "$backup" "$hardware"; else rm -f -- "$backup"; fi
   fi
+  if [[ -n $sops_backup ]]; then
+    if $sops_pending; then
+      cp -p -- "$sops_backup/sops.yaml" .sops.yaml
+      cp -p -- "$sops_backup/attic.yaml" secrets/attic.yaml
+    fi
+    rm -rf -- "$sops_backup"
+  fi
 }
 trap cleanup EXIT
+
+# Add the target host's SSH-derived age recipient to the Attic SOPS rule and
+# re-encrypt secrets/attic.yaml for it. Needs an age key that can decrypt the
+# existing secret (SOPS_AGE_KEY_FILE/SOPS_AGE_KEY, or the host key).
+prepare_host_sops() {
+  local host_key="$1/etc/ssh/ssh_host_ed25519_key"
+  local age_recipient age_key_file=""
+  if [[ ! -s "${host_key}.pub" ]]; then
+    if [[ $mode == install && $host != nixos ]]; then
+      need ssh-keygen
+      "${priv[@]}" mkdir -p "$1/etc/ssh"
+      "${priv[@]}" ssh-keygen -q -t ed25519 -N "" -C "root@$host" -f "$host_key"
+    else
+      die "Missing SSH host public key at ${host_key}.pub"
+    fi
+  fi
+  age_recipient=$(ssh-to-age -i "${host_key}.pub")
+  [[ $age_recipient == age1* ]] || die "Could not derive an age recipient for $host"
+  [[ -f .sops.yaml && -f secrets/attic.yaml ]] || die "Missing .sops.yaml or secrets/attic.yaml"
+
+  local add_rule=false update_secret=false
+  grep -qF -- "$age_recipient" .sops.yaml || add_rule=true
+  grep -qF -- "recipient: $age_recipient" secrets/attic.yaml || update_secret=true
+  if ! $add_rule && ! $update_secret; then
+    return 0
+  fi
+
+  sops_backup=$(mktemp -d)
+  cp -p -- .sops.yaml "$sops_backup/sops.yaml"
+  cp -p -- secrets/attic.yaml "$sops_backup/attic.yaml"
+  sops_pending=true
+
+  if $add_rule; then
+    local rule_line age_line
+    rule_line=$(grep -nF -- 'path_regex: secrets/attic\.yaml$' .sops.yaml | head -1 | cut -d: -f1)
+    [[ -n $rule_line ]] || die "No attic creation rule in .sops.yaml"
+    age_line=$(awk -v start="$rule_line" 'NR > start && /^[[:space:]]+age:[[:space:]]*$/ { print NR; exit }' .sops.yaml)
+    [[ -n $age_line ]] || die "The attic rule in .sops.yaml has no age list"
+    sed -i "${age_line}a\      - $age_recipient" .sops.yaml
+  fi
+
+  if $update_secret; then
+    if [[ -z "${SOPS_AGE_KEY:-}" && -z "${SOPS_AGE_KEY_FILE:-}" ]]; then
+      age_key_file=$(mktemp)
+      if ! "${priv[@]}" ssh-to-age -private-key -i "$host_key" > "$age_key_file" 2>/dev/null || [[ ! -s $age_key_file ]]; then
+        rm -f "$age_key_file"
+        cp -p -- "$sops_backup/attic.yaml" secrets/attic.yaml
+        rm -rf -- "$sops_backup"
+        sops_backup=
+        sops_pending=false
+        die "Added $age_recipient to .sops.yaml, but cannot derive an age identity to re-encrypt secrets/attic.yaml. Re-run with SOPS_AGE_KEY_FILE pointing at an existing age key, or run 'sops updatekeys --yes secrets/attic.yaml' on a machine that can decrypt it (e.g. the Dell)."
+      fi
+      chmod 600 "$age_key_file"
+    fi
+    if ! (
+      if [[ -n $age_key_file ]]; then export SOPS_AGE_KEY_FILE="$age_key_file"; fi
+      sops updatekeys --yes secrets/attic.yaml
+    ); then
+      rm -f "$age_key_file"
+      cp -p -- "$sops_backup/attic.yaml" secrets/attic.yaml
+      rm -rf -- "$sops_backup"
+      sops_backup=
+      sops_pending=false
+      die "Added $age_recipient to .sops.yaml, but could not re-encrypt secrets/attic.yaml. Run 'sops updatekeys --yes secrets/attic.yaml' on a machine that can decrypt it (or re-run with SOPS_AGE_KEY_FILE), then retry."
+    fi
+    rm -f "$age_key_file"
+  fi
+
+  sops_pending=false
+  rm -rf -- "$sops_backup"
+  sops_backup=
+  echo "Added $host's age recipient to .sops.yaml and updated secrets/attic.yaml; review and commit both files."
+}
 if grep -q '^# PLACEHOLDER' "$hardware"; then
   need nixos-generate-config
   if ! git diff --quiet -- "$hardware" || ! git diff --cached --quiet --diff-filter=M -- "$hardware"; then
@@ -147,6 +234,10 @@ if $generated; then
   generated=false
   echo "Keeping generated $hardware. Review and commit it for future deployments."
 fi
+prepare_host_sops "$base"
+# The SOPS files may have changed (new recipient); snapshot the updated flake.
+source_path=$(nx eval --impure --raw --expr '(builtins.getFlake (toString ./.)).outPath')
+flake="path:$source_path"
 if [[ $mode == install ]]; then
   "${priv[@]}" nixos-install --root "$root" --flake "$flake#$host"
   echo "Set the password for the desktop account."

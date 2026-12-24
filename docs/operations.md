@@ -2,7 +2,7 @@
 
 ## Deploying a host
 
-Use a writable Git checkout with Nix, Git and the NixOS system tools available. On a minimal installer, `nix-shell -p git` provides Git. Use a NixOS release compatible with the configured state version (26.11 for the Framework). On an existing installation, review the state version and ensure the configured desktop user `anastasia` has login credentials before switching.
+Use a writable Git checkout with Nix, Git and the NixOS system tools available. On a minimal installer, `nix-shell -p git sops ssh-to-age openssh` provides the deployment tools. Use a NixOS release compatible with the configured state version (26.11 for the Framework). On an existing installation, review the state version and ensure the configured desktop user `anastasia` has login credentials before switching.
 
 ### Fresh installation
 
@@ -14,12 +14,31 @@ Use a writable Git checkout with Nix, Git and the NixOS system tools available. 
    git clone https://github.com/cosmicstasia/nixos.git /mnt/home/anastasia/nixos
    cd /mnt/home/anastasia/nixos
    ./install.sh framework --install /mnt --dry-run
-   ./install.sh framework --install /mnt
+   SOPS_AGE_KEY_FILE=/path/to/recovery-age-key.txt ./install.sh framework --install /mnt
    ```
 
 3. Follow the root and desktop password prompts. Check ownership of the checkout if your installer and desktop UIDs differ. Reboot when ready.
 
 The `nixos` profile is specific to the Dell. It requires its recorded Btrfs layout and the original SSH host identity for SOPS. Restore the private key securely to `/mnt/etc/ssh/ssh_host_ed25519_key` before installing. The script checks that the key exists, not whether it decrypts the secrets. Keep private keys outside the checkout.
+
+### SOPS recipients and the Attic cache
+
+On an actual deployment (after confirmation, not `--dry-run`) the installer prepares SOPS access for the target host:
+
+1. If `/etc/ssh/ssh_host_ed25519_key{.pub}` is missing on a fresh non-`nixos` install, it generates an ed25519 host key on the target.
+2. It derives the host's age recipient with `ssh-to-age` and appends it under the `secrets/attic.yaml` rule in `.sops.yaml` if missing.
+3. It runs `sops updatekeys --yes secrets/attic.yaml` so the new host can decrypt the Attic push token. This needs an existing age identity that can decrypt the file: the host's own key when deploying from an existing host (e.g. the Dell), or `SOPS_AGE_KEY_FILE`/`SOPS_AGE_KEY` for a fresh Framework install (use your backed-up recovery identity). If no decrypting key is available, the script leaves the recipient in `.sops.yaml`, restores `secrets/attic.yaml`, and exits with the next command to run on a machine that can decrypt.
+4. The Framework host config includes `sops.secrets.attic_push_token`; with the post-build hook, local builds on both hosts then push to `nix-cache`.
+
+Review and commit `.sops.yaml` and `secrets/attic.yaml` after the install (and after any failure that added a recipient). To finish a recipient update from the Dell manually:
+
+```sh
+tmp=$(mktemp)
+sudo ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519_key > "$tmp"
+chmod 600 "$tmp"
+SOPS_AGE_KEY_FILE="$tmp" sops updatekeys --yes secrets/attic.yaml
+rm -f "$tmp"
+```
 
 ### Hardware and repeat deployments
 
