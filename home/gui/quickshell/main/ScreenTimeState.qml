@@ -352,7 +352,7 @@ Singleton {
 
     Process {
         id: lockCheck
-        command: ["pgrep", "-f", "--", "--config lock"]
+        command: ["pgrep", "-f", "--", "(^|/)(qs|quickshell) --config lock( |$)"]
         onExited: code => root.locked = (code === 0)
     }
 

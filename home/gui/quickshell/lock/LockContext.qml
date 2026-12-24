@@ -15,6 +15,7 @@ Scope {
     property string fpMessage: ""
     property bool fpAvailable: true
     property int fpFailures: 0
+    property bool fpTimedOut: false
 
     property string password: ""
     property bool passwordBusy: false
@@ -34,6 +35,9 @@ Scope {
         if (root.unlocking)
             return;
         root.unlocking = true;
+        root.password = "";
+        root.passwordError = "";
+        root.fpTimedOut = false;
         fpRestart.stop();
         fingerprintPam.abort();
         passwordPam.abort();
@@ -48,13 +52,24 @@ Scope {
     function startFingerprint() {
         if (!root.autoFingerprint || !root.fpAvailable || root.unlocking)
             return;
-        if (!fingerprintPam.active)
+        if (!fingerprintPam.active) {
+            root.fpTimedOut = false;
             fingerprintPam.start();
+        }
     }
 
     function fingerprintFailed() {
         if (root.unlocking || !root.autoFingerprint)
             return;
+        // An untouched sensor timing out is not a failed scan; retry it
+        // indefinitely so long-idle locks still offer fingerprint unlock.
+        if (root.fpTimedOut) {
+            root.fpTimedOut = false;
+            root.fpStatus = "ready";
+            root.fpMessage = "";
+            fpRestart.restart();
+            return;
+        }
         root.fpFailures += 1;
         if (root.fpFailures >= 4) {
             root.fpAvailable = false;
@@ -117,6 +132,8 @@ Scope {
 
         onPamMessage: {
             const msg = fingerprintPam.message;
+            if (/timed out/i.test(msg))
+                root.fpTimedOut = true;
             if (msg.length > 0)
                 root.fpMessage = msg;
             if (fingerprintPam.messageIsError) {
@@ -154,7 +171,7 @@ Scope {
         }
 
         onCompleted: result => {
-            if (result === PamResult.Error)
+            if (root.unlocking || result === PamResult.Error)
                 return;
             root.passwordBusy = false;
             if (result === PamResult.Success) {
@@ -169,6 +186,8 @@ Scope {
         }
 
         onError: error => {
+            if (root.unlocking)
+                return;
             root.passwordBusy = false;
             root.password = "";
             root.passwordError = "Authentication unavailable";

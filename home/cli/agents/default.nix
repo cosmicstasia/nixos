@@ -49,4 +49,18 @@ in
       run install -Dm644 ${./pi/agent/settings.json} "${home}/.pi/agent/settings.json"
     fi
   '';
+
+  # A pre-Nix Claude Code install/updater left ~/.local/bin/claude pointing at
+  # a dynamically linked binary under ~/.local/share/claude/versions. That
+  # shadows the Nix wrapper and fails with "Could not start dynamically linked
+  # executable" on NixOS, so remove only those self-update links.
+  home.activation.cleanupClaudeSelfUpdate = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    link="${home}/.local/bin/claude"
+    if [ -L "$link" ]; then
+      case "$(readlink "$link")" in
+        "${home}/.local/share/claude/versions/"*|../.local/share/claude/versions/*)
+          rm -f "$link" ;;
+      esac
+    fi
+  '';
 }

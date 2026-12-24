@@ -32,6 +32,8 @@ Scope {
         const m = String(agent.flow.supplementaryMessage || "").trim();
         if (m.length > 0)
             return m;
+        if (root.isError && !root.needPassword)
+            return "Authentication failed — touch the fingerprint sensor or try again";
         return root.needPassword ? "" : "Touch the fingerprint sensor";
     }
 
@@ -57,10 +59,22 @@ Scope {
     }
 
     Connections {
+        target: agent
+
+        function onAuthenticationRequestStarted() {
+            root.showPassword = false;
+            password.text = "";
+            if (!root.needPassword)
+                card.forceActiveFocus();
+        }
+    }
+
+    Connections {
         target: agent.flow
 
         function onAuthenticationFailed() {
             password.text = "";
+            root.showPassword = false;
             shakeAnim.restart();
             if (root.needPassword)
                 password.forceActiveFocus();
@@ -74,6 +88,7 @@ Scope {
         function onIsResponseRequiredChanged() {
             if (agent.flow && agent.flow.isResponseRequired) {
                 password.text = "";
+                root.showPassword = false;
                 password.forceActiveFocus();
             }
         }
