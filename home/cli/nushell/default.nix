@@ -38,6 +38,7 @@ in
         docker = "podman";
         update = "nh os switch /home/anastasia/nixos";
         upgrade = "nh os switch --update /home/anastasia/nixos";
+        gc = "sudo nh clean all --keep-since 14d --keep 5";
       }
       // lib.optionalAttrs cfg.gui {
         emacs = "emacs -nw"; # emacs is desktop-only (shared/home/gui/emacs.nix)

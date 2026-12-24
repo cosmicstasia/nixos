@@ -52,6 +52,7 @@ For another machine, copy `hosts/_template` to `hosts/<name>`, register the host
 update                                        # nh os switch ~/nixos
 nix flake check --no-build                    # fast eval check
 sudo nixos-rebuild switch --rollback          # roll back immediately
+gc                                            # sudo nh clean all --keep-since 14d --keep 5
 sudo nh clean all --keep-since 14d --keep 5   # prune old generations & GC
 ```
 

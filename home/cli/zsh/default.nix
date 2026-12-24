@@ -60,6 +60,7 @@ in
       cd = "z";
       update = "nh os switch ~/nixos";
       upgrade = "nh os switch --update ~/nixos";
+      gc = "sudo nh clean all --keep-since 14d --keep 5";
     }
     // lib.optionalAttrs cfg.gui {
       emacs = "emacs -nw"; # emacs is desktop-only (shared/home/gui/emacs.nix)
