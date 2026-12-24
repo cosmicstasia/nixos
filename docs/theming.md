@@ -35,6 +35,7 @@ You can also switch themes visually via **`SUPER+Ctrl+T`** (theme picker shows w
 | Emacs | `~/.config/emacs/{desktop-palette.el,current-theme}` | Yes (via `emacsclient`) |
 | GTK3 / GTK4 / libadwaita / Qt | `~/.config/gtk-{3.0,4.0}/gtk*.css` + `gsettings` | New windows / apps |
 | Neovim | `~/.config/nvim/dotfiles-theme.lua` | New instances |
+| Helix | `~/.config/helix/themes/desktop.toml` | Yes (`SIGUSR1` reloads theme) |
 | yazi & bat | `~/.config/yazi/{theme.toml,desktop.tmTheme}`, `~/.config/bat/themes/desktop.tmTheme` | New instances (rebuilds bat cache on change) |
 | Starship | `~/.config/starship.toml` | Next prompt |
 

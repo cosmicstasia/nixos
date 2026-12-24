@@ -12,6 +12,7 @@
     ./tmux
     ./zellij.nix
     ./neovim
+    ./helix
     ./yazi
     ./atuin.nix
     ./direnv.nix

@@ -26,7 +26,7 @@
   - **Hyprspace** translucent workspace overview (`SUPER+G` or 4-finger swipe up).
   - **Custom lock screen & Polkit dialog** with animated fingerprint authentication and password fallback (`sudo` routes through `run0` + Polkit!).
   - **Superwhisper** dictation toggled with `Alt+Space`.
-- **19 dynamic themes** (`theme <name>`) with perceptual contrast ramps, live cross-fades, per-theme wallpaper cycling, and full sync across Hyprland, Quickshell, lock screen, greeter, GTK3/GTK4/libadwaita, Qt, Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code, Strata, btop, Starship, yazi, bat, and Emacs.
+- **19 dynamic themes** (`theme <name>`) with perceptual contrast ramps, live cross-fades, per-theme wallpaper cycling, and full sync across Hyprland, Quickshell, lock screen, greeter, GTK3/GTK4/libadwaita, Qt, Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Helix, Zed, VS Code, Strata, btop, Starship, yazi, bat, and Emacs.
 - **Resilient backups & secrets:** hourly Snapper snapshots + bootable Limine COW recovery entries, nightly Restic S3 backups (`s3.brookmimir.com`) with tray controls, and **sops-nix** encrypted secrets (Restic/S3 creds + `gcalcli` OAuth token).
 - **Fast rebuilds** using `nh os switch`, `@wheel` trusted users, disabled HTML doc builds, and on-demand `herdr-sync-plugins`.
 
@@ -97,7 +97,7 @@ Home Manager is integrated into the NixOS configuration (`useGlobalPkgs = true`)
 │   └── limine-snapper-sync.nix# Bootable Limine entries for Snapper root snapshots
 ├── home/
 │   ├── options.nix            # Shared dotfiles.* options
-│   ├── cli/                   # Headless tools: zsh, nushell, git, ssh, tmux, nvim, yazi, herdr, agents
+│   ├── cli/                   # Headless tools: zsh, nushell, git, ssh, tmux, nvim, helix, yazi, herdr, agents
 │   └── gui/                   # Hyprland Lua, Quickshell (main + lock), theme engine, GUI apps
 ├── pkgs/                      # Local packages (artcraft-launcher, fileindex, lock-screen, restic-tray, ...)
 ├── secrets/                   # sops-encrypted secrets (nixos.yaml, gcalcli-oauth.bin)

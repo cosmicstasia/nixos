@@ -74,7 +74,6 @@ in
           (callPackage ../../pkgs/workmux.nix { })
           sesh
           superfile
-          helix
           micro
           fastfetch
           # Git and code review (gh, lazygit, delta via programs.*)

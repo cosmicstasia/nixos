@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runtime theme switcher: one palette drives GNOME/GTK, Qt (via GTK),
-Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Zed, VS Code, Strata, btop,
-Starship, yazi, bat, Emacs and the wallpaper."""
+Ghostty, kitty, tmux, herdr, OpenCode, Neovim, Helix, Zed, VS Code, Strata,
+btop, Starship, yazi, bat, Emacs and the wallpaper."""
 import json
 import os
 import re
@@ -682,6 +682,175 @@ def strata_theme(c, pal):
     return 'name = "Desktop"\n' + "".join(f'{k} = "{v}"\n' for k, v in colors.items())
 
 
+def helix_theme(pal):
+    """Helix custom theme; running editors reload it on SIGUSR1."""
+    palette = {
+        "bg": pal["base00"],
+        "surface": pal["base01"],
+        "border": pal["base02"],
+        "comment": pal["base03"],
+        "muted": pal["base04"],
+        "fg": pal["base05"],
+        "bright": pal["base06"],
+        "red": pal["base08"],
+        "orange": pal["base09"],
+        "yellow": pal["base0A"],
+        "green": pal["base0B"],
+        "cyan": pal["base0C"],
+        "blue": pal["base0D"],
+        "purple": pal["base0E"],
+        "pink": pal["base0F"],
+    }
+
+    def style(fg=None, bg=None, modifiers=None, underline=None):
+        parts = []
+        if fg is not None:
+            parts.append(f'fg = "{fg}"')
+        if bg is not None:
+            parts.append(f'bg = "{bg}"')
+        if underline is not None:
+            color, kind = underline
+            parts.append(f'underline = {{ color = "{color}", style = "{kind}" }}')
+        if modifiers:
+            parts.append("modifiers = [" + ", ".join(f'"{m}"' for m in modifiers) + "]")
+        return "{ " + ", ".join(parts) + " }"
+
+    entries = [
+        # Syntax highlighting
+        ("attribute", "yellow"),
+        ("type", "yellow"),
+        ("type.builtin", "orange"),
+        ("type.enum.variant", "cyan"),
+        ("constructor", "blue"),
+        ("constant", "orange"),
+        ("constant.builtin", "pink"),
+        ("constant.character", "cyan"),
+        ("constant.character.escape", "pink"),
+        ("constant.numeric", "orange"),
+        ("string", "green"),
+        ("string.regexp", "pink"),
+        ("string.special", "blue"),
+        ("string.special.symbol", "red"),
+        ("comment", style("comment", modifiers=["italic"])),
+        ("comment.documentation", style("comment", modifiers=["italic"])),
+        ("variable", "fg"),
+        ("variable.parameter", style("pink", modifiers=["italic"])),
+        ("variable.builtin", "red"),
+        ("variable.other.member", "blue"),
+        ("label", "cyan"),
+        ("punctuation", "muted"),
+        ("punctuation.special", "cyan"),
+        ("keyword", "purple"),
+        ("keyword.control.conditional", style("purple", modifiers=["italic"])),
+        ("operator", "cyan"),
+        ("function", "blue"),
+        ("function.macro", "purple"),
+        ("tag", "blue"),
+        ("namespace", style("yellow", modifiers=["italic"])),
+        ("special", "blue"),
+        ("markup.heading.1", "red"),
+        ("markup.heading.2", "orange"),
+        ("markup.heading.3", "yellow"),
+        ("markup.heading.4", "green"),
+        ("markup.heading.5", "cyan"),
+        ("markup.heading.6", "blue"),
+        ("markup.list", "cyan"),
+        ("markup.list.unchecked", "muted"),
+        ("markup.list.checked", "green"),
+        ("markup.bold", style("red", modifiers=["bold"])),
+        ("markup.italic", style("red", modifiers=["italic"])),
+        ("markup.link.url", style("blue", modifiers=["italic"])),
+        ("markup.link.text", "purple"),
+        ("markup.link.label", "cyan"),
+        ("markup.raw", "green"),
+        ("markup.quote", "pink"),
+        ("diff.plus", "green"),
+        ("diff.minus", "red"),
+        ("diff.delta", "blue"),
+        # Interface
+        ("ui.background", style("fg", "bg")),
+        ("ui.linenr", style(fg="comment")),
+        ("ui.linenr.selected", style(fg="blue")),
+        ("ui.gutter", style(fg="muted")),
+        ("ui.gutter.selected", style(fg="fg")),
+        ("ui.statusline", style(fg="fg", bg="surface")),
+        ("ui.statusline.inactive", style(fg="muted", bg="surface")),
+        ("ui.statusline.normal", style(fg="bg", bg="blue", modifiers=["bold"])),
+        ("ui.statusline.insert", style(fg="bg", bg="green", modifiers=["bold"])),
+        ("ui.statusline.select", style(fg="bg", bg="purple", modifiers=["bold"])),
+        ("ui.popup", style(fg="fg", bg="surface")),
+        ("ui.window", style(fg="border")),
+        ("ui.help", style(fg="muted", bg="surface")),
+        ("ui.bufferline", style(fg="muted", bg="surface")),
+        (
+            "ui.bufferline.active",
+            style(fg="blue", bg="bg", underline=("blue", "line")),
+        ),
+        ("ui.bufferline.background", style(bg="bg")),
+        ("ui.text", style(fg="fg")),
+        ("ui.text.focus", style(fg="fg", bg="border", modifiers=["bold"])),
+        ("ui.text.inactive", style(fg="muted")),
+        ("ui.text.directory", style(fg="blue")),
+        ("ui.virtual", style(fg="comment")),
+        ("ui.virtual.ruler", style(bg="surface")),
+        ("ui.virtual.indent-guide", style(fg="border")),
+        ("ui.virtual.inlay-hint", style(fg="muted", bg="surface")),
+        ("ui.virtual.inlay-hint.parameter", style(fg="muted", bg="surface")),
+        ("ui.virtual.inlay-hint.type", style(fg="muted", bg="surface")),
+        ("ui.virtual.wrap", style(fg="comment")),
+        ("ui.virtual.jump-label", style(fg="orange", modifiers=["bold"])),
+        ("ui.selection", style(bg="border")),
+        ("ui.selection.primary", style(bg="border")),
+        ("ui.cursor", style(fg="bg", bg="blue")),
+        ("ui.cursor.primary", style(fg="bg", bg="blue")),
+        ("ui.cursor.match", style(fg="yellow", modifiers=["bold"])),
+        ("ui.cursor.primary.normal", style(fg="bg", bg="blue")),
+        ("ui.cursor.primary.insert", style(fg="bg", bg="green")),
+        ("ui.cursor.primary.select", style(fg="bg", bg="purple")),
+        ("ui.cursor.normal", style(fg="bg", bg="blue")),
+        ("ui.cursor.insert", style(fg="bg", bg="green")),
+        ("ui.cursor.select", style(fg="bg", bg="purple")),
+        ("ui.cursorline.primary", style(bg="surface")),
+        ("ui.cursorline.secondary", style(bg="surface")),
+        ("ui.highlight", style(bg="border", modifiers=["bold"])),
+        ("ui.highlight.frameline", style(bg="surface")),
+        ("ui.menu", style(fg="muted", bg="surface")),
+        ("ui.menu.selected", style(fg="fg", bg="border", modifiers=["bold"])),
+        ("ui.menu.scroll", style(fg="blue", bg="surface")),
+        ("ui.picker.header", style(fg="blue", modifiers=["bold"])),
+        ("ui.picker.header.column", style(fg="muted")),
+        ("ui.picker.header.column.active", style(fg="fg", modifiers=["bold"])),
+        ("ui.debug.breakpoint", style(fg="red")),
+        ("ui.debug.active", style(fg="yellow")),
+        ("diagnostic.error", style(underline=("red", "curl"))),
+        ("diagnostic.warning", style(underline=("yellow", "curl"))),
+        ("diagnostic.info", style(underline=("blue", "curl"))),
+        ("diagnostic.hint", style(underline=("cyan", "curl"))),
+        ("diagnostic.unnecessary", style(modifiers=["dim"])),
+        ("diagnostic.deprecated", style(modifiers=["crossed_out"])),
+        ("error", "red"),
+        ("warning", "yellow"),
+        ("info", "blue"),
+        ("hint", "cyan"),
+        ("tabstop", style(bg="border")),
+    ]
+
+    lines = [
+        "# Generated by the theme engine (`theme <name>`); do not edit.",
+        "",
+    ]
+    for key, value in entries:
+        if value.startswith("{"):
+            rendered = value
+        else:
+            rendered = f'"{value}"'
+        lines.append(f'"{key}" = {rendered}')
+    lines += ["", "[palette]"]
+    lines += [f'{name} = "{value}"' for name, value in palette.items()]
+    lines.append("")
+    return "\n".join(lines)
+
+
 def select_strata_theme():
     """Point Strata's own (writable) settings.toml at the generated theme."""
     path = XDG_CONFIG / "strata" / "settings.toml"
@@ -1318,6 +1487,9 @@ def apply_theme(
     write(XDG_CONFIG / "zed" / "themes" / "desktop.json", zed_theme(c, pal))
     write_in_place(XDG_CONFIG / "vscode-theme" / "desktop.json", vscode_theme(c, pal))
 
+    # Helix custom theme (config.toml selects "desktop"; SIGUSR1 reloads it).
+    write(XDG_CONFIG / "helix" / "themes" / "desktop.toml", helix_theme(pal))
+
     # Neovim (read by lua/plugins/colorscheme.lua): use the theme's dedicated
     # colorscheme plugin spec when it has one, else fall back to mini.base16.
     if data.get("neovim", "").strip():
@@ -1416,6 +1588,7 @@ def apply_theme(
         run(["tmux", "source-file", str(XDG_CONFIG / "tmux" / "tmux.conf")])
         run(["herdr", "server", "reload-config"])
         reload_opencode()
+        run(["pkill", "-USR1", "-x", "(hx|\\.hx-wrapped)"])
         run(
             [
                 "emacsclient",
