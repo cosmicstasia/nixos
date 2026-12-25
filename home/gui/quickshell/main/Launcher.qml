@@ -582,7 +582,7 @@ Scope {
         { id: "cmd:screenrec", name: "Screen Recording", subtitle: "Start or stop recording a region", glyph: "\u{f044a}", keywords: "record screenrec video capture", action: "exec", exec: ["screenrec"] },
         { id: "cmd:dnd", name: "Do Not Disturb", subtitle: "Toggle notification quiet mode", glyph: "\u{f009b}", keywords: "dnd quiet notifications focus", action: "ipc", ipc: ["notifications", "dnd"] },
         { id: "cmd:caffeine", name: "Keep Awake", subtitle: "Toggle idle lock / screen off inhibition", glyph: "\u{f0176}", keywords: "caffeine awake idle inhibit", action: "caffeine" },
-        { id: "cmd:lock", name: "Lock Screen", subtitle: "Lock the desktop", glyph: "\u{f033e}", keywords: "lock screen away security", action: "exec", exec: ["loginctl", "lock-session"] },
+        { id: "cmd:lock", name: "Lock Screen", subtitle: "Lock the desktop", glyph: "\u{f033e}", keywords: "lock screen away security", action: "exec", exec: ["lock-screen"] },
         { id: "cmd:suspend", name: "Suspend", subtitle: "Put the computer to sleep", glyph: "\u{f04b2}", keywords: "suspend sleep hibernate", action: "exec", exec: ["systemctl", "suspend"] },
         { id: "cmd:logout", name: "Log Out", subtitle: "End the Hyprland session", glyph: "\u{f0343}", keywords: "logout log out exit session", action: "exec", exec: ["hyprctl", "dispatch", "hl.dsp.exit()"], confirm: true, confirmText: "Log out of this session?" },
         { id: "cmd:reboot", name: "Reboot", subtitle: "Restart the computer", glyph: "\u{f0709}", keywords: "reboot restart power", action: "exec", exec: ["systemctl", "reboot"], confirm: true, confirmText: "Restart the computer?" },

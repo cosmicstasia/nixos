@@ -21,6 +21,7 @@ Item {
 
     property string wallpaper: ""
     property real intro: 0
+    property bool animateIntro: true
 
     function tint(color, alpha) {
         return Qt.rgba(color.r, color.g, color.b, alpha);
@@ -42,7 +43,9 @@ Item {
 
     SystemClock {
         id: clock
-        precision: SystemClock.Minutes
+        // Seconds precision catches the wall clock up within a second after
+        // resume, instead of showing a stale minute while the timer re-arms.
+        precision: SystemClock.Seconds
     }
 
     FileView {
@@ -56,7 +59,12 @@ Item {
         }
     }
 
-    Component.onCompleted: introAnim.start()
+    Component.onCompleted: {
+        if (root.animateIntro)
+            introAnim.start();
+        else
+            root.intro = 1;
+    }
 
     ParallelAnimation {
         id: introAnim
@@ -65,7 +73,7 @@ Item {
             property: "intro"
             from: 0
             to: 1
-            duration: 650
+            duration: 360
             easing.type: Easing.OutCubic
         }
     }
@@ -86,10 +94,11 @@ Item {
         fillMode: Image.PreserveAspectCrop
         source: root.wallpaper.length > 0 ? "file://" + root.wallpaper : ""
         asynchronous: true
-        cache: false
+        cache: true
         transformOrigin: Item.Center
         scale: 1.04 + 0.04 * (1 - root.intro)
         opacity: wallpaperImage.status === Image.Ready ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
 
     // Translucent theme-coloured wash over the wallpaper; a little extra
@@ -166,6 +175,7 @@ Item {
     // ---- unlock card -----------------------------------------------------
     Rectangle {
         id: card
+        z: 2
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: Math.max(76, root.height * 0.10)
@@ -404,6 +414,15 @@ Item {
                 border.color: root.context.passwordError.length > 0 ? root.bad
                     : passwordInput.activeFocus ? root.accent : root.tint(Theme.base05, 0.25)
                 Behavior on border.color { ColorAnimation { duration: 180 } }
+                transform: Translate { id: pwShift; x: 0 }
+
+                SequentialAnimation {
+                    id: passwordShake
+                    NumberAnimation { target: pwShift; property: "x"; from: 0; to: -6; duration: 50 }
+                    NumberAnimation { target: pwShift; property: "x"; from: -6; to: 6; duration: 70 }
+                    NumberAnimation { target: pwShift; property: "x"; from: 6; to: -4; duration: 70 }
+                    NumberAnimation { target: pwShift; property: "x"; from: -4; to: 0; duration: 60 }
+                }
 
                 TextInput {
                     id: passwordInput
@@ -436,11 +455,10 @@ Item {
                     anchors.leftMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
                     visible: passwordInput.text.length === 0
-                    text: root.context.passwordError.length > 0 ? root.context.passwordError : "Password"
-                    color: root.context.passwordError.length > 0 ? root.bad : Theme.base04
+                    text: "Password"
+                    color: Theme.base04
                     font.family: Theme.font
                     font.pixelSize: 13
-                    Behavior on color { ColorAnimation { duration: 180 } }
                 }
 
                 Text {
@@ -459,7 +477,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.context.passwordBusy ? "Verifying password…"
-                    : root.context.passwordError.length > 0 ? "Try again or use your fingerprint"
+                    : root.context.passwordError.length > 0 ? root.context.passwordError
                     : "Press Enter to unlock"
                 color: root.context.passwordError.length > 0 ? root.bad : root.tint(Theme.base05, 0.45)
                 font.family: Theme.font
@@ -472,7 +490,7 @@ Item {
     // Clicking anywhere outside the field brings keyboard focus back to it.
     MouseArea {
         anchors.fill: parent
-        z: -1
+        z: 1
         onClicked: passwordInput.forceActiveFocus()
     }
 
@@ -484,6 +502,8 @@ Item {
                 successBurst.restart();
             else if (root.context.fpStatus === "failed")
                 failShake.restart();
+            else if (root.context.fpStatus === "unavailable")
+                passwordInput.forceActiveFocus();
         }
 
         function onPasswordChanged() {
@@ -493,6 +513,16 @@ Item {
 
         function onPasswordBusyChanged() {
             if (!root.context.passwordBusy && !root.context.unlocking)
+                passwordInput.forceActiveFocus();
+        }
+
+        function onPasswordErrorChanged() {
+            if (root.context.passwordError.length > 0)
+                passwordShake.restart();
+        }
+
+        function onResumeCountChanged() {
+            if (!root.context.unlocking && !root.context.passwordBusy)
                 passwordInput.forceActiveFocus();
         }
     }

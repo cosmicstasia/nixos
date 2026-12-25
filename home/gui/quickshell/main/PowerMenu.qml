@@ -12,7 +12,7 @@ Scope {
     property int current: 0
 
     readonly property var actions: [
-        { key: "l", label: "Lock", icon: "\u{f033e}", cmd: ["loginctl", "lock-session"] },
+        { key: "l", label: "Lock", icon: "\u{f033e}", cmd: ["lock-screen"] },
         { key: "s", label: "Suspend", icon: "\u{f04b2}", cmd: ["systemctl", "suspend"] },
         { key: "o", label: "Log out", icon: "\u{f0343}", cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
         { key: "r", label: "Reboot", icon: "\u{f0709}", cmd: ["systemctl", "reboot"] },

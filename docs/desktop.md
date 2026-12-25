@@ -55,7 +55,7 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 ## Authentication & Lock Screen
 
 - **`sudo`** is routed through systemd's **`run0`** (`run0-sudo-shim`), so privilege prompts open the themed **Quickshell Polkit dialog** with a pulsing fingerprint scanner and password fallback. Auth is cached per session (`persistentAuth.enable = true`).
-- **`SUPER+Escape`** (or idle timeout: 5m lock / 6m display off / 30m suspend) opens the Quickshell lock screen with 12-hour US clock, animated wallpaper wash, pulsing fingerprint scanner, and password fallback.
+- **`SUPER+Escape`** (or idle timeout: 5m lock / 6m display off / 30m suspend) opens the Quickshell lock screen with 12-hour US clock, animated wallpaper wash, pulsing fingerprint scanner, and password fallback. Locking is requested before suspend (including lid close) and waits until the ext-session-lock covers every output; on wake the lock screen refreshes its clock and restarts auth before the display is turned back on.
 - **Greeter** (`modules/nixos/greeter/shell.qml`) skips clunky dropdowns: defaults to `anastasia` + `Hyprland` with the password box immediately focused. Click the username below the input to switch users; Reboot / Power Off pills sit at the bottom.
 
 ## File Manager

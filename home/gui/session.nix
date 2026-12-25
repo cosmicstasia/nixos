@@ -1,7 +1,8 @@
 # Wayland desktop session services for Hyprland.
 { config, lib, pkgs, ... }:
 let
-  lock = "${pkgs.callPackage ../../pkgs/lock-screen.nix { }}/bin/lock-screen";
+  lockScreen = pkgs.callPackage ../../pkgs/lock-screen.nix { };
+  lock = "${lockScreen}/bin/lock-screen";
   wlopmExe = "${pkgs.wlopm}/bin/wlopm";
   screenshot = pkgs.callPackage ../../pkgs/screenshot.nix { };
   screenrec = pkgs.callPackage ../../pkgs/screenrec.nix { };
@@ -14,22 +15,24 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   };
 
   # Idle: lock after 5 min, screens off after 6, suspend after 30. Always
-  # lock before sleep (lid close included).
+  # lock before sleep (lid close included) and wait for the lock surface to
+  # cover every output before letting suspend proceed.
   services.hypridle = {
     enable = true;
     systemdTarget = "hyprland-session.target";
     settings = {
       general = {
         lock_cmd = lock;
-        before_sleep_cmd = "${pkgs.systemd}/bin/loginctl lock-session";
-        after_sleep_cmd = "${wlopmExe} --on '*'";
+        before_sleep_cmd = "${lock} --wait";
+        # Re-arm the lock screen's auth/clock state before lighting outputs.
+        after_sleep_cmd = "${lock} --resume || true; ${wlopmExe} --on '*'";
         # Wait until the Wayland session is actually locked before sleeping.
         inhibit_sleep = 3;
       };
       listener = [
         {
           timeout = 300;
-          on-timeout = "${pkgs.systemd}/bin/loginctl lock-session";
+          on-timeout = "${lock}";
         }
         {
           timeout = 360;
@@ -118,6 +121,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   '';
 
   home.packages = with pkgs; [
+    lockScreen
     screenshot
     screenrec
     satty

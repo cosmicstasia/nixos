@@ -21,6 +21,9 @@ Scope {
     property bool passwordBusy: false
     property string passwordError: ""
     property bool unlocking: false
+    // True briefly while a wake-from-sleep reset aborts/restarts PAM.
+    property bool resetting: false
+    property int resumeCount: 0
     // Fade-out opacity of the layer-shell copy that bridges into the desktop.
     property real fadeOpacity: 1
     // Disabled by the visual test harness.
@@ -38,6 +41,8 @@ Scope {
         root.password = "";
         root.passwordError = "";
         root.fpTimedOut = false;
+        root.resetting = false;
+        resumeResetTimer.stop();
         fpRestart.stop();
         fingerprintPam.abort();
         passwordPam.abort();
@@ -49,17 +54,43 @@ Scope {
         fadeAnim.restart();
     }
 
+    // Called after resume: discard PAM conversations that were frozen across
+    // suspend and restart fingerprint auth cleanly.
+    function resetForResume() {
+        if (root.unlocking)
+            return;
+        root.resetting = true;
+        fpRestart.stop();
+        resumeResetTimer.stop();
+        fingerprintPam.abort();
+        passwordPam.abort();
+        root.password = "";
+        root.passwordBusy = false;
+        root.passwordError = "";
+        root.fpStatus = "ready";
+        root.fpMessage = "";
+        root.fpAvailable = true;
+        root.fpFailures = 0;
+        root.fpTimedOut = false;
+        root.resumeCount += 1;
+        resumeResetTimer.restart();
+    }
+
     function startFingerprint() {
-        if (!root.autoFingerprint || !root.fpAvailable || root.unlocking)
+        if (!root.autoFingerprint || !root.fpAvailable || root.unlocking || root.resetting)
             return;
         if (!fingerprintPam.active) {
             root.fpTimedOut = false;
-            fingerprintPam.start();
+            if (!fingerprintPam.start()) {
+                root.fpAvailable = false;
+                root.fpStatus = "unavailable";
+                root.fpMessage = "Fingerprint unavailable";
+            }
         }
     }
 
     function fingerprintFailed() {
-        if (root.unlocking || !root.autoFingerprint)
+        if (root.unlocking || root.resetting || !root.autoFingerprint)
             return;
         // An untouched sensor timing out is not a failed scan; retry it
         // indefinitely so long-idle locks still offer fingerprint unlock.
@@ -84,11 +115,14 @@ Scope {
     }
 
     function submitPassword() {
-        if (root.password.length === 0 || root.passwordBusy || root.unlocking)
+        if (root.password.length === 0 || root.passwordBusy || root.unlocking || root.resetting)
             return;
         root.passwordBusy = true;
         root.passwordError = "";
-        passwordPam.start();
+        if (!passwordPam.start()) {
+            root.passwordBusy = false;
+            root.passwordError = "Authentication unavailable";
+        }
     }
 
     function clearPassword() {
@@ -117,10 +151,19 @@ Scope {
         id: fpRestart
         interval: 1200
         onTriggered: {
-            if (root.unlocking || !root.fpAvailable || !root.autoFingerprint)
+            if (root.unlocking || root.resetting || !root.fpAvailable || !root.autoFingerprint)
                 return;
             root.fpStatus = "ready";
             root.fpMessage = "";
+            root.startFingerprint();
+        }
+    }
+
+    Timer {
+        id: resumeResetTimer
+        interval: 250
+        onTriggered: {
+            root.resetting = false;
             root.startFingerprint();
         }
     }
@@ -131,13 +174,15 @@ Scope {
         config: "fingerprint.conf"
 
         onPamMessage: {
+            if (root.unlocking || root.resetting)
+                return;
             const msg = fingerprintPam.message;
             if (/timed out/i.test(msg))
                 root.fpTimedOut = true;
             if (msg.length > 0)
                 root.fpMessage = msg;
             if (fingerprintPam.messageIsError) {
-                if (!root.unlocking && root.fpStatus !== "success")
+                if (root.fpStatus !== "success")
                     root.fpStatus = "failed";
             } else if (msg.length > 0 && root.fpStatus !== "success" && root.fpStatus !== "unavailable") {
                 root.fpStatus = "scanning";
@@ -145,6 +190,8 @@ Scope {
         }
 
         onCompleted: result => {
+            if (root.unlocking || root.resetting)
+                return;
             if (result === PamResult.Success) {
                 root.fpStatus = "success";
                 root.fpMessage = "Fingerprint matched";
@@ -155,7 +202,7 @@ Scope {
         }
 
         onError: error => {
-            if (!root.unlocking)
+            if (!root.unlocking && !root.resetting)
                 root.fingerprintFailed();
         }
     }
@@ -166,12 +213,14 @@ Scope {
         config: "password.conf"
 
         onPamMessage: {
+            if (root.unlocking || root.resetting)
+                return;
             if (passwordPam.responseRequired)
                 passwordPam.respond(root.password);
         }
 
         onCompleted: result => {
-            if (root.unlocking || result === PamResult.Error)
+            if (root.unlocking || root.resetting || result === PamResult.Error)
                 return;
             root.passwordBusy = false;
             if (result === PamResult.Success) {
@@ -181,12 +230,12 @@ Scope {
                 root.unlock();
             } else {
                 root.password = "";
-                root.passwordError = "Incorrect password";
+                root.passwordError = result === PamResult.MaxTries ? "Too many attempts" : "Incorrect password";
             }
         }
 
         onError: error => {
-            if (root.unlocking)
+            if (root.unlocking || root.resetting)
                 return;
             root.passwordBusy = false;
             root.password = "";
