@@ -24,23 +24,5 @@ in
         Keywords = "x;twitter;webapp;";
       };
     };
-
-    notion-webapp = {
-      name = "Notion";
-      genericName = "Notion Web App";
-      comment = "Open Notion in a frameless app window";
-      exec = "${webapp}/bin/webapp notion-webapp https://www.notion.so/";
-      icon = "notion";
-      terminal = false;
-      categories = [
-        "Office"
-        "Network"
-      ];
-      settings = {
-        StartupNotify = "true";
-        StartupWMClass = "notion-webapp";
-        Keywords = "notion;notes;docs;wiki;webapp;";
-      };
-    };
   };
 }

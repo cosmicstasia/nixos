@@ -65,9 +65,13 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 
 ## Web Apps
 
-- **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a frameless Chromium app window (`--app`), and **Notion** (the **Notion** launcher entry) opens `https://www.notion.so/` the same way.
-- App windows tile and behave like normal windows; press `SUPER+F` for fullscreen and `SUPER+W` to close. Relaunching an app focuses its existing window instead of opening a duplicate.
-- Each web app has its own profile in `~/.local/share/<app>-webapp` (for example `x-webapp` and `notion-webapp`). Sign in once on first launch; the session persists across restarts. More web apps can be added with `webapp <app-id> <url>` in `home/gui/webapps.nix`.
+- **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a frameless Chromium app window (`--app`) with its own profile in `~/.local/share/x-webapp`.
+- X tiles and behaves like a normal window; press `SUPER+F` for fullscreen and `SUPER+W` to close. Relaunching it focuses the existing window instead of opening a duplicate. Sign in once on first launch; the session persists across restarts. More web apps can be added with `webapp <app-id> <url>` in `home/gui/webapps.nix`.
+
+## Notion
+
+- The official Notion Linux desktop build is installed as `notion-desktop` from `pkgs/notion-desktop.nix` and appears as **Notion** in the launcher.
+- It is pinned to the current upstream release tarball/hash in that package file until Notion Desktop lands in nixpkgs.
 
 ## ArtCraft Launcher
 

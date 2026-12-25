@@ -76,6 +76,9 @@
     # Grok Bot desktop (official Linux build).
     grokBot
 
+    # Notion desktop app (official Linux build).
+    (callPackage ../../pkgs/notion-desktop.nix { })
+
     # Google Calendar CLI (backs the Quickshell calendar popup).
     gcalcli
 
