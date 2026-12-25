@@ -345,7 +345,6 @@ Panel {
 
     OverlayWindow {
         id: overlay
-        anchors.fill: parent
         shown: root.opened
         title: "Display & monitor"
         cardWidth: 720

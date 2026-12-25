@@ -361,7 +361,12 @@ Panel {
 
     PanelWindow {
         id: overlay
-        anchors.fill: parent
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
+        }
         visible: root.opened
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore

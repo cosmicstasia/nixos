@@ -69,7 +69,6 @@ Panel {
 
     OverlayWindow {
         id: overlay
-        anchors.fill: parent
         shown: root.opened
         title: "Reminders"
         cardWidth: 420

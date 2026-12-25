@@ -95,7 +95,7 @@ The optional **dock** plugin adds a themed glass bottom dock (with its own exclu
 - **`SUPER+Alt+D`** toggles the app grid: type to filter, arrow keys wrap spatially with **Home/End/PgUp/PgDn**, **Enter** focuses a running app or launches a stopped one, **Esc** clears the search/closes, and **right-click** pins/unpins with footer feedback. The grid shows large themed icons, pinned stars, running dots, and an app count.
 - **`SUPER+Alt+Shift+D`** (or the **Toggle Dock** launcher command / IPC) shows or hides the dock.
 - Enabled state and pinned order persist in `~/.local/state/dotfiles/dock.json`.
-- IPC: `qs -c main ipc call plugins toggle dock` (app grid), `qs -c main ipc call plugins callArg dock toggleEnabled` (dock), `qs -c main ipc call plugins callArg dock togglePin <desktop-id>`.
+- IPC: `qs -c main ipc call plugins toggle dock` (app grid), `qs -c main ipc call plugins call dock toggleEnabled` (dock), `qs -c main ipc call plugins callArg dock togglePin <desktop-id>`.
 
 ## Bar Clock Resync After Wake & Shell Restart Cover
 

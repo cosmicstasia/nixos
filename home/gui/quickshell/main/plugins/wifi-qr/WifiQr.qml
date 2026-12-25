@@ -130,7 +130,6 @@ Panel {
 
     OverlayWindow {
         id: overlay
-        anchors.fill: parent
         shown: root.opened
         title: root.ssid.length > 0 ? root.ssid : "Share Wi-Fi"
         cardWidth: 380

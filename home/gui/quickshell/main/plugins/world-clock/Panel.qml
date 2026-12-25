@@ -322,7 +322,6 @@ Panel {
     }
 
     OverlayWindow {
-        anchors.fill: parent
         shown: root.opened
         title: "World clock"
         cardWidth: 820

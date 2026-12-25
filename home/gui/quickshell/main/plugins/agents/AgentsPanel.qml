@@ -115,7 +115,6 @@ Panel {
     }
 
     OverlayWindow {
-        anchors.fill: parent
         shown: root.opened
         title: "AI agent usage & limits"
         cardWidth: 780

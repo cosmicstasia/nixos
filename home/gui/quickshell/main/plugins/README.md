@@ -165,7 +165,7 @@ Plugin state lives under `~/.local/state/dotfiles/` (for example
 `elsewhen.json`, `dock.json`, `weather.json`) and is never written into the
 repository. Service plugins may expose `open(payload)` / `close()` methods;
 when present, `qs -c main ipc call plugins toggle <id>` drives that service
-too (the dock uses this for its app-grid overlay, while `callArg dock
+too (the dock uses this for its app-grid overlay, while `call dock
 toggleEnabled` toggles the dock itself). The world-clock panel can be opened
 with `plugins toggle world-clock` or by right-clicking the bar clock; the
 agents panel/bar widget use `agent-usage`, and the dock uses Quickshell's

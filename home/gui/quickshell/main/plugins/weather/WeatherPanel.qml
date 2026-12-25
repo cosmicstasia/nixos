@@ -354,7 +354,6 @@ Panel {
 
     OverlayWindow {
         id: overlay
-        anchors.fill: parent
         shown: root.opened
         title: "Weather"
         cardWidth: 560

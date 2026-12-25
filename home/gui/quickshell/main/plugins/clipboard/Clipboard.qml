@@ -180,7 +180,6 @@ Panel {
 
     OverlayWindow {
         id: overlay
-        anchors.fill: parent
         shown: root.opened
         title: "Clipboard"
         cardWidth: 860

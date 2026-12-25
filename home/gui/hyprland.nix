@@ -371,7 +371,7 @@ in
       hl.bind(mod .. " + ALT + C", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle world-clock"))
       hl.bind(mod .. " + ALT + A", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle agents"))
       hl.bind(mod .. " + ALT + D", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle dock"))
-      hl.bind(mod .. " + ALT + SHIFT + D", hl.dsp.exec_cmd("${qs} -c main ipc call plugins callArg dock toggleEnabled"))
+      hl.bind(mod .. " + ALT + SHIFT + D", hl.dsp.exec_cmd("${qs} -c main ipc call plugins call dock toggleEnabled"))
       hl.bind(mod .. " + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications center"))
       hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications dnd"))
       hl.bind(mod .. " + ALT + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications showHistory"))
