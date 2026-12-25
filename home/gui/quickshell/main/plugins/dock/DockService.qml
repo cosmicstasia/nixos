@@ -1,414 +1,673 @@
-// Dock and app grid service. Persists enabled state and pinned apps in
-// ~/.local/state/dotfiles/dock.json; discovers apps through Quickshell's
-// DesktopEntries and running windows through Hyprland toplevels.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import "DockModel.js" as DockModel
 
+// An app dock: pinned apps, running apps, and a grid of every app. A floating
+// workspace has no tiles to hand the apps out, so the dock is a place to find
+// them there. Tiled workspaces get it too, unless turned off. It stays out
+// on an empty workspace and hides once there is a window, and it is where
+// minimized windows wait. Settings and pinned apps persist in
+// ~/.local/state/dotfiles/dock.json.
 Item {
-    id: root
+  id: root
 
-    readonly property string statePath: (Quickshell.env("XDG_STATE_HOME")
-        || Quickshell.env("HOME") + "/.local/state") + "/dotfiles/dock.json"
+  property var pluginHost: null
+  property string pluginId: ""
+  property var manifest: null
 
-    property bool dockEnabled: true
-    property var pinned: []
-    property bool gridOpen: false
+  DockAppLibrary { id: library }
+  readonly property var appLibrary: library
 
-    readonly property bool opened: gridOpen
-    signal closed()
+  readonly property string statePath: (Quickshell.env("XDG_STATE_HOME")
+    || Quickshell.env("HOME") + "/.local/state") + "/dotfiles/dock.json"
+  readonly property var defaultPinned: []
+  readonly property var defaultDockConfig: ({
+    position: "bottom",
+    visibility: "always",
+    background: "auto",
+    pinned: root.defaultPinned
+  })
 
-    readonly property var targetScreen: {
-        const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "";
-        for (let i = 0; i < Quickshell.screens.length; i++) {
-            if (String(Quickshell.screens[i].name) === name)
-                return Quickshell.screens[i];
+  property bool dockEnabled: true
+  property string configuredPosition: "bottom"
+  property string configuredVisibility: "always"
+  property string configuredBackground: "auto"
+  property var pinned: []
+  property bool stateLoaded: false
+
+  readonly property var dockConfig: ({
+    position: root.configuredPosition,
+    visibility: root.configuredVisibility,
+    background: root.configuredBackground,
+    pinned: root.pinned
+  })
+  readonly property string position: DockModel.normalizePosition(dockConfig.position)
+  readonly property bool vertical: DockModel.isVertical(position)
+  readonly property string visibility: !root.dockEnabled ? "off" : DockModel.normalizeVisibility(dockConfig.visibility, false)
+  // Auto unless set to glassy or none, or turned on or off as the
+  // backdrop it used to be.
+  readonly property string background: dockConfig.background || (dockConfig.backdrop === false ? "none" : dockConfig.backdrop === true ? "glassy" : "auto")
+  readonly property bool blurred: background !== "none" && visibility !== "off"
+
+  // A dock being dragged by its apps button: the screen it is on, the edge it
+  // would land on, and its size, for the outline that previews the move.
+  property var moveScreen: null
+  property string moveEdge: ""
+  property real moveLength: 0
+  property real moveThickness: 0
+
+  // The dock's order for the session, as desktop ids, set when the user moves
+  // an app: a drag moves it, and keeping it in the dock puts it at the end. An
+  // app the order does not know yet goes at the end. Pins are saved in this
+  // order.
+  property var order: []
+
+  // A reorder shows at once rather than when the saved config comes back.
+  // Pins saved from outside the dock in another order, such as a reset to the
+  // defaults, take over from the session's order.
+  property var pendingPins: null
+  onDockConfigChanged: {
+    if (!pendingPins && !DockModel.orderKeepsPins(order, DockModel.pinnedIds(dockConfig, defaultDockConfig))) order = []
+    pendingPins = null
+  }
+
+  function normalizePinnedList(list) {
+    var out = []
+    if (!Array.isArray(list)) return out
+    for (var i = 0; i < list.length; i++) {
+      var id = DockModel.normalizeId(list[i])
+      if (id && out.indexOf(id) === -1) out.push(id)
+    }
+    return out
+  }
+
+  function loadState(raw) {
+    var enabled = true
+    var position = "bottom"
+    var visibility = "always"
+    var background = "auto"
+    var pins = root.normalizePinnedList(root.defaultPinned)
+    var visibilityOff = false
+    try {
+      var data = JSON.parse(String(raw || ""))
+      if (data && typeof data === "object") {
+        enabled = data.enabled !== false
+        position = DockModel.normalizePosition(data.position)
+        if (data.visibility === undefined || data.visibility === null) {
+          visibility = data.autohide === true ? "hidden" : "always"
+        } else {
+          var v = String(data.visibility).trim().toLowerCase()
+          if (v === "off") {
+            visibilityOff = true
+            visibility = "always"
+          } else if (["always", "first-app", "hidden"].indexOf(v) >= 0) {
+            visibility = v
+          }
         }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
-
-    function normalizeId(value) {
-        let id = String(value === undefined || value === null ? "" : value).trim();
-        if (id.slice(-8) === ".desktop")
-            id = id.slice(0, -8);
-        return id;
-    }
-
-    function entryForId(id) {
-        const key = root.normalizeId(id);
-        if (!key) return null;
-        return DesktopEntries.byId(key)
-            || DesktopEntries.byId(key + ".desktop")
-            || null;
-    }
-
-    function entryForAppId(appId) {
-        const id = String(appId || "").trim();
-        if (!id) return null;
-        const direct = entryForId(id);
-        if (direct) return direct;
-        return DesktopEntries.heuristicLookup(id) || null;
-    }
-
-    function loadState(raw) {
-        let enabled = true;
-        let pinned = [];
-        try {
-            const data = JSON.parse(String(raw || ""));
-            if (data && typeof data === "object") {
-                enabled = data.enabled !== false;
-                if (Array.isArray(data.pinned)) {
-                    const seen = {};
-                    for (let i = 0; i < data.pinned.length; i++) {
-                        const id = root.normalizeId(data.pinned[i]);
-                        if (id && !seen[id]) {
-                            seen[id] = true;
-                            pinned.push(id);
-                        }
-                    }
-                }
-            }
-        } catch (e) {
-            enabled = true;
-            pinned = [];
+        var b = data.background === undefined || data.background === null
+          ? "" : String(data.background).trim().toLowerCase()
+        if (b !== "auto" && b !== "glassy" && b !== "none") {
+          if (data.backdrop === false) b = "none"
+          else if (data.backdrop === true) b = "glassy"
+          else b = "auto"
         }
-        root.dockEnabled = enabled;
-        root.pinned = pinned;
+        background = b
+        if (Array.isArray(data.pinned)) pins = root.normalizePinnedList(data.pinned)
+      }
+    } catch (e) {
+      // Keep defaults on malformed or missing state.
+    }
+    root.stateLoaded = true
+    root.configuredPosition = position
+    root.configuredVisibility = visibility
+    root.configuredBackground = background
+    root.pinned = pins
+    root.dockEnabled = enabled && !visibilityOff
+  }
+
+  function saveState() {
+    var dir = root.statePath.replace(/\/[^/]*$/, "")
+    Quickshell.execDetached(["mkdir", "-p", dir])
+    dockFile.setText(JSON.stringify({
+      version: 1,
+      enabled: root.dockEnabled,
+      position: root.configuredPosition,
+      visibility: root.configuredVisibility,
+      background: root.configuredBackground,
+      pinned: root.pinned
+    }, null, 2) + "\n")
+  }
+
+  function setDockPosition(value) {
+    var edge = String(value || "").trim().toLowerCase()
+    if (["top", "bottom", "left", "right"].indexOf(edge) === -1) return "invalid"
+    root.configuredPosition = edge
+    root.saveState()
+    return edge
+  }
+
+  function setDockVisibility(value) {
+    var mode = String(value || "").trim().toLowerCase()
+    if (["always", "first-app", "hidden", "off"].indexOf(mode) === -1) return "invalid"
+    if (mode === "off") {
+      root.dockEnabled = false
+    } else {
+      root.configuredVisibility = mode
+      root.dockEnabled = true
+    }
+    root.saveState()
+    if (mode === "off") root.restoreMinimizedWindows()
+    return mode
+  }
+
+  function setDockBackground(value) {
+    var mode = String(value || "").trim().toLowerCase()
+    if (["auto", "glassy", "none"].indexOf(mode) === -1) return "invalid"
+    root.configuredBackground = mode
+    root.saveState()
+    return mode
+  }
+
+  function setEnabled(value) {
+    root.dockEnabled = value === true
+    root.saveState()
+    if (!root.dockEnabled) root.restoreMinimizedWindows()
+    return root.dockEnabled ? "enabled" : "disabled"
+  }
+
+  function toggleEnabled() {
+    return root.setEnabled(!root.dockEnabled)
+  }
+
+  function restoreMinimizedWindows() {
+    // Minimized windows are moved back to their original workspace by the
+    // helper bound to the minimize shortcut when the dock is turned off.
+    Quickshell.execDetached(["sh", "-c", "command -v dotfiles-window-minimize >/dev/null 2>&1 && dotfiles-window-minimize restore-all || true"])
+  }
+
+  // Entries that can claim a terminal app's window: those run in a terminal,
+  // and those that hand the terminal an app id of their own.
+  readonly property var terminalEntries: {
+    var values = DesktopEntries.applications.values
+    var out = []
+    for (var i = 0; i < values.length; i++) {
+      var entry = values[i]
+      if (entry.runInTerminal || String(entry.execString || "").indexOf("--app-id=") >= 0)
+        out.push({ id: entry.id, execString: entry.execString, command: entry.command, runInTerminal: entry.runInTerminal })
+    }
+    return out
+  }
+
+  // Entries that name a web app's window, which can claim that app's other
+  // windows.
+  readonly property var webAppEntries: {
+    var values = DesktopEntries.applications.values
+    var out = []
+    for (var i = 0; i < values.length; i++) {
+      var entry = values[i]
+      if (String(entry.startupClass || "").indexOf("chrome-") === 0)
+        out.push({ id: entry.id, startupClass: entry.startupClass })
+    }
+    return out
+  }
+
+  function desktopEntryForId(id) {
+    var key = String(id || "")
+    if (!key) return null
+    return DesktopEntries.byId(key) || DesktopEntries.byId(key + ".desktop") || null
+  }
+
+  function entryForAppId(appId) {
+    var direct = root.desktopEntryForId(appId)
+    if (direct) return direct
+    var entry = DesktopEntries.heuristicLookup(appId)
+    if (entry) return entry
+    var id = DockModel.claimingEntryId(appId, root.terminalEntries) || DockModel.webAppEntryId(appId, root.webAppEntries)
+    return id ? root.desktopEntryForId(id) : null
+  }
+
+  // A pinned app that is not installed has nothing to launch, so it is left
+  // out until it is, unless a running window still carries its app id.
+  // Windows are matched to the desktop entry that claims them.
+  readonly property var items: {
+    var appsRevision = DesktopEntries.applications.values.length
+    var toplevels = Hyprland.toplevels.values
+    var runningAppIds = {}
+    for (var t = 0; t < toplevels.length; t++) {
+      var wl = toplevels[t].wayland
+      if (wl && wl.appId) runningAppIds[DockModel.normalizeId(wl.appId)] = true
+    }
+    var pinned = (root.pendingPins || DockModel.pinnedIds(dockConfig, defaultDockConfig)).filter(function(id) {
+      return !!root.desktopEntryForId(id) || runningAppIds[id] === true
+    })
+
+    var windows = []
+    for (var i = 0; i < toplevels.length; i++) {
+      var toplevel = toplevels[i].wayland
+      if (!toplevel || !toplevel.appId) continue
+      var workspace = toplevels[i].workspace
+      var minimized = !!workspace && DockModel.isMinimizedWorkspace(workspace.name)
+      // A dialog belongs to its parent's window and has no place of its own,
+      // unless it is minimized: the dock is then the only way back to it.
+      if (toplevel.parent && !minimized) continue
+      var entry = root.entryForAppId(toplevel.appId)
+      windows.push({
+        key: entry ? DockModel.standInKey(entry.id, entry.categories, pinned) : DockModel.normalizeId(toplevel.appId),
+        hasEntry: !!entry && !entry.noDisplay,
+        workspaceId: workspace ? workspace.id : -1,
+        minimized: minimized,
+        address: toplevels[i].address,
+        toplevel: toplevel
+      })
     }
 
-    function saveState() {
-        Quickshell.execDetached(["mkdir", "-p", root.statePath.replace(/\/[^/]*$/, "")]);
-        dockFile.setText(JSON.stringify({
-            version: 1,
-            enabled: root.dockEnabled,
-            pinned: root.pinned
-        }, null, 2));
-    }
+    return DockModel.orderItems(DockModel.buildItems(pinned, windows), root.order)
+  }
 
-    function setEnabled(value) {
-        root.dockEnabled = value === true;
-        root.saveState();
-        return root.dockEnabled ? "enabled" : "disabled";
-    }
+  readonly property var itemsByKey: {
+    var byKey = {}
+    for (var i = 0; i < root.items.length; i++) byKey[root.items[i].key] = root.items[i]
+    return byKey
+  }
 
-    function toggleEnabled() {
-        return root.setEnabled(!root.dockEnabled);
-    }
+  function itemFor(key) {
+    return root.itemsByKey[key] || null
+  }
 
-    function openApps() {
-        root.gridOpen = true;
-        return "ok";
-    }
+  function itemForId(id) {
+    return root.itemFor(DockModel.normalizeId(id))
+  }
 
-    function closeApps() {
-        if (!root.gridOpen)
-            return "ok";
-        root.gridOpen = false;
-        root.closed();
-        return "ok";
-    }
+  function isRunning(id) {
+    var item = root.itemForId(id)
+    return !!(item && item.windows && item.windows.length > 0)
+  }
 
-    function toggleApps() {
-        return root.gridOpen ? root.closeApps() : root.openApps();
-    }
+  // The dock's slots follow this model rather than the items list itself, so
+  // a slot survives a window opening or closing instead of being rebuilt
+  // under the pointer, and a reorder moves slots rather than replacing them.
+  property alias itemModel: itemModel
 
-    // PluginHost open/close contract: `plugins toggle dock` toggles the app
-    // grid; payload "dock" toggles the dock itself.
-    function open(payload) {
-        if (String(payload || "") === "dock")
-            return root.toggleEnabled();
-        return root.openApps();
-    }
+  ListModel { id: itemModel }
 
-    function close() {
-        return root.closeApps();
-    }
+  onItemsChanged: syncItemModel()
 
-    function toggle() {
-        return root.toggleApps();
-    }
+  function shownKeys() {
+    return root.items.map(function(item) { return item.key })
+  }
 
-    function isPinned(id) {
-        return root.pinned.indexOf(root.normalizeId(id)) !== -1;
+  function syncItemModel() {
+    var keys = root.items.map(function(item) { return item.key })
+    for (var i = 0; i < keys.length; i++) {
+      if (i < itemModel.count && itemModel.get(i).key === keys[i]) continue
+      var found = -1
+      for (var j = i + 1; j < itemModel.count; j++) {
+        if (itemModel.get(j).key === keys[i]) { found = j; break }
+      }
+      if (found >= 0) itemModel.move(found, i, 1)
+      else itemModel.insert(i, { key: keys[i] })
     }
+    if (itemModel.count > keys.length) itemModel.remove(keys.length, itemModel.count - keys.length)
+    root.settleLaunches()
+  }
 
-    function setPinned(id, value) {
-        const key = root.normalizeId(id);
-        if (!key)
-            return value ? "pinned" : "unpinned";
-        const next = root.pinned.filter(other => other !== key);
-        if (value)
-            next.push(key);
-        root.pinned = next;
-        root.saveState();
-        return value ? "pinned" : "unpinned";
+  // An app launched from the dock pulses until a new window of it shows up
+  // or ten seconds pass.
+  property var launches: ({})
+  readonly property int launchTimeout: 10000
+
+  function isLaunching(key) {
+    return root.launches[key] !== undefined
+  }
+
+  function settleLaunches() {
+    var next = {}
+    var changed = false
+    var now = Date.now()
+    for (var key in root.launches) {
+      var launch = root.launches[key]
+      var item = root.itemsByKey[key]
+      var windows = item ? item.windows.length : 0
+      if (windows > launch.windows || now - launch.at > root.launchTimeout) changed = true
+      else next[key] = launch
     }
+    if (changed) root.launches = next
+  }
 
-    function togglePin(id) {
-        return root.setPinned(id, !root.isPinned(id));
+  Timer {
+    interval: 1000
+    repeat: true
+    running: Object.keys(root.launches).length > 0
+    onTriggered: root.settleLaunches()
+  }
+
+  function entryFor(item) {
+    return item ? root.desktopEntryForId(item.key) : null
+  }
+
+  function iconFor(item) {
+    var entry = entryFor(item)
+    var candidates = DockModel.iconCandidates(entry ? entry.icon : "", item ? item.key : "")
+    if (root.appLibrary) return root.appLibrary.iconSource(candidates)
+    for (var i = 0; i < candidates.length; i++) {
+      var themed = Quickshell.iconPath(candidates[i], true)
+      if (themed.length > 0) return themed
     }
+    return Quickshell.iconPath("application-x-executable", true)
+  }
 
-    function pinApp(id) {
-        return root.setPinned(id, true);
+  function launch(item) {
+    var entry = entryFor(item)
+    if (!entry) return
+    var next = Object.assign({}, root.launches)
+    next[item.key] = { at: Date.now(), windows: item.windows.length }
+    root.launches = next
+    root.launchEntry(entry)
+  }
+
+  function launchEntry(entry) {
+    if (entry && root.appLibrary) root.appLibrary.launch(entry.id, entry.name)
+  }
+
+  function activate(item) {
+    if (!item) return
+    var monitor = Hyprland.focusedMonitor
+    var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
+    var mode = root.appLibrary ? root.appLibrary.dockClickMode(item.key) : ""
+    var index = DockModel.pickClickWindow(mode, item.windows.map(function(window) {
+      return { workspaceId: window.workspaceId, minimized: window.minimized, activated: window.toplevel.activated }
+    }), workspaceId)
+    if (index < 0) {
+      root.launch(item)
+      return
     }
+    root.bringForward(item.windows[index])
+  }
 
-    function unpinApp(id) {
-        return root.setPinned(id, false);
+  property var pendingNoAnimUnsets: []
+
+  function scheduleNoAnimUnset(address) {
+    if (pendingNoAnimUnsets.indexOf(address) < 0)
+      pendingNoAnimUnsets = pendingNoAnimUnsets.concat([address])
+    noAnimUnsetTimer.restart()
+  }
+
+  function flushNoAnimUnsets() {
+    noAnimUnsetTimer.stop()
+    var addresses = pendingNoAnimUnsets
+    pendingNoAnimUnsets = []
+    if (!Hyprland.usingLua) return
+    for (var i = 0; i < addresses.length; i++)
+      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"unset\", window = \"address:" + addresses[i] + "\" })")
+  }
+
+  // If the dock is disabled or reloaded within 400ms of restoring a minimized
+  // window, flush pending resets immediately so no_anim isn't left stuck on.
+  Component.onDestruction: flushNoAnimUnsets()
+
+  Timer {
+    id: noAnimUnsetTimer
+    interval: 400
+    repeat: false
+    onTriggered: root.flushNoAnimUnsets()
+  }
+
+  // A minimized window first comes back to the workspace in front of the user.
+  function bringForward(window) {
+    var address = String(window.address || "").trim()
+    if (address && address.indexOf("0x") !== 0) address = "0x" + address
+    if (!/^0x[0-9a-f]+$/i.test(address)) {
+      window.toplevel.activate()
+      return
     }
-
-    // Move a pinned app to a final index in the pinned list (drag reorder).
-    function reorderPin(id, targetIndex) {
-        const key = root.normalizeId(id);
-        const from = root.pinned.indexOf(key);
-        if (from === -1)
-            return "not pinned";
-        const next = root.pinned.slice();
-        next.splice(from, 1);
-        const target = Math.max(0, Math.min(next.length, Number(targetIndex) || 0));
-        next.splice(target, 0, key);
-        if (next.join("\u0000") === root.pinned.join("\u0000"))
-            return "unchanged";
-        root.pinned = next;
-        root.saveState();
-        return "moved";
+    if (!Hyprland.usingLua) {
+      var monitor = Hyprland.focusedMonitor
+      var workspace = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
+      if (window.minimized) {
+        if (!(workspace >= 1)) return
+        Hyprland.dispatch("movetoworkspacesilent " + workspace + ",address:" + address)
+      }
+      Hyprland.dispatch("focuswindow address:" + address)
+      return
     }
-
-    function entryId(entry) {
-        return entry ? root.normalizeId(entry.id) : "";
+    var target = "window = \"address:" + address + "\""
+    if (window.minimized) {
+      var monitor = Hyprland.focusedMonitor
+      var workspace = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
+      if (!(workspace >= 1)) return
+      // A restored window is simply there again, without animating in.
+      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", " + target + " })")
+      Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + workspace + "\", " + target + " })")
+      scheduleNoAnimUnset(address)
     }
+    Hyprland.dispatch("hl.dsp.focus({ window = hl.get_window(\"address:" + address + "\") })")
+    // Raising a floating window also changes the order cycle_next walks.
+    Hyprland.dispatch(`function()
+      local window = hl.get_window("address:${address}")
+      if window and window.floating then
+        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = window }))
+      end
+    end`)
+  }
 
-    function iconFor(item) {
-        const entry = item && item.entry ? item.entry : null;
-        if (entry && entry.icon) {
-            const icon = Quickshell.iconPath(entry.icon, true);
-            if (icon.length > 0)
-                return icon;
-        }
-        const key = item && item.key ? String(item.key) : "";
-        const themed = key ? Quickshell.iconPath(key, true) : "";
-        if (themed.length > 0)
-            return themed;
-        const name = item && item.name ? String(item.name).toLowerCase() : "";
-        const byName = name ? Quickshell.iconPath(name, true) : "";
-        if (byName.length > 0)
-            return byName;
-        return Quickshell.iconPath("application-x-executable", true);
+  function quit(item) {
+    if (!item) return
+    var windows = item.windows.slice()
+    for (var i = 0; i < windows.length; i++) windows[i].toplevel.close()
+  }
+
+  readonly property bool gridOpen: appGrid.opened
+  readonly property bool opened: root.gridOpen
+  signal closed()
+
+  onGridOpenChanged: {
+    if (!root.gridOpen) root.closed()
+  }
+
+  function openApps() {
+    appGrid.open()
+    return "ok"
+  }
+
+  function closeApps() {
+    if (appGrid.opened) appGrid.close()
+    return "ok"
+  }
+
+  function toggleApps() {
+    return appGrid.opened ? root.closeApps() : root.openApps()
+  }
+
+  // PluginHost open/close contract: `plugins toggle dock` toggles the app
+  // grid; payload "dock" toggles the dock itself.
+  function open(payload) {
+    if (String(payload || "") === "dock")
+      return root.toggleEnabled()
+    return root.openApps()
+  }
+
+  function close() {
+    return root.closeApps()
+  }
+
+  function toggle() {
+    return root.toggleApps()
+  }
+
+  readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)
+
+  function isPinned(key) {
+    return root.pinnedKeys.indexOf(DockModel.normalizeId(key)) >= 0
+  }
+
+  // Moves an app to a slot in the dock's order, pinning it there; the pins are
+  // saved in the new order. The index counts the slots once the app has left
+  // its own.
+  function placeAt(key, index) {
+    if (!key) return
+    root.order = DockModel.orderWithKeyAt(root.shownKeys(), key, index)
+    var pinned = {}
+    root.pinnedKeys.forEach(function(other) { pinned[other] = true })
+    pinned[key] = true
+    root.savePins(DockModel.pinsInOrder(root.order, pinned, root.pinnedKeys))
+  }
+
+  // A reorder shows at once; the saved state catches up after.
+  function savePins(pins) {
+    var next = root.normalizePinnedList(pins)
+    root.pendingPins = next
+    root.pinned = next
+    root.saveState()
+  }
+
+  function moveItem(fromIndex, toIndex) {
+    if (fromIndex !== toIndex) root.placeAt(root.shownKeys()[fromIndex], toIndex)
+  }
+
+  // An app dropped before the slot at index, counted as the slots stand.
+  function pinAt(key, index) {
+    var from = root.shownKeys().indexOf(key)
+    root.placeAt(key, from >= 0 && from < index ? index - 1 : index)
+  }
+
+  // Keeping an app in the dock puts it at the end; taking one out leaves it in
+  // its slot while it still runs.
+  function setPinned(key, pinned) {
+    if (!key) return
+    if (pinned) {
+      root.placeAt(key, root.shownKeys().length)
+    } else {
+      root.savePins(root.pinnedKeys.filter(function(other) { return other !== key }))
     }
+  }
 
-    function launchEntry(entry) {
-        if (!entry)
-            return;
-        if (typeof entry.execute === "function") {
-            entry.execute();
-            return;
-        }
-        if (typeof entry.command === "function")
-            Quickshell.execDetached(entry.command);
+  function togglePin(id) {
+    var key = DockModel.normalizeId(id)
+    if (!key) return "unpinned"
+    var next = !root.isPinned(key)
+    root.setPinned(key, next)
+    return next ? "pinned" : "unpinned"
+  }
+
+  function pinApp(id) {
+    var key = DockModel.normalizeId(id)
+    if (!key) return "unpinned"
+    root.setPinned(key, true)
+    return "pinned"
+  }
+
+  function unpinApp(id) {
+    var key = DockModel.normalizeId(id)
+    if (!key) return "unpinned"
+    root.setPinned(key, false)
+    return "unpinned"
+  }
+
+  function reorderPin(id, targetIndex) {
+    var key = DockModel.normalizeId(id)
+    var keys = root.pinnedKeys.slice()
+    var from = keys.indexOf(key)
+    if (from < 0) return "not pinned"
+    keys.splice(from, 1)
+    var target = Math.max(0, Math.min(keys.length, Number(targetIndex) || 0))
+    keys.splice(target, 0, key)
+    if (keys.join("\u0000") === root.pinnedKeys.join("\u0000")) return "unchanged"
+    root.order = DockModel.orderWithKeyAt(root.shownKeys(), key, target)
+    root.savePins(keys)
+    return "moved"
+  }
+
+  Component.onCompleted: {
+    Quickshell.execDetached(["mkdir", "-p", root.statePath.replace(/\/[^/]*$/, "")])
+    dockFile.reload()
+    syncItemModel()
+  }
+
+  FileView {
+    id: dockFile
+    path: root.statePath
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.loadState(text())
+    onLoadFailed: root.loadState("")
+    onFileChanged: reload()
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      var name = event ? String(event.name) : ""
+      // Hyprland's window and workspace lists do not follow fullscreen on
+      // their own.
+      if (name === "fullscreen") {
+        Hyprland.refreshWorkspaces()
+        Hyprland.refreshToplevels()
+      }
     }
+  }
 
-    function focusWindow(win) {
-        if (!win)
-            return;
-        let address = String(win.address || "").trim();
-        if (address && address.indexOf("0x") !== 0)
-            address = "0x" + address;
-        if (!/^0x[0-9a-f]+$/i.test(address))
-            return;
-        try {
-            const workspaceId = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1;
-            if (win.minimized && workspaceId >= 1) {
-                Hyprland.dispatch('hl.dsp.window.move({ workspace = "' + workspaceId
-                    + '", window = "address:' + address + '" })');
-            }
-            if (Hyprland.usingLua)
-                Hyprland.dispatch('hl.dsp.focus({ window = hl.get_window("address:' + address + '") })');
-            else
-                Hyprland.dispatch("focuswindow address:" + address);
-        } catch (e) {
-            console.warn("DockService: focusWindow failed: " + e);
-        }
+  // An app dragged out of the app grid: the grid holds the pointer and
+  // reports where it is, and the dock on that screen shows where it would land.
+  function dockOn(screen) {
+    var windows = docks.instances
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].screen === screen) return windows[i]
     }
+    return null
+  }
 
-    function activateItem(item) {
-        if (!item)
-            return;
-        const windows = item.windows || [];
-        if (windows.length === 0) {
-            if (item.entry)
-                root.launchEntry(item.entry);
-            return;
-        }
-        const focusedWorkspace = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1;
-        const ranked = windows.slice().sort(function(a, b) {
-            function rank(w) {
-                if (w.minimized) return 1;
-                return w.workspaceId === focusedWorkspace ? 0 : 2;
-            }
-            return rank(a) - rank(b);
-        });
-        let activeIndex = -1;
-        for (let i = 0; i < ranked.length; i++) {
-            if (ranked[i].activated) {
-                activeIndex = i;
-                break;
-            }
-        }
-        const pick = activeIndex >= 0
-            ? ranked[(activeIndex + 1) % ranked.length]
-            : ranked[0];
-        root.focusWindow(pick);
+  function moveExternalDrag(screen, x, y) {
+    var windows = docks.instances
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].screen === screen) windows[i].moveExternalDrag(x, y)
+      else windows[i].endExternalDrag()
     }
+  }
 
-    function cycleItem(item, delta) {
-        if (!item)
-            return;
-        const windows = item.windows || [];
-        if (windows.length === 0) {
-            if (item.entry)
-                root.launchEntry(item.entry);
-            return;
-        }
-        if (windows.length === 1) {
-            root.focusWindow(windows[0]);
-            return;
-        }
-        let activeIndex = -1;
-        for (let i = 0; i < windows.length; i++) {
-            if (windows[i].activated) {
-                activeIndex = i;
-                break;
-            }
-        }
-        let next;
-        if (activeIndex < 0)
-            next = delta >= 0 ? 0 : windows.length - 1;
-        else
-            next = (activeIndex + delta + windows.length) % windows.length;
-        root.focusWindow(windows[next]);
+  function dropExternalDrag(screen, x, y, key) {
+    var target = root.dockOn(screen)
+    if (target) target.dropExternalDrag(x, y, key)
+    root.endExternalDrag()
+  }
+
+  function endExternalDrag() {
+    var windows = docks.instances
+    for (var i = 0; i < windows.length; i++) windows[i].endExternalDrag()
+  }
+
+  Variants {
+    id: docks
+    model: Quickshell.screens
+
+    delegate: Component {
+      DockWindow {
+        required property var modelData
+
+        screen: modelData
+        dock: root
+      }
     }
+  }
 
-    // Pinned apps first in pin order, then running apps in first-seen order.
-    readonly property var items: {
-        const inputPinned = root.pinned;
-        const out = [];
-        const byKey = {};
-        for (let i = 0; i < inputPinned.length; i++) {
-            const key = inputPinned[i];
-            const entry = root.entryForId(key);
-            if (!entry)
-                continue;
-            const item = {
-                key: key,
-                pinned: true,
-                entry: entry,
-                windows: []
-            };
-            byKey[key] = item;
-            out.push(item);
-        }
-        const toplevels = Hyprland.toplevels ? Hyprland.toplevels.values : [];
-        for (let t = 0; t < toplevels.length; t++) {
-            const toplevel = toplevels[t];
-            const wayland = toplevel.wayland;
-            if (!wayland || !wayland.appId)
-                continue;
-            const ipc = toplevel.lastIpcObject || {};
-            if (ipc.parent && !(toplevel.workspace && toplevel.workspace.name === "special:minimized"))
-                continue;
-            const entry = root.entryForAppId(wayland.appId);
-            if (entry && entry.noDisplay)
-                continue;
-            const key = entry ? root.entryId(entry) : root.normalizeId(wayland.appId);
-            if (!key)
-                continue;
-            let item = byKey[key];
-            if (!item) {
-                item = {
-                    key: key,
-                    pinned: root.isPinned(key),
-                    entry: entry,
-                    windows: []
-                };
-                byKey[key] = item;
-                out.push(item);
-            }
-            const workspace = toplevel.workspace || null;
-            item.windows.push({
-                address: String((ipc && ipc.address) || toplevel.address || ""),
-                title: String((ipc && ipc.title) || ""),
-                workspaceId: workspace ? workspace.id : -1,
-                workspaceName: workspace ? String(workspace.name || "") : "",
-                minimized: !!workspace && workspace.name === "special:minimized",
-                activated: toplevel.activated === true || (ipc && ipc.activated === true)
-            });
-        }
-        for (let i = 0; i < out.length; i++) {
-            const item = out[i];
-            let active = false;
-            for (let w = 0; w < item.windows.length; w++) {
-                if (item.windows[w].activated) {
-                    active = true;
-                    break;
-                }
-            }
-            const entry = item.entry;
-            item.running = item.windows.length > 0;
-            item.active = active;
-            item.windowCount = item.windows.length;
-            item.firstUnpinned = i > 0 && out[i - 1].pinned && !item.pinned;
-            item.name = entry && entry.name ? String(entry.name)
-                : (item.windows.length > 0 && item.windows[0].title
-                    ? String(item.windows[0].title)
-                    : item.key);
-            item.comment = entry && entry.comment ? String(entry.comment) : "";
-        }
-        return out;
+  Variants {
+    model: Quickshell.screens
+
+    delegate: Component {
+      DockMovePreview {
+        required property var modelData
+
+        screen: modelData
+        showOn: modelData
+        dock: root
+      }
     }
+  }
 
-    function itemForId(id) {
-        const key = root.normalizeId(id);
-        const list = root.items;
-        for (let i = 0; i < list.length; i++) {
-            if (list[i].key === key)
-                return list[i];
-        }
-        return null;
-    }
-
-    function isRunning(id) {
-        const item = root.itemForId(id);
-        return item ? item.running === true : false;
-    }
-
-    Component.onCompleted: {
-        Quickshell.execDetached(["mkdir", "-p", root.statePath.replace(/\/[^/]*$/, "")]);
-        dockFile.reload();
-    }
-
-    FileView {
-        id: dockFile
-        path: root.statePath
-        watchChanges: true
-        printErrors: false
-        onLoaded: root.loadState(text())
-        onLoadFailed: root.loadState("")
-        onFileChanged: reload()
-    }
-
-    Variants {
-        model: Quickshell.screens
-
-        delegate: Component {
-            DockWindow {
-                required property var modelData
-                screen: modelData
-                dockService: root
-            }
-        }
-    }
-
-    AppGrid {
-        dockService: root
-    }
+  AppGrid {
+    id: appGrid
+    appLibrary: root.appLibrary
+    dock: root
+  }
 }

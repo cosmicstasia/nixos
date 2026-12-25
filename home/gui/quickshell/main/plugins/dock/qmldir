@@ -1,0 +1,10 @@
+singleton DockStyle 1.0 DockStyle.qml
+singleton DockColors 1.0 DockColors.qml
+DockAppLibrary 1.0 DockAppLibrary.qml
+DockOverlay 1.0 DockOverlay.qml
+DockSurface 1.0 DockSurface.qml
+DockMenuRow 1.0 DockMenuRow.qml
+DockMovePreview 1.0 DockMovePreview.qml
+DockWindow 1.0 DockWindow.qml
+DockService 1.0 DockService.qml
+AppGrid 1.0 AppGrid.qml

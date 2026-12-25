@@ -9,6 +9,7 @@ let
   screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { }}/bin/screenshot";
   screenrec = "${pkgs.callPackage ../../pkgs/screenrec.nix { }}/bin/screenrec";
   reminder = "${pkgs.callPackage ../../pkgs/reminder.nix { }}/bin/reminder";
+  windowMinimize = "${pkgs.callPackage ../../pkgs/window-minimize.nix { }}/bin/dotfiles-window-minimize";
   webapp = "${pkgs.callPackage ../../pkgs/webapp.nix { }}/bin/webapp";
   podman-tui = "${pkgs.podman-tui}/bin/podman-tui";
   nmtui = "${pkgs.networkmanager}/bin/nmtui";
@@ -246,6 +247,18 @@ in
         })
       end
 
+      -- The dock draws its own glass shelf; Hyprland blurs what sits behind it.
+      hl.layer_rule({
+        match = { namespace = "^dotfiles-dock$" },
+        blur = true,
+        ignore_alpha = 0.3,
+      })
+      hl.layer_rule({
+        match = { namespace = "^(dotfiles-dock|dotfiles-dock-preview|dotfiles-dock-apps)$" },
+        no_anim = true,
+        animation = "none",
+      })
+
       -- Titlebars on floating windows only (tiled windows stay clean).
       if hyprbars_loaded then
         hl.config({
@@ -380,6 +393,7 @@ in
       -- Windows and session
       hl.bind(mod .. " + W", hl.dsp.window.close())
       hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
+      hl.bind(mod .. " + M", hl.dsp.exec_cmd("${windowMinimize}"))
       hl.bind(mod .. " + T", hl.dsp.window.float({ action = "toggle" }))
       hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("${lockScreen}"))
       hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("${qs} -c main ipc call power toggle"))

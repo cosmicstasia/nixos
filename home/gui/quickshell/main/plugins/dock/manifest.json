@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "dock",
   "name": "Dock & app grid",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "nixos-config",
-  "description": "Bottom dock with hover cards, drag-reordered pins, right-click actions and a themed app grid, persisted in ~/.local/state/dotfiles/dock.json",
+  "description": "Glass app dock with pinned and running apps, drag reordering, edge placement, visibility and background settings, minimize-to-dock, and a full app grid; persisted in ~/.local/state/dotfiles/dock.json",
   "kinds": [
     "service"
   ],

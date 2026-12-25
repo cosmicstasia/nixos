@@ -33,6 +33,7 @@ Launcher (while open)
 Windows and session
   SUPER+W                    Close window
   SUPER+F                    Fullscreen
+  SUPER+M                    Minimize window to the dock
   SUPER+T                    Toggle floating
   SUPER+Escape               Lock screen
   SUPER+Shift+Escape         Power menu

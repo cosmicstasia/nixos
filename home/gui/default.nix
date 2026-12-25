@@ -83,5 +83,8 @@
     gcalcli
 
     (callPackage ../../pkgs/artcraft-launcher.nix { })
+
+    # Minimize-to-dock helper used by SUPER+M.
+    (callPackage ../../pkgs/window-minimize.nix { })
   ];
 }
