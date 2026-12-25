@@ -17,8 +17,6 @@ BarWidget {
     property bool nightLightOn: false
     property string nightLightMode: ""
     property bool nightToggling: false
-    property bool overlayHovered: false
-    property string overlayHoveredId: ""
     property bool keepAwake: Ui.caffeine
     property int reminderCount: 0
     property string reminderTooltip: ""
@@ -35,7 +33,7 @@ BarWidget {
     }
 
     readonly property var allIds: ["dnd", "nightlight", "awake", "reminders", "recording", "remote"]
-    readonly property bool reveal: root.hovered || root.hoverHeld || root.overlayHovered
+    readonly property bool reveal: root.hovered || root.hoverHeld
     readonly property var activeMap: ({
         dnd: root.dndOn,
         nightlight: root.nightLightOn,
@@ -53,16 +51,23 @@ BarWidget {
         }
         return out;
     }
-    readonly property var orderedIds: root.activeIds
+    readonly property var inactiveIds: {
+        const out = [];
+        for (let i = 0; i < root.allIds.length; i++) {
+            const id = root.allIds[i];
+            if (root.activeMap[id] !== true)
+                out.push(id);
+        }
+        return out;
+    }
+    readonly property var orderedIds: root.reveal ? root.activeIds.concat(root.inactiveIds) : root.activeIds
     readonly property int slotSize: 22
     readonly property string hoveredId: {
         if (root.hoveredIndex < 0 || root.hoveredIndex >= root.orderedIds.length)
             return "";
         return String(root.orderedIds[root.hoveredIndex]);
     }
-    readonly property string activeTooltipId: root.overlayHoveredId !== ""
-        ? root.overlayHoveredId : root.hoveredId
-    readonly property string tooltipText: root.tooltipFor(root.activeTooltipId)
+    readonly property string tooltipText: root.tooltipFor(root.hoveredId)
 
     readonly property var micSource: Pipewire.defaultAudioSource
     readonly property bool listening: root.recording && root.micSource !== null && root.micSource !== undefined
@@ -267,7 +272,7 @@ BarWidget {
         if (root.hovered) {
             hoverHide.stop();
             root.hoverHeld = true;
-        } else if (!root.overlayHovered) {
+        } else {
             hoverHide.restart();
         }
     }
@@ -284,9 +289,9 @@ BarWidget {
 
     Timer {
         id: hoverHide
-        interval: 220
+        interval: 140
         repeat: false
-        onTriggered: if (!root.hovered && !root.overlayHovered)
+        onTriggered: if (!root.hovered)
             root.hoverHeld = false
     }
 
@@ -509,131 +514,42 @@ BarWidget {
         root.performAction(String(root.orderedIds[idx]), mouse);
     }
 
-    // Hovering the active strip reveals all toggles in a small overlay under
-    // the bar. Keeping the revealed icons out of the bar layout prevents the
-    // strip from changing width and shifting icons out from under the pointer.
     PanelWindow {
-        id: togglePanel
-        visible: root.reveal
+        id: tooltip
+        visible: root.hovered && root.tooltipText.length > 0
         screen: root.bar ? root.bar.screen : null
         color: "transparent"
         anchors {
             top: true
-            left: true
+            right: true
         }
-        readonly property real anchorX: {
-            if (!root.bar) return root.width / 2;
-            var p = root.mapToItem(null, root.width / 2, 0);
-            return p.x;
-        }
-        readonly property real screenWidth: root.bar && root.bar.screen
-            ? root.bar.screen.width : 1920
         margins {
             top: 38
-            left: Math.max(8, Math.min(
-                togglePanel.screenWidth - toggleCard.implicitWidth - 8,
-                togglePanel.anchorX - toggleCard.implicitWidth / 2))
+            right: 12
         }
-        implicitWidth: toggleCard.implicitWidth
-        implicitHeight: toggleCard.implicitHeight
+        implicitWidth: tooltipCard.implicitWidth
+        implicitHeight: tooltipCard.implicitHeight
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "indicator-toggles"
+        WlrLayershell.namespace: "indicator-tooltip"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         Rectangle {
-            id: toggleCard
+            id: tooltipCard
             color: Theme.base00
             radius: 10
             border.width: 1
             border.color: root.tint(Theme.base0D, 0.4)
-            implicitWidth: 320
-            implicitHeight: toggleColumn.implicitHeight + 16
+            implicitWidth: tooltipLabel.implicitWidth + 24
+            implicitHeight: tooltipLabel.implicitHeight + 16
 
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.NoButton
-                onEntered: {
-                    root.overlayHovered = true;
-                    hoverHide.stop();
-                }
-                onExited: {
-                    root.overlayHovered = false;
-                    root.overlayHoveredId = "";
-                    hoverHide.restart();
-                }
-            }
-
-            Column {
-                id: toggleColumn
+            Text {
+                id: tooltipLabel
                 anchors.centerIn: parent
-                spacing: 6
-
-                Row {
-                    id: toggleRow
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 2
-
-                    Repeater {
-                        model: root.allIds
-
-                        Item {
-                            id: overlaySlot
-                            required property string modelData
-                            readonly property bool active: root.isActive(modelData)
-                            readonly property bool hot: root.overlayHoveredId === modelData
-                            width: root.slotSize
-                            height: 28
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 5
-                                color: overlaySlot.hot ? Theme.base01 : "transparent"
-                            }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: root.glyphFor(overlaySlot.modelData)
-                                color: root.colorFor(overlaySlot.modelData)
-                                opacity: overlaySlot.active ? 1 : 0.55
-                                font.family: Theme.font
-                                font.pixelSize: 14
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onEntered: {
-                                    root.overlayHovered = true;
-                                    root.overlayHoveredId = overlaySlot.modelData;
-                                    hoverHide.stop();
-                                }
-                                onExited: {
-                                    if (root.overlayHoveredId === overlaySlot.modelData)
-                                        root.overlayHoveredId = "";
-                                }
-                                onClicked: function(mouse) {
-                                    root.performAction(overlaySlot.modelData, mouse);
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    id: tooltipLabel
-                    width: toggleCard.width - 20
-                    horizontalAlignment: Text.AlignHCenter
-                    visible: text.length > 0
-                    text: root.tooltipText
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
-                    color: Theme.base05
-                    font.family: Theme.font
-                    font.pixelSize: 11
-                }
+                text: root.tooltipText
+                color: Theme.base05
+                font.family: Theme.font
+                font.pixelSize: 11
             }
         }
     }
