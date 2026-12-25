@@ -42,13 +42,14 @@ Opens the two-step reminder overlay (minutes, then optional message). The `remin
 
 ## Screenshots, Screen Recording, OCR & Color Picker
 
-Screenshots use `screenshot` (grim + slurp + satty + wl-clipboard) with tesseract OCR and hyprpicker:
+Screenshots use the native screenshot and annotation overlay (`omasnap`) through the `screenshot` wrapper, with tesseract OCR and hyprpicker for the text and colour shortcuts:
 
-- **`Print`** — capture a region and open Satty to annotate (Enter copies/saves, Esc closes).
-- **`SUPER+Print`** — capture a region, save to `~/Pictures/Screenshots` and copy to clipboard.
-- **`Shift+Print`** — capture the whole screen.
+- **`Print`** — open the screenshot overlay: drag a region, click a window, or click empty monitor space for the whole monitor. Captures save to `~/Pictures/Screenshots`, copy to the clipboard, and show a preview with Pin and Edit controls; the overlay also has a full annotation editor, scroll capture, OCR, redaction, and backdrop tools.
+- **`SUPER+Print`** — open the overlay in freeform region selection mode.
+- **`Shift+Print`** — quick full-screen capture, saved to `~/Pictures/Screenshots`, copied to the clipboard, and announced with a thumbnail notification.
 - **`SUPER+Shift+Print`** — capture a region, OCR it with tesseract, copy the recognised text to the clipboard and show a notification.
 - **`SUPER+Alt+Print`** — pick a colour from the screen with hyprpicker, copy the hex value and show a notification.
+- The overlay chrome follows the active desktop theme live (`~/.local/state/dotfiles/theme/colors.toml`) and its config lives in `~/.config/omasnap/omasnap.conf`.
 
 Screen recording uses `screenrec` (wf-recorder + slurp, PipeWire/PulseAudio mixing for audio, and a live webcam preview when requested):
 

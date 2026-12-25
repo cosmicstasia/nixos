@@ -5,7 +5,8 @@ let
   lock = "${lockScreen}/bin/lock-screen";
   clockResync = pkgs.callPackage ../../pkgs/quickshell-clock-resync.nix { };
   wlopmExe = "${pkgs.wlopm}/bin/wlopm";
-  screenshot = pkgs.callPackage ../../pkgs/screenshot.nix { };
+  omasnap = pkgs.callPackage ../../pkgs/omasnap.nix { };
+  screenshot = pkgs.callPackage ../../pkgs/screenshot.nix { inherit omasnap; };
   screenrec = pkgs.callPackage ../../pkgs/screenrec.nix { };
   reminder = pkgs.callPackage ../../pkgs/reminder.nix { };
   wifiQr = pkgs.callPackage ../../pkgs/wifi-qr.nix { };
@@ -126,20 +127,9 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
 
   programs.mpv.enable = true;
 
-  # satty (screenshot editor, `screenshot edit`): Enter copies, saves and
-  # closes; Esc just closes.
-  xdg.configFile."satty/config.toml".text = ''
-    [general]
-    early-exit = true
-    initial-tool = "arrow"
-    copy-command = "wl-copy"
-    annotation-size-factor = 1.5
-    actions-on-enter = ["save-to-clipboard", "save-to-file", "exit"]
-    actions-on-escape = ["exit"]
-  '';
-
   home.packages = with pkgs; [
     lockScreen
+    omasnap
     screenshot
     screenrec
     reminder
@@ -151,7 +141,6 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     remoteSessionStatus
     worldClockProbe
     agentUsage
-    satty
     grim
     slurp
     wl-clipboard

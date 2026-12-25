@@ -38,9 +38,9 @@ Windows and session
   SUPER+Escape               Lock screen
   SUPER+Shift+Escape         Power menu
   SUPER+Shift+Q              Log out
-  Print                      Screenshot a region (annotate)
-  SUPER+Print                Screenshot a region (save + copy)
-  SHIFT+Print                Screenshot the whole screen
+  Print                      Screenshot overlay (smart select / annotate)
+  SUPER+Print                Screenshot region overlay
+  SHIFT+Print                Screenshot the whole screen (save + copy)
   SUPER+Shift+Print          Screenshot a region and copy text (OCR)
   SUPER+Alt+Print            Pick a colour from the screen
   SUPER+Shift+R              Screen recording (NixOS menu: + mic / + webcam)

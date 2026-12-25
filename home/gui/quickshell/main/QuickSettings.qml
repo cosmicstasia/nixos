@@ -358,7 +358,7 @@ Scope {
                     spacing: 8
                     Repeater {
                         model: [
-                            { icon: "\u{f0104}", cmd: ["screenshot", "edit"] },
+                            { icon: "\u{f0104}", cmd: ["screenshot"] },
                             { icon: "\u{f033e}", cmd: ["lock-screen"] },
                             { icon: "\u{f0425}", cmd: ["qs", "-c", "main", "ipc", "call", "power", "toggle"] }
                         ]

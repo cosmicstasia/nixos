@@ -161,7 +161,7 @@ DetailPanel {
             icon: "\u{f0104}"
             label: "Screenshot"
             hint: "Print"
-            onClicked: root.run(["screenshot", "edit"])
+            onClicked: root.run(["screenshot"])
         }
         MenuRow {
             icon: "\u{f130}"

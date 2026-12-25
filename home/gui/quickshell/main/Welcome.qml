@@ -19,7 +19,7 @@ Scope {
         ["SUPER + W", "Close window"],
         ["SUPER + Ctrl + T", "Pick a theme"],
         ["SUPER + N", "Notifications"],
-        ["Print", "Screenshot (annotate)"],
+        ["Print", "Screenshot overlay"],
         ["SUPER + Escape", "Lock"],
         ["SUPER + /", "All keybinds"]
     ]

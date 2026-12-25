@@ -1559,6 +1559,37 @@ def apply_theme(
     # Quickshell (Theme.qml watches this file and recolours the shell live).
     write(XDG_CONFIG / "quickshell" / "theme.json", json.dumps(pal, indent=2) + "\n")
 
+    # Screenshot overlay chrome palette (watched live like the shell theme).
+    overlay_theme = [
+        f'background = "{pal["base00"]}"',
+        f'foreground = "{pal["base05"]}"',
+        f'accent = "{pal["base0D"]}"',
+        f'light_foreground = "{pal["base04"]}"',
+        f'orange = "{pal["base09"]}"',
+        "",
+        "[popups]",
+        'background = "background"',
+        'text = "foreground"',
+        'border = "accent"',
+        "border-alpha = 0.38",
+        "",
+        "[controls]",
+        'normal-color = "foreground"',
+        'hover-cursor-color = "foreground"',
+        'selected-color = "foreground"',
+        "normal-fill-alpha = 0.04",
+        "hover-cursor-fill-alpha = 0.08",
+        "selected-fill-alpha = 0.18",
+        'normal-border = "accent"',
+        "normal-border-alpha = 0.38",
+        'selected-border = "accent"',
+        "",
+    ]
+    write(
+        XDG_STATE / "dotfiles" / "theme" / "colors.toml",
+        "\n".join(overlay_theme),
+    )
+
     # GTK / Qt (Qt uses the GTK3 platform theme).
     mode = "prefer-light" if light else "prefer-dark"
     gtk_theme = "adw-gtk3" if light else "adw-gtk3-dark"

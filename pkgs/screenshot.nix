@@ -1,31 +1,28 @@
-{ pkgs, lib, ... }:
+{ pkgs, lib, omasnap }:
 pkgs.writeShellApplication {
   name = "screenshot";
   runtimeInputs = with pkgs; [
+    omasnap
     grim
     slurp
-    satty
     wl-clipboard
     libnotify
     xdg-user-dirs
     coreutils
+    findutils
     tesseract
     hyprpicker
   ];
   text = ''
-    dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
-    mkdir -p "$dir"
-    file="$dir/$(date +%Y-%m-%d_%H-%M-%S).png"
-    case "''${1:-edit}" in
-      edit)
-        region=$(slurp) || exit 0
-        grim -g "$region" - | satty --filename - --output-filename "$file" \
-          --early-exit --copy-command wl-copy ;;
-      region)
-        region=$(slurp) || exit 0
-        grim -g "$region" "$file" ;;
-      screen)
-        grim "$file" ;;
+    pictures="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
+    export OMASNAP_SCREENSHOT_DIR="''${OMASNAP_SCREENSHOT_DIR:-$pictures}"
+
+    newest_png() {
+      find "$1" -maxdepth 1 -type f -name '*.png' -printf '%T@ %p\n' 2>/dev/null \
+        | sort -nr | head -n 1 | cut -d' ' -f2- || true
+    }
+
+    case "''${1:-smart}" in
       text)
         region=$(slurp) || exit 0
         tmp=$(mktemp --suffix=.png)
@@ -52,12 +49,45 @@ pkgs.writeShellApplication {
         fi
         exit 0
         ;;
-      *) echo "usage: screenshot [edit|region|screen|text|color]" >&2; exit 2 ;;
+      edit)
+        shift
+        exec omasnap --editor=overlay "$@"
+        ;;
+      region)
+        shift
+        exec omasnap --capture-region "$@"
+        ;;
+      screen)
+        shift
+        dir="$OMASNAP_SCREENSHOT_DIR"
+        mkdir -p "$dir"
+        before="$(newest_png "$dir")"
+        code=0
+        omasnap --capture-fullscreen --copy --save "$@" || code=$?
+        if [[ $code -eq 0 ]]; then
+          latest="$(newest_png "$dir")"
+          if [[ -n $latest && $latest != "$before" ]]; then
+            notify-send -a Screenshot -h "string:image-path:$latest" \
+              "Screenshot saved" "''${latest/#$HOME/\~} · copied to clipboard"
+          fi
+        fi
+        exit "$code"
+        ;;
+      window|windows)
+        shift
+        exec omasnap --capture-window "$@"
+        ;;
+      scroll)
+        shift
+        exec omasnap --scroll "$@"
+        ;;
+      smart)
+        shift
+        exec omasnap "$@"
+        ;;
+      *)
+        exec omasnap "$@"
+        ;;
     esac
-    if [ -f "$file" ]; then
-      wl-copy --type image/png < "$file"
-      notify-send -a Screenshot -h "string:image-path:$file" \
-        "Screenshot saved" "''${file/#$HOME/\~} · copied to clipboard"
-    fi
   '';
 }

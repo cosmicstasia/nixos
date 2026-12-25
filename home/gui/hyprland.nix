@@ -6,7 +6,8 @@ let
   btop = "${pkgs.btop}/bin/btop";
   qs = "${pkgs.quickshell}/bin/qs";
   lockScreen = "${pkgs.callPackage ../../pkgs/lock-screen.nix { }}/bin/lock-screen";
-  screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { }}/bin/screenshot";
+  omasnap = pkgs.callPackage ../../pkgs/omasnap.nix { };
+  screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { inherit omasnap; }}/bin/screenshot";
   screenrec = "${pkgs.callPackage ../../pkgs/screenrec.nix { }}/bin/screenrec";
   reminder = "${pkgs.callPackage ../../pkgs/reminder.nix { }}/bin/reminder";
   windowMinimize = "${pkgs.callPackage ../../pkgs/window-minimize.nix { }}/bin/dotfiles-window-minimize";
@@ -258,6 +259,11 @@ in
         no_anim = true,
         animation = "none",
       })
+      hl.layer_rule({
+        match = { namespace = "^omasnap$" },
+        no_anim = true,
+        animation = "none",
+      })
 
       -- Titlebars on floating windows only (tiled windows stay clean).
       if hyprbars_loaded then
@@ -419,7 +425,7 @@ in
       hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("${lockScreen}"))
       hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("${qs} -c main ipc call power toggle"))
       hl.bind(mod .. " + SHIFT + Q", hl.dsp.exit())
-      hl.bind("PRINT", hl.dsp.exec_cmd("${screenshot} edit"))
+      hl.bind("PRINT", hl.dsp.exec_cmd("${screenshot}"))
       hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("${screenshot} region"))
       hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("${screenshot} screen"))
       hl.bind(mod .. " + SHIFT + PRINT", hl.dsp.exec_cmd("${screenshot} text"))
