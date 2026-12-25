@@ -3,6 +3,7 @@
 let
   lockScreen = pkgs.callPackage ../../pkgs/lock-screen.nix { };
   lock = "${lockScreen}/bin/lock-screen";
+  clockResync = pkgs.callPackage ../../pkgs/quickshell-clock-resync.nix { };
   wlopmExe = "${pkgs.wlopm}/bin/wlopm";
   screenshot = pkgs.callPackage ../../pkgs/screenshot.nix { };
   screenrec = pkgs.callPackage ../../pkgs/screenrec.nix { };
@@ -24,8 +25,9 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       general = {
         lock_cmd = lock;
         before_sleep_cmd = "${lock} --wait";
-        # Re-arm the lock screen's auth/clock state before lighting outputs.
-        after_sleep_cmd = "${lock} --resume || true; ${wlopmExe} --on '*'";
+        # Re-arm the lock screen's auth/clock state and the bar clock before
+        # lighting outputs.
+        after_sleep_cmd = "${lock} --resume || true; ${clockResync}/bin/quickshell-clock-resync || true; ${wlopmExe} --on '*'";
         # Wait until the Wayland session is actually locked before sleeping.
         inhibit_sleep = 3;
       };

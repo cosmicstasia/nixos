@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "bluetooth",
+  "name": "Bluetooth",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "bar-widget"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "Bar.qml",
+  "barWidget": {
+    "displayName": "Bluetooth",
+    "defaultSection": "right"
+  }
+}

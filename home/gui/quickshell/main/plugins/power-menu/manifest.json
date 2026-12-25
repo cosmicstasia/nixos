@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "power-menu",
+  "name": "Power menu",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "PowerMenu.qml"
+}

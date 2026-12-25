@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "bluetooth-menu",
+  "name": "Bluetooth menu",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "BluetoothMenu.qml"
+}

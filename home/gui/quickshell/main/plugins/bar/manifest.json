@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "bar",
+  "name": "Bar",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Top status bar with workspaces, clock, tray and system widgets",
+  "kinds": [
+    "bar"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "Bar.qml"
+}

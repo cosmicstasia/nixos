@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "cheatsheet",
+  "name": "Keybind cheatsheet",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "Cheatsheet.qml"
+}

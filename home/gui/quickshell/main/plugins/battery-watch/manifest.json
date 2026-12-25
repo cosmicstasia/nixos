@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "battery-watch",
+  "name": "Battery watch",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "service"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "BatteryWatch.qml"
+}

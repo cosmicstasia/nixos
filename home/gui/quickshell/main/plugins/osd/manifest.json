@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "osd",
+  "name": "On-screen display",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "Osd.qml"
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "calendar",
+  "name": "Calendar",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Two-pane Google Calendar popup behind the bar clock",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "Calendar.qml"
+}

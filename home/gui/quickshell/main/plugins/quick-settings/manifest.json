@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "quick-settings",
+  "name": "Quick settings",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Audio, brightness and system toggle panel",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "QuickSettings.qml"
+}

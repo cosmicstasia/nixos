@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "nixos",
+  "name": "NixOS menu",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "bar-widget"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "Bar.qml",
+  "barWidget": {
+    "displayName": "NixOS menu",
+    "defaultSection": "left"
+  }
+}

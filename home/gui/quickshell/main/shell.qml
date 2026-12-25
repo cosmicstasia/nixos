@@ -20,8 +20,27 @@
 // base00 = background, base05 = text, base0D = accent, base08 = alert...
 import Quickshell
 import QtQuick
+import Quickshell.Io
+import "services"
 
 ShellRoot {
+    id: shellRoot
+
+    // Runtime handshake for the restart cover: the new shell touches this
+    // shortly after it has mapped its windows, and the short-lived cover
+    // config fades out. The helper removes any stale file before starting
+    // the cover.
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string readyPath: runtimeDir + "/quickshell-main.ready"
+
+    Timer {
+        interval: 300
+        running: true
+        repeat: false
+        onTriggered: Quickshell.execDetached(["touch", shellRoot.readyPath])
+    }
+
+    PluginHost {}
     Bar {}
     NixosMenu {}
     Calendar {}

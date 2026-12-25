@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "polkit",
+  "name": "Polkit agent",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "service"
+  ],
+  "builtin": true,
+  "keepLoaded": true,
+  "entryPoint": "PolkitDialog.qml"
+}

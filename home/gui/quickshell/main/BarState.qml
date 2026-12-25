@@ -43,13 +43,44 @@ Singleton {
         onLoaded: root.load()
     }
 
-    Component.onCompleted: Quickshell.execDetached([
-        "mkdir", "-p", root.statePath.replace(/\/[^/]*$/, "")
-    ])
+    Component.onCompleted: {
+        Quickshell.execDetached([
+            "mkdir", "-p", root.statePath.replace(/\/[^/]*$/, "")
+        ]);
+        // Pick up shell.json extras even if its FileView finished before this
+        // singleton connected to ShellConfig.revision.
+        root.load();
+    }
+
+    Connections {
+        target: ShellConfig
+        function onRevisionChanged() {
+            root.load();
+        }
+    }
+
+    Connections {
+        target: PluginRegistry
+        function onRevisionChanged() {
+            root.load();
+        }
+    }
+
+    function homeSection(id) {
+        const defaults = root.defaultSections;
+        const names = ["left", "center", "right"];
+        for (let s = 0; s < names.length; s++) {
+            if (defaults[names[s]].indexOf(id) !== -1)
+                return names[s];
+        }
+        const configured = ShellConfig.sectionFor(id);
+        if (configured !== "")
+            return configured;
+        return "right";
+    }
 
     function normalizeSections(value) {
         const defaults = root.defaultSections;
-        const known = defaults.left.concat(defaults.center, defaults.right);
         const out = { left: [], center: [], right: [] };
         const used = {};
         const names = ["left", "center", "right"];
@@ -59,19 +90,37 @@ Singleton {
                 return;
             for (let i = 0; i < list.length; i++) {
                 const id = String(list[i] || "");
-                if (known.indexOf(id) !== -1 && !used[id]) {
+                // Keep unknown ids saved from an earlier layout: the plugin may
+                // not be discovered yet (or temporarily unavailable), and
+                // dropping it would lose the owner's drag position when it
+                // returns. Hidden slots are harmless until then.
+                if (id !== "" && !used[id]) {
                     used[id] = true;
                     out[section].push(id);
                 }
             }
         }
 
+        // Saved drag order always wins for widgets already in bar.json.
         if (value && typeof value === "object") {
             for (let s = 0; s < names.length; s++)
                 take(value[names[s]], names[s]);
         }
 
-        // Add newly introduced defaults to their home sections.
+        // shell.json supplies explicit placement/settings for anything the
+        // saved layout does not already place, in the section it names.
+        const extraEntries = ShellConfig.layoutEntries();
+        for (let i = 0; i < extraEntries.length; i++) {
+            const entry = extraEntries[i];
+            const id = String(entry.entry.id || "");
+            if (id === "" || used[id])
+                continue;
+            used[id] = true;
+            const section = names.indexOf(entry.section) !== -1 ? entry.section : homeSection(id);
+            out[section].push(id);
+        }
+
+        // Add newly introduced built-in defaults to their home sections.
         for (let s = 0; s < names.length; s++) {
             const name = names[s];
             const home = defaults[name];
@@ -82,6 +131,20 @@ Singleton {
                     out[name].push(id);
                 }
             }
+        }
+
+        // Shipped plugin bar widgets appear by default in the section named
+        // by their manifest unless disabled or defaultVisible: false. They are
+        // appended after the built-in defaults, whose order stays unchanged.
+        const pluginDefaults = PluginRegistry.defaultBarWidgets();
+        for (let i = 0; i < pluginDefaults.length; i++) {
+            const entry = pluginDefaults[i];
+            const id = String(entry.id || "");
+            if (id === "" || used[id])
+                continue;
+            used[id] = true;
+            const section = names.indexOf(entry.section) !== -1 ? entry.section : "right";
+            out[section].push(id);
         }
         return out;
     }
@@ -118,6 +181,7 @@ Singleton {
             root.trayExpanded = raw.trayExpanded === true;
         } catch (e) {
             // Keep the defaults if the state file is missing or malformed.
+            root.sections = root.normalizeSections(root.defaultSections);
         }
     }
 

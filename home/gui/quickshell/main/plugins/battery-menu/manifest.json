@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "battery-menu",
+  "name": "Battery menu",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "BatteryMenu.qml"
+}

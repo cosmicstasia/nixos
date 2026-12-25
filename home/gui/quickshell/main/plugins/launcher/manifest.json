@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "launcher",
+  "name": "Launcher",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Application, file, clipboard, emoji and theme launcher",
+  "kinds": [
+    "overlay"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "Launcher.qml"
+}

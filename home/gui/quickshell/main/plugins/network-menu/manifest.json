@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "network-menu",
+  "name": "Wi-Fi menu",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "NetworkMenu.qml"
+}

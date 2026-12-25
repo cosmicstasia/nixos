@@ -26,6 +26,7 @@ import Quickshell.Services.UPower
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Wayland
+import "services"
 
 Scope {
     id: root
@@ -56,9 +57,16 @@ Scope {
         onTriggered: recCheck.running = true
     }
 
-    SystemClock {
+    WallClock {
         id: clock
-        precision: SystemClock.Minutes
+        step: 60000
+    }
+
+    IpcHandler {
+        target: "clock"
+        function resync(): void {
+            clock.resync();
+        }
     }
 
     // ---- small helpers ----------------------------------------------------
@@ -400,9 +408,10 @@ Scope {
                 property string section: ""
                 readonly property string widgetId: modelData
                 readonly property bool active: bar.widgetVisible(widgetId)
+                readonly property var loadedItem: loader.item ? loader.item : pluginLoader.item
 
                 visible: active
-                width: active && loader.item ? loader.item.implicitWidth : 0
+                width: active && loadedItem ? loadedItem.implicitWidth : 0
                 height: 22
                 opacity: bar.widgetDragId === widgetId ? 0.42 : 1
                 Behavior on opacity { NumberAnimation { duration: 100 } }
@@ -411,6 +420,41 @@ Scope {
                     id: loader
                     anchors.fill: parent
                     sourceComponent: bar.componentForWidget(widgetSlot.widgetId)
+                }
+
+                // Manifest plugins with kind "bar-widget" load lazily from
+                // their entry point. Built-in bar widgets keep using the
+                // components above, unchanged.
+                Loader {
+                    id: pluginLoader
+                    anchors.fill: parent
+                    active: widgetSlot.active
+                        && bar.componentForWidget(widgetSlot.widgetId) === null
+                        && PluginRegistry.isBarWidget(widgetSlot.widgetId)
+                    source: active ? PluginRegistry.entryPointUrl(widgetSlot.widgetId, "bar-widget") : ""
+                    asynchronous: true
+
+                    onLoaded: {
+                        if (!item)
+                            return;
+                        if ("pluginId" in item)
+                            item.pluginId = widgetSlot.widgetId;
+                        if ("moduleName" in item)
+                            item.moduleName = widgetSlot.widgetId;
+                        if ("bar" in item)
+                            item.bar = bar;
+                        if ("pluginHost" in item)
+                            item.pluginHost = PluginRegistry.host;
+                        if ("settings" in item)
+                            item.settings = ShellConfig.settingsFor(widgetSlot.widgetId);
+                        if ("manifest" in item)
+                            item.manifest = PluginRegistry.manifestFor(widgetSlot.widgetId);
+                        PluginRegistry.registerBarWidget(widgetSlot.widgetId, item);
+                    }
+                    Component.onDestruction: {
+                        if (item)
+                            PluginRegistry.unregisterBarWidget(widgetSlot.widgetId, item);
+                    }
                 }
             }
 
@@ -1112,6 +1156,12 @@ Scope {
             // Kept outside the loaded item so hiding a slot never creates a
             // visibility binding loop through its Loader.
             function widgetVisible(id) {
+                // disabledPlugins hides a widget unless plugins[] explicitly
+                // force-enables it (the same precedence as PluginRegistry).
+                if (ShellConfig.isDisabled(id) && !ShellConfig.isListed(id))
+                    return false;
+                if (bar.componentForWidget(id) === null)
+                    return PluginRegistry.isBarWidget(id) && PluginRegistry.isEnabled(id);
                 switch (id) {
                 case "nixos":
                 case "workspaces":

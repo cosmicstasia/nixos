@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "nixos-menu",
+  "name": "System menu",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "NixosMenu.qml"
+}

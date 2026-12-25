@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "notifications",
+  "name": "Notifications",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Notification daemon, toasts, history and the bar bell",
+  "kinds": [
+    "bar-widget",
+    "service"
+  ],
+  "builtin": true,
+  "keepLoaded": true,
+  "entryPoints": {
+    "barWidget": "Bar.qml",
+    "service": "Notifications.qml"
+  },
+  "barWidget": {
+    "displayName": "Notifications",
+    "defaultSection": "right"
+  },
+  "entryPoint": "Bar.qml"
+}

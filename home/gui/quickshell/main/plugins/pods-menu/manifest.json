@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "pods-menu",
+  "name": "AirPods menu",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "",
+  "kinds": [
+    "panel"
+  ],
+  "builtin": true,
+  "keepLoaded": false,
+  "entryPoint": "PodsMenu.qml"
+}
