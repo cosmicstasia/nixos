@@ -123,6 +123,22 @@ Item {
         if (PluginRegistry.hasKind(id, "bar-widget")) {
             return PluginRegistry.openBarWidget(id);
         }
+        // Service plugins can opt into the same open/close contract (the dock
+        // service uses it for its app-grid overlay).
+        if (PluginRegistry.hasKind(id, "service")) {
+            var service = root.serviceItems[id];
+            if (service && typeof service.open === "function") {
+                root.openPanels = root.setInMap(root.openPanels, id, true);
+                try {
+                    service.open(payload === undefined ? "" : String(payload));
+                    return true;
+                } catch (e) {
+                    console.warn("PluginHost: " + id + ".open() threw: " + e);
+                    root.openPanels = root.setInMap(root.openPanels, id, false);
+                }
+            }
+            return false;
+        }
         return false;
     }
 
@@ -130,6 +146,19 @@ Item {
         var id = String(pluginId || "");
         if (PluginRegistry.hasKind(id, "bar-widget") && !root.hasPanelKind(id))
             return PluginRegistry.closeBarWidget(id);
+        if (!root.hasPanelKind(id) && PluginRegistry.hasKind(id, "service")) {
+            var service = root.serviceItems[id];
+            if (service && typeof service.close === "function") {
+                try {
+                    service.close();
+                } catch (e) {
+                    console.warn("PluginHost: " + id + ".close() threw: " + e);
+                }
+            }
+            root.openPanels = root.setInMap(root.openPanels, id, false);
+            root.pendingPayloads = root.setInMap(root.pendingPayloads, id, null);
+            return true;
+        }
         var item = root.panelItems[id];
         if (item && typeof item.close === "function") {
             try {
@@ -158,6 +187,9 @@ Item {
         var item = root.panelItems[id];
         if (item && item.opened !== undefined)
             return item.opened === true;
+        var service = root.serviceItems[id];
+        if (service && service.opened !== undefined)
+            return service.opened === true;
         return root.openPanels[id] === true;
     }
 

@@ -142,3 +142,29 @@ registry, so `call` can reach a bar-widget-only plugin after it is on the bar.
   saved position. `shell.json` and manifest defaults only add widgets the
   saved layout does not already place; new plugin defaults are appended to
   their section after the built-in defaults, whose order is unchanged.
+
+## Bundled plugins
+
+| Plugin id | Kinds | Entry points |
+| --- | --- | --- |
+| `reminders` | overlay | Timeline reminder setup (`reminder` helper) |
+| `clipboard` | overlay | `cliphist` history with images, previews and password filtering |
+| `weather` | panel, bar-widget | Open-Meteo forecast panel and compact bar chip |
+| `monitor` | panel | Displays, scale, mode, rotation, mirroring and arrangement |
+| `speedtest` | panel | LibreSpeed download/upload dials |
+| `wifi-qr` | panel | Wi-Fi share QR overlay |
+| `indicators` | bar-widget | Active-only status strip and microphone-reactive recording glow |
+| `world-clock` | panel | Multi-timezone clocks, daylight strips and spinnable day/night globe |
+| `agents` | panel, bar-widget | AI coding-agent limits, token usage and spend |
+| `dock` | service | Persisted bottom dock and full-screen app grid |
+
+Plugin state lives under `~/.local/state/dotfiles/` (for example
+`elsewhen.json`, `dock.json`, `weather.json`) and is never written into the
+repository. Service plugins may expose `open(payload)` / `close()` methods;
+when present, `qs -c main ipc call plugins toggle <id>` drives that service
+too (the dock uses this for its app-grid overlay, while `callArg dock
+toggleEnabled` toggles the dock itself). The world-clock panel can be opened
+with `plugins toggle world-clock` or by right-clicking the bar clock; the
+agents panel/bar widget use `agent-usage`, and the dock uses Quickshell's
+`DesktopEntries` and Hyprland toplevels without changing the `SUPER+SPACE`
+launcher.

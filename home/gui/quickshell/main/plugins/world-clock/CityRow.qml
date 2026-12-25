@@ -1,0 +1,177 @@
+// One city row in the world-clock panel: name, local date, daylight strip,
+// time and offset, with reorder and remove controls.
+import QtQuick
+import "../.."
+
+Rectangle {
+    id: row
+
+    property var panel: null
+    property var city: ({})
+    property var rowData: ({})
+    required property int index
+    property int count: 0
+    property bool selected: false
+    property string offsetMode: "home"
+
+    signal selectRequested()
+    signal removeRequested()
+    signal moveUpRequested()
+    signal moveDownRequested()
+
+    readonly property bool ready: rowData && rowData.ready === true
+    readonly property bool hovered: rowHover.hovered
+    readonly property string offsetText: {
+        if (!row.ready) return "";
+        return row.offsetMode === "utc" ? (rowData.utcOffset || "") : (rowData.relative || "");
+    }
+
+    width: parent ? parent.width : 0
+    height: 66
+    radius: 7
+    color: row.selected ? Theme.base02
+        : row.hovered ? Theme.base01 : Theme.base01
+    border.width: row.selected ? 1 : 0
+    border.color: Theme.base0D
+
+    HoverHandler { id: rowHover }
+
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        onClicked: row.selectRequested()
+    }
+
+    Column {
+        anchors.left: parent.left
+        anchors.leftMargin: 12
+        anchors.right: controls.left
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 4
+
+        Row {
+            width: parent.width
+            spacing: 8
+
+            Text {
+                elide: Text.ElideRight
+                width: Math.min(implicitWidth, parent.width - dateText.implicitWidth - 10)
+                text: row.city.name || (row.rowData && row.rowData.label) || ""
+                color: Theme.base05
+                font.family: Theme.font
+                font.pixelSize: 13
+                font.bold: true
+            }
+            Text {
+                id: dateText
+                text: row.ready
+                    ? row.rowData.date + (row.rowData.dayLabel.length > 0 ? " · " + row.rowData.dayLabel : "")
+                    : "…"
+                color: Theme.base04
+                font.family: Theme.font
+                font.pixelSize: 10
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+
+        DaylightStrip {
+            width: parent.width
+            ready: row.ready
+            offsetMinutes: row.ready ? row.rowData.offsetMinutes : 0
+            progress: row.ready ? row.rowData.progress : 0
+            lat: row.ready && row.rowData.lat !== null ? row.rowData.lat : 0
+            lon: row.ready && row.rowData.lon !== null ? row.rowData.lon : 0
+            hasPlace: row.ready && row.rowData.lat !== null && row.rowData.lon !== null
+            nowMs: row.panel ? row.panel.nowMs : Date.now()
+        }
+    }
+
+    Column {
+        anchors.right: controls.left
+        anchors.rightMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+
+        Row {
+            anchors.right: parent.right
+            spacing: 3
+
+            Text {
+                anchors.baseline: parent.bottom
+                text: row.ready ? row.rowData.time : "—"
+                color: row.ready ? Theme.base05 : Theme.base03
+                font.family: Theme.font
+                font.pixelSize: 24
+                font.bold: true
+            }
+            Text {
+                anchors.baseline: parent.bottom
+                anchors.baselineOffset: 2
+                visible: row.ready && row.rowData.meridiem.length > 0
+                text: row.ready ? row.rowData.meridiem : ""
+                color: Theme.base04
+                font.family: Theme.font
+                font.pixelSize: 10
+            }
+        }
+        Text {
+            anchors.right: parent.right
+            text: row.offsetText
+            color: Theme.base04
+            font.family: Theme.font
+            font.pixelSize: 10
+        }
+    }
+
+    Row {
+        id: controls
+        anchors.right: parent.right
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 3
+        opacity: row.hovered || row.selected ? 1 : 0.55
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+
+        component RowButton: Rectangle {
+            id: btn
+            property string glyph: ""
+            property bool active: true
+            signal clicked()
+            width: 22
+            height: 22
+            radius: 4
+            color: area.containsMouse && btn.active ? Theme.base02 : "transparent"
+            Text {
+                anchors.centerIn: parent
+                text: btn.glyph
+                color: btn.active ? Theme.base05 : Theme.base03
+                font.family: Theme.font
+                font.pixelSize: 11
+            }
+            MouseArea {
+                id: area
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: btn.active
+                onClicked: btn.clicked()
+            }
+        }
+
+        RowButton {
+            glyph: "↑"
+            active: row.index > 0
+            onClicked: row.moveUpRequested()
+        }
+        RowButton {
+            glyph: "↓"
+            active: row.index < row.count - 1
+            onClicked: row.moveDownRequested()
+        }
+        RowButton {
+            glyph: "✕"
+            active: row.count > 1
+            onClicked: row.removeRequested()
+        }
+    }
+}

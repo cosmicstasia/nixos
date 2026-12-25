@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "world-clock",
+  "name": "World clock",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Multi-timezone world clock with a spinnable day/night globe, city search and reorder",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": false,
+  "entryPoint": "Panel.qml",
+  "panel": {
+    "title": "World clock"
+  }
+}

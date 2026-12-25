@@ -818,10 +818,15 @@ Scope {
                         font.bold: true
                         text: Qt.formatDateTime(clock.date, "ddd MMM d  h:mm AP")
                     }
-                    onClicked: {
+                    onClicked: mouse => {
                         Ui.closeTrayMenu();
                         Ui.detail = "";
                         Ui.quickOpen = false;
+                        if (mouse.button === Qt.RightButton) {
+                            Ui.calendarOpen = false;
+                            root.run(["qs", "-c", "main", "ipc", "call", "plugins", "toggle", "world-clock"]);
+                            return;
+                        }
                         Ui.calendarOpen = !Ui.calendarOpen;
                     }
                 }

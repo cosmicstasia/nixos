@@ -13,6 +13,10 @@ Apps and shell
   SUPER+C                    Quick settings
   SUPER+Shift+M              Display & monitor panel
   SUPER+Alt+S                Network speed test
+  SUPER+Alt+C                World clock (elsewhen)
+  SUPER+Alt+A                AI agent usage & limits
+  SUPER+Alt+D                App grid
+  SUPER+Alt+Shift+D          Toggle bottom dock
   SUPER+N                    Notification centre
   SUPER+Shift+N              Do not disturb
   SUPER + drag               Move bar icons (left / centre / right)

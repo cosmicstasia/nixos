@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "dock",
+  "name": "Dock & app grid",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Optional toggleable bottom dock and full-screen app grid, persisted in ~/.local/state/dotfiles/dock.json",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoint": "DockService.qml"
+}

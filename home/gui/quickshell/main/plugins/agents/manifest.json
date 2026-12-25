@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "agents",
+  "name": "AI agent usage",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Coding-agent rate limits, token usage and spend for Claude Code, Codex, OpenCode and OpenRouter",
+  "kinds": [
+    "panel",
+    "bar-widget"
+  ],
+  "keepLoaded": false,
+  "entryPoints": {
+    "panel": "AgentsPanel.qml",
+    "barWidget": "AgentsBar.qml"
+  },
+  "barWidget": {
+    "displayName": "AI agents",
+    "defaultSection": "right",
+    "defaultVisible": true
+  },
+  "panel": {
+    "title": "AI agent usage & limits"
+  }
+}
