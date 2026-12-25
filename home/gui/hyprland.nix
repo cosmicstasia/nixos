@@ -8,7 +8,7 @@ let
   lockScreen = "${pkgs.callPackage ../../pkgs/lock-screen.nix { }}/bin/lock-screen";
   screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { }}/bin/screenshot";
   screenrec = "${pkgs.callPackage ../../pkgs/screenrec.nix { }}/bin/screenrec";
-  xWebapp = "${pkgs.callPackage ../../pkgs/x-webapp.nix { }}/bin/x-webapp";
+  webapp = "${pkgs.callPackage ../../pkgs/webapp.nix { }}/bin/webapp";
   podman-tui = "${pkgs.podman-tui}/bin/podman-tui";
   nmtui = "${pkgs.networkmanager}/bin/nmtui";
   bluetui = "${pkgs.bluetui}/bin/bluetui";
@@ -234,8 +234,8 @@ in
         })
 
         hl.window_rule({
-          name = "no-hyprbars-on-x-webapp",
-          match = { class = "^x-webapp$" },
+          name = "no-hyprbars-on-webapps",
+          match = { class = ".*-webapp$" },
           ["hyprbars:no_bar"] = true,
         })
       end
@@ -272,11 +272,11 @@ in
         size = { "monitor_w*0.64", "monitor_h*0.7" },
       })
 
-      -- Chromium app windows (the X web app): tile like any other window
-      -- instead of opening floating with a title bar.
+      -- Chromium web app windows: tile like any other window instead of
+      -- opening floating with a title bar.
       hl.window_rule({
-        name = "x-webapp-tiled",
-        match = { class = "^x-webapp$" },
+        name = "webapps-tiled",
+        match = { class = ".*-webapp$" },
         tile = true,
       })
 
@@ -286,7 +286,7 @@ in
       hl.bind("ALT + SPACE", hl.dsp.exec_cmd("superwhisper record"))
       hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd("${ghostty}"))
       hl.bind(mod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("zen-beta"))
-      hl.bind(mod .. " + SHIFT + X", hl.dsp.exec_cmd("${xWebapp}"))
+      hl.bind(mod .. " + SHIFT + X", hl.dsp.exec_cmd("${webapp} x-webapp https://x.com/"))
       if hyprspace_loaded then
         hl.bind(mod .. " + G", function()
           hl.plugin.overview.toggle()

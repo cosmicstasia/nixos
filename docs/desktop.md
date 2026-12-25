@@ -65,7 +65,9 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 
 ## Web Apps
 
-- **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a frameless Chromium app window (`--app`) with its own profile in `~/.local/share/x-webapp`. It tiles and behaves like a normal window; press `SUPER+F` for fullscreen and `SUPER+W` to close. Sign in once on first launch; the session persists across restarts.
+- **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a frameless Chromium app window (`--app`), and **Notion** (the **Notion** launcher entry) opens `https://www.notion.so/` the same way.
+- App windows tile and behave like normal windows; press `SUPER+F` for fullscreen and `SUPER+W` to close. Relaunching an app focuses its existing window instead of opening a duplicate.
+- Each web app has its own profile in `~/.local/share/<app>-webapp` (for example `x-webapp` and `notion-webapp`). Sign in once on first launch; the session persists across restarts. More web apps can be added with `webapp <app-id> <url>` in `home/gui/webapps.nix`.
 
 ## ArtCraft Launcher
 

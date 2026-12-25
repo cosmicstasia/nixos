@@ -15,7 +15,7 @@
     ./hyprland.nix
     ./desktop-shell.nix
     ./t3code.nix
-    ./x-webapp.nix
+    ./webapps.nix
     ./icons.nix
     ./wallpapers.nix
     ./theme.nix
