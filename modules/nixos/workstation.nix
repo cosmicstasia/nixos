@@ -254,6 +254,13 @@ in
   # Hosts with a dGPU can override programs.steam.package in their host module.
   programs.steam.enable = true;
 
+  # Rootless Podman with a Docker-compatible CLI and DNS for container networks.
+  virtualisation.podman = {
+    enable = true;
+    dockerCompat = true;
+    defaultNetwork.settings.dns_enabled = true;
+  };
+
   # Run AppImages directly (double-click, ./App.AppImage). ArtCraft Launcher
   # installs the Craft apps as AppImages in ~/Applications.
   programs.appimage = {
