@@ -432,6 +432,7 @@ in
       hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("${qs} -c main ipc call power toggle"))
       hl.bind(mod .. " + SHIFT + Q", hl.dsp.exit())
       hl.bind("PRINT", hl.dsp.exec_cmd("${screenshot}"))
+      hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("${screenshot}"))
       hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("${screenshot} region"))
       hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("${screenshot} screen"))
       hl.bind(mod .. " + SHIFT + PRINT", hl.dsp.exec_cmd("${screenshot} text"))

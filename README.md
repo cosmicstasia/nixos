@@ -138,7 +138,7 @@ Press **`SUPER+/`** anywhere for the live cheat sheet.
 | `SUPER+1…9` / `SUPER+Shift+1…9` | Switch workspace / send window |
 | `SUPER+H/J/K/L` | Focus window (`+Shift` swaps) |
 | `SUPER+drag` on top bar | Move bar widgets across left / centre / right |
-| `Print` / `SUPER+Print` / `Shift+Print` | Screenshot overlay (smart select / region / quick full screen) |
+| `SUPER+Shift+S` / `Print` / `SUPER+Print` / `Shift+Print` | Screenshot overlay (smart select / region / quick full screen) |
 | `SUPER+Shift+R` | Toggle screen recording (capture menu adds Screen + Mic / Screen + Webcam) |
 
 ---

@@ -44,7 +44,7 @@ Opens the two-step reminder overlay (minutes, then optional message). The `remin
 
 Screenshots use the native screenshot and annotation overlay (`omasnap`) through the `screenshot` wrapper, with tesseract OCR and hyprpicker for the text and colour shortcuts:
 
-- **`Print`** — open the screenshot overlay: drag a region, click a window, or click empty monitor space for the whole monitor. Captures save to `~/Pictures/Screenshots`, copy to the clipboard, and show a preview with Pin and Edit controls; the overlay also has a full annotation editor, scroll capture, OCR, redaction, and backdrop tools.
+- **`SUPER+Shift+S`** (or **`Print`**) — open the screenshot overlay: drag a region, click a window, or click empty monitor space for the whole monitor. Captures save to `~/Pictures/Screenshots`, copy to the clipboard, and show a preview with Pin and Edit controls; the overlay also has a full annotation editor, scroll capture, OCR, redaction, and backdrop tools.
 - **`SUPER+Print`** — open the overlay in freeform region selection mode.
 - **`Shift+Print`** — quick full-screen capture, saved to `~/Pictures/Screenshots`, copied to the clipboard, and announced with a thumbnail notification.
 - **`SUPER+Shift+Print`** — capture a region, OCR it with tesseract, copy the recognised text to the clipboard and show a notification.

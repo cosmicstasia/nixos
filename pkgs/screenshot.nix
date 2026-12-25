@@ -50,15 +50,15 @@ pkgs.writeShellApplication {
         exit 0
         ;;
       edit)
-        shift
+        shift || true
         exec omasnap --editor=overlay "$@"
         ;;
       region)
-        shift
+        shift || true
         exec omasnap --capture-region "$@"
         ;;
       screen)
-        shift
+        shift || true
         dir="$OMASNAP_SCREENSHOT_DIR"
         mkdir -p "$dir"
         before="$(newest_png "$dir")"
@@ -74,15 +74,15 @@ pkgs.writeShellApplication {
         exit "$code"
         ;;
       window|windows)
-        shift
+        shift || true
         exec omasnap --capture-window "$@"
         ;;
       scroll)
-        shift
+        shift || true
         exec omasnap --scroll "$@"
         ;;
       smart)
-        shift
+        shift || true
         exec omasnap "$@"
         ;;
       *)

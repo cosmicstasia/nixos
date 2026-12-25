@@ -160,7 +160,7 @@ DetailPanel {
         MenuRow {
             icon: "\u{f0104}"
             label: "Screenshot"
-            hint: "Print"
+            hint: "Super+Shift+S"
             onClicked: root.run(["screenshot"])
         }
         MenuRow {

@@ -39,6 +39,7 @@ Windows and session
   SUPER+Shift+Escape         Power menu
   SUPER+Shift+Q              Log out
   Print                      Screenshot overlay (smart select / annotate)
+  SUPER+Shift+S              Screenshot overlay (smart select / annotate)
   SUPER+Print                Screenshot region overlay
   SHIFT+Print                Screenshot the whole screen (save + copy)
   SUPER+Shift+Print          Screenshot a region and copy text (OCR)
