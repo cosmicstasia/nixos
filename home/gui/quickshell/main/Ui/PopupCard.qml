@@ -20,6 +20,14 @@ Rectangle {
     implicitWidth: contentColumn.implicitWidth + padding * 2
     implicitHeight: root.headerHeight + contentColumn.implicitHeight + padding * 2
 
+    // Consume pointer presses on the card itself so clicking blank card space
+    // does not fall through to a full-screen dismissal layer behind it.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+    }
+
     Rectangle {
         id: titleAccent
         visible: root.title.length > 0

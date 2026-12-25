@@ -64,7 +64,7 @@ The `indicators` bar widget shows only active indicators (Do Not Disturb, night 
 
 ## Weather Widget & Forecast Panel
 
-The weather bar widget and panel (`SUPER`+drag to reposition) use Open-Meteo for current conditions, hourly and daily forecasts, with IP location detection, editable city search, unit toggle, refresh, and a right-click notification summary. Location and unit persist in `~/.local/state/dotfiles/weather.json`. The panel is reachable by clicking the bar widget or `qs -c main ipc call plugins toggle weather`.
+The weather bar widget (`SUPER`+drag to reposition) uses Open-Meteo for current conditions, hourly and daily forecasts. Clicking it pops a forecast card out directly beneath the widget (anchored to it wherever it sits on the bar, with a caret pointing back at it instead of a full-screen overlay). It supports IP location detection, editable city search, unit toggle, refresh, and a right-click notification summary. Location and unit persist in `~/.local/state/dotfiles/weather.json`. It is also reachable with `qs -c main ipc call plugins toggle weather`.
 
 ## Elsewhen World Clock (`SUPER+Alt+C`)
 
@@ -82,7 +82,7 @@ The **agents** panel collects Claude Code, Codex, OpenCode and OpenRouter usage 
 - **Codex:** local rollout sessions in `~/.codex/sessions`, including rate-limit windows recorded by the CLI.
 - **OpenCode:** read-only access to the local OpenCode SQLite store, plus OpenCode Go limits when a local key exists.
 - **OpenRouter:** local OpenRouter sessions plus `/key` and `/credits` when an API/management key is already present in the environment or a supported local auth file.
-- Credential values are only held in memory for provider requests and are **never printed, logged, persisted or copied into the repo**. The collector always emits valid JSON and degrades gracefully. A compact bar widget shows the fullest limit (or today's tokens) and hides itself when there is no data.
+- Credential values are only held in memory for provider requests and are **never printed, logged, persisted or copied into the repo**. The collector always emits valid JSON and degrades gracefully. A compact bar widget shows the fullest limit (or today's tokens) and hides itself when there is no data; clicking it pops the usage card out directly beneath the widget rather than opening a centered overlay.
 - IPC: `qs -c main ipc call plugins toggle agents` and `qs -c main ipc call plugins call agents refresh`.
 
 ## Dock & App Grid (`SUPER+Alt+D`, `SUPER+Alt+Shift+D`)

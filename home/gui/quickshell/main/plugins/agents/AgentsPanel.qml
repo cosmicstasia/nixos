@@ -114,10 +114,12 @@ Panel {
         onTriggered: root.refresh()
     }
 
-    OverlayWindow {
+    BarPopover {
         shown: root.opened
         title: "AI agent usage & limits"
         cardWidth: 780
+        popoverName: "ai-agent-usage-popover"
+        anchorItem: Ui.popoverOwner === root.pluginId ? Ui.popoverAnchor : null
         onDismissed: root.close()
 
         Column {

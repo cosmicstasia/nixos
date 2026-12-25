@@ -19,6 +19,9 @@ Item {
     property var settings: ({})
     readonly property bool hovered: mouseArea.containsMouse
     readonly property bool opened: false
+    readonly property bool panelOpen: !!(root.pluginHost
+        && root.pluginHost.openPanels
+        && root.pluginHost.openPanels[root.pluginId] === true)
     // Pointer x relative to the widget while hovered, for widgets that map
     // hover position to an individual icon.
     property real pointerX: -1
@@ -39,8 +42,14 @@ Item {
     }
 
     function openPanel() {
-        if (root.pluginHost)
-            root.pluginHost.openPlugin(root.pluginId, "");
+        if (!root.pluginHost)
+            return;
+        Ui.detail = "";
+        Ui.calendarOpen = false;
+        Ui.quickOpen = false;
+        Ui.closeTrayMenu();
+        Ui.setPopoverAnchor(root.pluginId, root);
+        root.pluginHost.openPlugin(root.pluginId, "");
     }
 
     function closePanel() {

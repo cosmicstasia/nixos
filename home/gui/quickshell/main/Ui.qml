@@ -16,6 +16,14 @@ Singleton {
     property real trayAnchorY: 0
     // Keep awake: the bar holds an idle inhibitor while this is on.
     property bool caffeine: false
+    // Bar widget that most recently opened a popover-style plugin panel.
+    property var popoverAnchor: null
+    property string popoverOwner: ""
+
+    function setPopoverAnchor(owner, item) {
+        popoverOwner = String(owner || "");
+        popoverAnchor = item || null;
+    }
 
     function closeTrayMenu() {
         trayMenuOpen = false;

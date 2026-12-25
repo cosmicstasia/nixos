@@ -251,7 +251,7 @@ BarWidget {
         id: chip
         anchors.fill: parent
         radius: 6
-        color: root.hovered ? Theme.base01 : "transparent"
+        color: root.hovered || root.panelOpen ? Theme.base01 : "transparent"
         implicitWidth: chipRow.implicitWidth + 14
         implicitHeight: 22
 

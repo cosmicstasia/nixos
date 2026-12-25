@@ -352,11 +352,13 @@ Panel {
         }
     }
 
-    OverlayWindow {
+    BarPopover {
         id: overlay
         shown: root.opened
         title: "Weather"
         cardWidth: 560
+        popoverName: "weather-popover"
+        anchorItem: Ui.popoverOwner === root.pluginId ? Ui.popoverAnchor : null
         onDismissed: root.close()
 
         Column {
