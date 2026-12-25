@@ -141,6 +141,9 @@ journalctl --user -u quickshell.service -n 80
 hyprctl configerrors
 hyprctl plugin list
 
+# Night light
+night-light status --json
+
 # AirPods & Dictation
 pods status
 superwhisper doctor

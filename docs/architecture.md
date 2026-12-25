@@ -44,7 +44,7 @@ UEFI → Limine (2s timeout, Tokyo Night theme, /+Snapshots submenu)
           ├── fileindex.service (home file + content indexer)
           ├── theme-restore.service (KillMode=process for swaybg)
           ├── hypridle.service
-          ├── wlsunset.service
+          ├── wlsunset.service (auto) / wlsunset-warm.service (manual override)
           ├── cliphist.service / cliphist-images.service
           ├── podsd.service (PODS_TRAY=0)
           └── superwhisper.service

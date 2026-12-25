@@ -8,7 +8,7 @@ import "../.."
 import "Model.js" as Model
 
 FocusScope {
-    id: root
+    id: browserRoot
 
     signal back()
     signal mountActiveChanged(bool active)
@@ -47,25 +47,25 @@ FocusScope {
     property bool confirmOpen: false
 
     readonly property string currentFolderName: {
-        var path = root.currentPath;
+        var path = browserRoot.currentPath;
         if (path === "" || path === "/") return "/";
         return path.substring(path.lastIndexOf("/") + 1);
     }
-    readonly property bool atRoot: root.currentPath === root.rootPath || root.currentPath === ""
+    readonly property bool atRoot: browserRoot.currentPath === browserRoot.rootPath || browserRoot.currentPath === ""
 
     readonly property var rows: {
         var out = [];
-        if (!root.atRoot)
+        if (!browserRoot.atRoot)
             out.push({ name: "..", type: "up", path: "", size: null, mtime: null });
-        var list = root.visibleEntries;
+        var list = browserRoot.visibleEntries;
         for (var i = 0; i < list.length; i++) out.push(list[i]);
         return out;
     }
 
     readonly property var visibleEntries: {
-        var all = root.entries || [];
-        if (root.filter === "") return all;
-        var needle = root.filter.toLowerCase();
+        var all = browserRoot.entries || [];
+        if (browserRoot.filter === "") return all;
+        var needle = browserRoot.filter.toLowerCase();
         var out = [];
         for (var i = 0; i < all.length; i++) {
             if (String(all[i].name).toLowerCase().indexOf(needle) !== -1)
@@ -83,9 +83,9 @@ FocusScope {
     }
 
     function findSnapshot(id) {
-        for (var i = 0; i < root.snapshots.length; i++) {
-            if (String(root.snapshots[i].id) === String(id))
-                return root.snapshots[i];
+        for (var i = 0; i < browserRoot.snapshots.length; i++) {
+            if (String(browserRoot.snapshots[i].id) === String(id))
+                return browserRoot.snapshots[i];
         }
         return null;
     }
@@ -103,166 +103,166 @@ FocusScope {
     }
 
     function clearFilter() {
-        root.filter = "";
-        root.cursorIndex = 0;
+        browserRoot.filter = "";
+        browserRoot.cursorIndex = 0;
     }
 
     function appendFilter(text) {
         if (text === undefined || text === null) return;
         var ch = String(text);
         if (ch.length !== 1 || ch < " ") return;
-        root.filter += ch;
-        root.cursorIndex = 0;
+        browserRoot.filter += ch;
+        browserRoot.cursorIndex = 0;
     }
 
     function backspaceFilter() {
-        if (root.filter.length > 0) {
-            root.filter = root.filter.slice(0, -1);
-            root.cursorIndex = 0;
+        if (browserRoot.filter.length > 0) {
+            browserRoot.filter = browserRoot.filter.slice(0, -1);
+            browserRoot.cursorIndex = 0;
         }
     }
 
     function clearListings() {
-        root.listCache = ({});
-        root.entries = [];
-        root.currentPath = "";
-        root.currentSnapshot = "";
-        root.listTruncated = false;
-        root.listError = "";
-        root.selected = null;
-        root.pendingList = null;
+        browserRoot.listCache = ({});
+        browserRoot.entries = [];
+        browserRoot.currentPath = "";
+        browserRoot.currentSnapshot = "";
+        browserRoot.listTruncated = false;
+        browserRoot.listError = "";
+        browserRoot.selected = null;
+        browserRoot.pendingList = null;
     }
 
     function startLoad() {
-        root.takeFocus();
-        root.snapshotsLoaded = false;
-        root.snapshots = [];
-        root.browseId = "";
-        root.snapshotRoots = [];
-        root.rootPath = "";
-        root.filter = "";
-        root.cursorIndex = 0;
-        root.restoreTarget = "";
-        root.restoreError = "";
-        root.confirmOpen = false;
-        root.snapshotsError = "";
-        root.clearListings();
-        root.mountWaitTries = 0;
-        root.mountWaiting = true;
+        browserRoot.takeFocus();
+        browserRoot.snapshotsLoaded = false;
+        browserRoot.snapshots = [];
+        browserRoot.browseId = "";
+        browserRoot.snapshotRoots = [];
+        browserRoot.rootPath = "";
+        browserRoot.filter = "";
+        browserRoot.cursorIndex = 0;
+        browserRoot.restoreTarget = "";
+        browserRoot.restoreError = "";
+        browserRoot.confirmOpen = false;
+        browserRoot.snapshotsError = "";
+        browserRoot.clearListings();
+        browserRoot.mountWaitTries = 0;
+        browserRoot.mountWaiting = true;
 
         mountProc.running = false;
         mountProc.command = ["restic-backup-ctl", "mount"];
         mountProc.running = true;
 
-        root.requestSnapshots();
+        browserRoot.requestSnapshots();
         mountPoll.restart();
     }
 
     function requestSnapshots() {
-        if (root.snapshotsBusy) {
-            root.snapshotsQueued = true;
+        if (browserRoot.snapshotsBusy) {
+            browserRoot.snapshotsQueued = true;
             return;
         }
-        root.snapshotsBusy = true;
-        root.snapshotsQueued = false;
+        browserRoot.snapshotsBusy = true;
+        browserRoot.snapshotsQueued = false;
         snapshotsProc.running = false;
         snapshotsProc.command = ["restic-time-machine", "snapshots", "--json"];
         snapshotsProc.running = true;
     }
 
     function handleSnapshots(code, raw) {
-        root.snapshotsBusy = false;
-        if (root.snapshotsQueued) {
-            root.snapshotsQueued = false;
-            Qt.callLater(root.requestSnapshots);
+        browserRoot.snapshotsBusy = false;
+        if (browserRoot.snapshotsQueued) {
+            browserRoot.snapshotsQueued = false;
+            Qt.callLater(browserRoot.requestSnapshots);
         }
         var payload = Model.parseSnapshotList(raw);
         if (code === 0 && payload.ok && payload.snapshots.length > 0) {
-            root.mountWaiting = false;
+            browserRoot.mountWaiting = false;
             mountPoll.stop();
-            root.snapshotsError = "";
-            root.snapshots = payload.snapshots;
-            root.snapshotsLoaded = true;
-            root.mountActiveChanged(true);
-            if (root.browseId === "" || root.findSnapshot(root.browseId) === null) {
-                root.openSnapshot(payload.snapshots[0].id);
+            browserRoot.snapshotsError = "";
+            browserRoot.snapshots = payload.snapshots;
+            browserRoot.snapshotsLoaded = true;
+            browserRoot.mountActiveChanged(true);
+            if (browserRoot.browseId === "" || browserRoot.findSnapshot(browserRoot.browseId) === null) {
+                browserRoot.openSnapshot(payload.snapshots[0].id);
             }
             return;
         }
         if (code === 0 && payload.ok && payload.snapshots.length === 0) {
-            root.snapshots = [];
-            root.snapshotsLoaded = true;
-            if (root.mountWaiting && root.mountWaitTries < 80) {
-                root.snapshotsError = "";
+            browserRoot.snapshots = [];
+            browserRoot.snapshotsLoaded = true;
+            if (browserRoot.mountWaiting && browserRoot.mountWaitTries < 80) {
+                browserRoot.snapshotsError = "";
                 return;
             }
-            root.mountWaiting = false;
+            browserRoot.mountWaiting = false;
             mountPoll.stop();
-            root.snapshotsError = "No snapshots found in this backup repository";
+            browserRoot.snapshotsError = "No snapshots found in this backup repository";
             return;
         }
         var error = payload.error || "could not read snapshots";
-        if (root.mountWaiting) {
-            root.snapshotsError = root.mountWaitTries >= 80 ? error : "";
-            if (root.mountWaitTries >= 80) {
-                root.mountWaiting = false;
+        if (browserRoot.mountWaiting) {
+            browserRoot.snapshotsError = browserRoot.mountWaitTries >= 80 ? error : "";
+            if (browserRoot.mountWaitTries >= 80) {
+                browserRoot.mountWaiting = false;
                 mountPoll.stop();
             }
             return;
         }
-        root.snapshotsError = error;
+        browserRoot.snapshotsError = error;
     }
 
     function openRoot(path) {
-        root.rootPath = String(path);
-        root.selected = null;
-        root.cursorIndex = 0;
-        root.clearFilter();
-        root.listPath(root.browseId, root.rootPath);
-        root.takeFocus();
+        browserRoot.rootPath = String(path);
+        browserRoot.selected = null;
+        browserRoot.cursorIndex = 0;
+        browserRoot.clearFilter();
+        browserRoot.listPath(browserRoot.browseId, browserRoot.rootPath);
+        browserRoot.takeFocus();
     }
 
     function openSnapshot(id) {
-        var previous = root.currentPath;
-        var previousRoot = root.rootPath;
-        root.browseId = String(id);
-        root.selected = null;
-        root.cursorIndex = 0;
-        root.clearFilter();
+        var previous = browserRoot.currentPath;
+        var previousRoot = browserRoot.rootPath;
+        browserRoot.browseId = String(id);
+        browserRoot.selected = null;
+        browserRoot.cursorIndex = 0;
+        browserRoot.clearFilter();
 
-        var snapshot = root.findSnapshot(root.browseId);
+        var snapshot = browserRoot.findSnapshot(browserRoot.browseId);
         var roots = snapshot && snapshot.paths ? snapshot.paths : [];
-        root.snapshotRoots = roots.slice();
-        root.rootPath = roots.length > 0 ? String(roots[0]) : "/";
-        if (root.containsRoot(roots, previousRoot)) root.rootPath = previousRoot;
+        browserRoot.snapshotRoots = roots.slice();
+        browserRoot.rootPath = roots.length > 0 ? String(roots[0]) : "/";
+        if (browserRoot.containsRoot(roots, previousRoot)) browserRoot.rootPath = previousRoot;
 
-        var target = root.rootPath;
-        if (previous !== "" && root.isAtOrBelowRoot(previous, root.rootPath)) target = previous;
-        root.listPath(root.browseId, target);
+        var target = browserRoot.rootPath;
+        if (previous !== "" && browserRoot.isAtOrBelowRoot(previous, browserRoot.rootPath)) target = previous;
+        browserRoot.listPath(browserRoot.browseId, target);
     }
 
     function listPath(snapshotId, path) {
         var targetPath = String(path);
-        root.listError = "";
-        root.currentSnapshot = String(snapshotId);
-        root.currentPath = targetPath;
+        browserRoot.listError = "";
+        browserRoot.currentSnapshot = String(snapshotId);
+        browserRoot.currentPath = targetPath;
 
         var key = String(snapshotId) + "\n" + targetPath;
-        if (root.listCache[key] !== undefined) {
-            var record = root.listCache[key];
-            root.entries = record.entries;
-            root.listTruncated = record.truncated;
-            root.listBusy = false;
+        if (browserRoot.listCache[key] !== undefined) {
+            var record = browserRoot.listCache[key];
+            browserRoot.entries = record.entries;
+            browserRoot.listTruncated = record.truncated;
+            browserRoot.listBusy = false;
             return;
         }
         if (lsProc.running) {
-            root.pendingList = { snapshot: String(snapshotId), path: targetPath };
+            browserRoot.pendingList = { snapshot: String(snapshotId), path: targetPath };
             return;
         }
-        root.listBusy = true;
-        root.entries = [];
-        root.listTruncated = false;
-        root.lsRequest = { snapshot: String(snapshotId), path: targetPath };
+        browserRoot.listBusy = true;
+        browserRoot.entries = [];
+        browserRoot.listTruncated = false;
+        browserRoot.lsRequest = { snapshot: String(snapshotId), path: targetPath };
         lsProc.running = false;
         lsProc.command = [
             "restic-time-machine", "ls",
@@ -274,88 +274,88 @@ FocusScope {
     }
 
     function handleListing(code, raw) {
-        root.listBusy = false;
-        var request = root.lsRequest;
+        browserRoot.listBusy = false;
+        var request = browserRoot.lsRequest;
         var payload = Model.parseListing(raw);
         if (code === 0 && payload.ok) {
             var requestedKey = (request ? request.snapshot + "\n" + request.path : "");
             var record = { entries: payload.entries, truncated: payload.truncated };
-            if (requestedKey !== "") root.listCache[requestedKey] = record;
-            root.listCache[payload.path ? (String(root.currentSnapshot) + "\n" + payload.path) : requestedKey] = record;
-            if (requestedKey === String(root.currentSnapshot) + "\n" + root.currentPath) {
-                root.entries = payload.entries;
-                root.listTruncated = payload.truncated;
-                root.listError = "";
+            if (requestedKey !== "") browserRoot.listCache[requestedKey] = record;
+            browserRoot.listCache[payload.path ? (String(browserRoot.currentSnapshot) + "\n" + payload.path) : requestedKey] = record;
+            if (requestedKey === String(browserRoot.currentSnapshot) + "\n" + browserRoot.currentPath) {
+                browserRoot.entries = payload.entries;
+                browserRoot.listTruncated = payload.truncated;
+                browserRoot.listError = "";
             }
-        } else if (request && request.snapshot === root.currentSnapshot
-                   && request.path === root.currentPath) {
-            root.listError = payload.error || "could not read this folder";
-            root.entries = [];
+        } else if (request && request.snapshot === browserRoot.currentSnapshot
+                   && request.path === browserRoot.currentPath) {
+            browserRoot.listError = payload.error || "could not read this folder";
+            browserRoot.entries = [];
         }
-        if (root.pendingList !== null) {
-            var pending = root.pendingList;
-            root.pendingList = null;
-            Qt.callLater(function() { root.listPath(pending.snapshot, pending.path); });
+        if (browserRoot.pendingList !== null) {
+            var pending = browserRoot.pendingList;
+            browserRoot.pendingList = null;
+            Qt.callLater(function() { browserRoot.listPath(pending.snapshot, pending.path); });
         }
     }
 
     function enterDirectory(path) {
-        root.selected = null;
-        root.cursorIndex = 0;
-        root.clearFilter();
-        root.listPath(root.browseId, path);
+        browserRoot.selected = null;
+        browserRoot.cursorIndex = 0;
+        browserRoot.clearFilter();
+        browserRoot.listPath(browserRoot.browseId, path);
     }
 
     function goUp() {
-        var path = root.currentPath;
-        if (path === root.rootPath || path === "/" || path === "") return;
+        var path = browserRoot.currentPath;
+        if (path === browserRoot.rootPath || path === "/" || path === "") return;
         var parent = path.substring(0, path.lastIndexOf("/"));
         if (parent === "") parent = "/";
-        root.enterDirectory(parent);
+        browserRoot.enterDirectory(parent);
     }
 
     function moveCursor(delta) {
-        if (root.rows.length === 0) return;
-        var next = root.cursorIndex + delta;
+        if (browserRoot.rows.length === 0) return;
+        var next = browserRoot.cursorIndex + delta;
         if (next < 0) next = 0;
-        if (next > root.rows.length - 1) next = root.rows.length - 1;
-        root.cursorIndex = next;
+        if (next > browserRoot.rows.length - 1) next = browserRoot.rows.length - 1;
+        browserRoot.cursorIndex = next;
         listView.positionViewAtIndex(next, ListView.Contain);
     }
 
     function activateCursor() {
-        if (root.cursorIndex < 0 || root.cursorIndex >= root.rows.length) return;
-        var row = root.rows[root.cursorIndex];
-        if (String(row.type) === "up") root.goUp();
-        else if (String(row.type) === "dir") root.enterDirectory(String(row.path));
-        else root.selected = row;
+        if (browserRoot.cursorIndex < 0 || browserRoot.cursorIndex >= browserRoot.rows.length) return;
+        var row = browserRoot.rows[browserRoot.cursorIndex];
+        if (String(row.type) === "up") browserRoot.goUp();
+        else if (String(row.type) === "dir") browserRoot.enterDirectory(String(row.path));
+        else browserRoot.selected = row;
     }
 
     function requestRestore(path, name) {
-        if (root.restoreBusy) return;
-        root.restoreTargetPath = String(path);
-        root.restoreTargetName = String(name);
-        root.confirmOpen = true;
+        if (browserRoot.restoreBusy) return;
+        browserRoot.restoreTargetPath = String(path);
+        browserRoot.restoreTargetName = String(name);
+        browserRoot.confirmOpen = true;
     }
 
     function confirmCancel() {
-        root.confirmOpen = false;
-        root.takeFocus();
+        browserRoot.confirmOpen = false;
+        browserRoot.takeFocus();
     }
 
     function confirmAccept() {
-        if (root.restoreTargetPath !== "") {
-            root.confirmOpen = false;
-            root.restore(root.browseId, root.restoreTargetPath);
+        if (browserRoot.restoreTargetPath !== "") {
+            browserRoot.confirmOpen = false;
+            browserRoot.restore(browserRoot.browseId, browserRoot.restoreTargetPath);
         }
-        root.takeFocus();
+        browserRoot.takeFocus();
     }
 
     function restore(snapshot, path) {
-        if (root.restoreBusy) return;
-        root.restoreBusy = true;
-        root.restoreError = "";
-        root.restoreTarget = "";
+        if (browserRoot.restoreBusy) return;
+        browserRoot.restoreBusy = true;
+        browserRoot.restoreError = "";
+        browserRoot.restoreTarget = "";
         restoreProc.running = false;
         restoreProc.command = [
             "restic-time-machine", "restore",
@@ -367,33 +367,33 @@ FocusScope {
     }
 
     function handleRestore(code, raw) {
-        root.restoreBusy = false;
+        browserRoot.restoreBusy = false;
         var payload = Model.parseRestore(raw);
         if (code === 0 && payload.ok) {
-            root.restoreTarget = payload.target;
-            root.restoreError = "";
+            browserRoot.restoreTarget = payload.target;
+            browserRoot.restoreError = "";
             Quickshell.execDetached([
                 "restic-time-machine", "notify-restore",
                 "--target", payload.target,
                 "--restored", payload.restored
             ]);
         } else {
-            root.restoreError = payload.error || "restore failed";
+            browserRoot.restoreError = payload.error || "restore failed";
         }
-        root.takeFocus();
+        browserRoot.takeFocus();
     }
 
     onRowsChanged: {
-        if (root.cursorIndex > root.rows.length - 1)
-            root.cursorIndex = Math.max(0, root.rows.length - 1);
+        if (browserRoot.cursorIndex > browserRoot.rows.length - 1)
+            browserRoot.cursorIndex = Math.max(0, browserRoot.rows.length - 1);
     }
 
     onVisibleChanged: {
-        if (visible) root.startLoad();
+        if (visible) browserRoot.startLoad();
         else {
             mountPoll.stop();
-            root.mountWaiting = false;
-            root.confirmOpen = false;
+            browserRoot.mountWaiting = false;
+            browserRoot.confirmOpen = false;
         }
     }
 
@@ -403,33 +403,33 @@ FocusScope {
         focus: true
 
         Keys.onPressed: function(event) {
-            if (root.confirmOpen) return;
+            if (browserRoot.confirmOpen) return;
             if (event.key === Qt.Key_Escape) {
-                if (root.filter !== "") root.clearFilter();
-                else root.back();
+                if (browserRoot.filter !== "") browserRoot.clearFilter();
+                else browserRoot.back();
                 event.accepted = true;
             } else if (event.key === Qt.Key_Down) {
-                root.moveCursor(1); event.accepted = true;
+                browserRoot.moveCursor(1); event.accepted = true;
             } else if (event.key === Qt.Key_Up) {
-                root.moveCursor(-1); event.accepted = true;
+                browserRoot.moveCursor(-1); event.accepted = true;
             } else if (event.key === Qt.Key_PageDown) {
-                root.moveCursor(10); event.accepted = true;
+                browserRoot.moveCursor(10); event.accepted = true;
             } else if (event.key === Qt.Key_PageUp) {
-                root.moveCursor(-10); event.accepted = true;
+                browserRoot.moveCursor(-10); event.accepted = true;
             } else if (event.key === Qt.Key_Home) {
-                root.moveCursor(-root.rows.length); event.accepted = true;
+                browserRoot.moveCursor(-browserRoot.rows.length); event.accepted = true;
             } else if (event.key === Qt.Key_End) {
-                root.moveCursor(root.rows.length); event.accepted = true;
+                browserRoot.moveCursor(browserRoot.rows.length); event.accepted = true;
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                root.activateCursor(); event.accepted = true;
+                browserRoot.activateCursor(); event.accepted = true;
             } else if (event.key === Qt.Key_Backspace) {
-                if (root.filter !== "") root.backspaceFilter();
-                else root.goUp();
+                if (browserRoot.filter !== "") browserRoot.backspaceFilter();
+                else browserRoot.goUp();
                 event.accepted = true;
             } else if (event.key === Qt.Key_Left) {
-                root.goUp(); event.accepted = true;
+                browserRoot.goUp(); event.accepted = true;
             } else if (event.text && event.text.length === 1 && event.text >= " ") {
-                root.appendFilter(event.text); event.accepted = true;
+                browserRoot.appendFilter(event.text); event.accepted = true;
             }
         }
     }
@@ -440,25 +440,25 @@ FocusScope {
         repeat: true
         running: false
         onTriggered: {
-            if (!root.mountWaiting || root.snapshotsBusy) return;
-            root.mountWaitTries++;
-            if (root.mountWaitTries > 80) {
-                root.mountWaiting = false;
-                root.snapshotsError = "Snapshots did not mount in time";
+            if (!browserRoot.mountWaiting || browserRoot.snapshotsBusy) return;
+            browserRoot.mountWaitTries++;
+            if (browserRoot.mountWaitTries > 80) {
+                browserRoot.mountWaiting = false;
+                browserRoot.snapshotsError = "Snapshots did not mount in time";
                 mountPoll.stop();
                 return;
             }
-            root.requestSnapshots();
+            browserRoot.requestSnapshots();
         }
     }
 
     Process {
         id: mountProc
         onExited: function(code) {
-            if (code !== 0 && root.mountWaiting) {
-                root.mountWaiting = false;
+            if (code !== 0 && browserRoot.mountWaiting) {
+                browserRoot.mountWaiting = false;
                 mountPoll.stop();
-                root.snapshotsError = "Could not start the snapshot mount";
+                browserRoot.snapshotsError = "Could not start the snapshot mount";
             }
         }
     }
@@ -470,7 +470,7 @@ FocusScope {
             waitForEnd: true
         }
         onExited: function(code) {
-            root.handleSnapshots(code, String(snapshotsOut.text || ""));
+            browserRoot.handleSnapshots(code, String(snapshotsOut.text || ""));
         }
     }
 
@@ -481,7 +481,7 @@ FocusScope {
             waitForEnd: true
         }
         onExited: function(code) {
-            root.handleListing(code, String(lsOut.text || ""));
+            browserRoot.handleListing(code, String(lsOut.text || ""));
         }
     }
 
@@ -492,7 +492,7 @@ FocusScope {
             waitForEnd: true
         }
         onExited: function(code) {
-            root.handleRestore(code, String(restoreOut.text || ""));
+            browserRoot.handleRestore(code, String(restoreOut.text || ""));
         }
     }
 
@@ -527,8 +527,8 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: {
-                        if (root.confirmOpen) root.confirmCancel();
-                        else root.back();
+                        if (browserRoot.confirmOpen) browserRoot.confirmCancel();
+                        else browserRoot.back();
                     }
                 }
             }
@@ -537,12 +537,12 @@ FocusScope {
                 id: snapshotSelector
                 width: parent.width - 36
                 anchors.verticalCenter: parent.verticalCenter
-                placeholder: root.mountWaiting ? "Mounting snapshots…" : "No snapshots"
-                value: root.browseId
+                placeholder: browserRoot.mountWaiting ? "Mounting snapshots…" : "No snapshots"
+                value: browserRoot.browseId
                 options: {
                     var list = [];
-                    for (var i = 0; i < root.snapshots.length; i++) {
-                        var snapshot = root.snapshots[i];
+                    for (var i = 0; i < browserRoot.snapshots.length; i++) {
+                        var snapshot = browserRoot.snapshots[i];
                         list.push({
                             value: String(snapshot.id),
                             label: Model.shortDate(snapshot.time)
@@ -551,15 +551,15 @@ FocusScope {
                     return list;
                 }
                 onChanged: function(value) {
-                    root.openSnapshot(value);
-                    root.takeFocus();
+                    browserRoot.openSnapshot(value);
+                    browserRoot.takeFocus();
                 }
             }
         }
 
         Row {
             width: parent.width
-            visible: root.snapshotRoots.length > 1
+            visible: browserRoot.snapshotRoots.length > 1
             spacing: 8
 
             Text {
@@ -577,29 +577,29 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 options: {
                     var list = [];
-                    for (var i = 0; i < root.snapshotRoots.length; i++) {
-                        var path = String(root.snapshotRoots[i]);
+                    for (var i = 0; i < browserRoot.snapshotRoots.length; i++) {
+                        var path = String(browserRoot.snapshotRoots[i]);
                         list.push({ value: path, label: path });
                     }
                     return list;
                 }
-                value: root.rootPath
+                value: browserRoot.rootPath
                 onChanged: function(value) {
-                    root.openRoot(value);
-                    root.takeFocus();
+                    browserRoot.openRoot(value);
+                    browserRoot.takeFocus();
                 }
             }
         }
 
         Text {
             width: parent.width
-            visible: root.mountWaiting || root.snapshotsBusy || root.snapshotsError !== ""
-            text: root.mountWaiting
+            visible: browserRoot.mountWaiting || browserRoot.snapshotsBusy || browserRoot.snapshotsError !== ""
+            text: browserRoot.mountWaiting
                 ? "Mounting snapshots… (read-only)"
-                : (root.snapshotsBusy ? "Loading snapshots…" : root.snapshotsError)
+                : (browserRoot.snapshotsBusy ? "Loading snapshots…" : browserRoot.snapshotsError)
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            color: root.snapshotsError !== "" && !root.mountWaiting && !root.snapshotsBusy
+            color: browserRoot.snapshotsError !== "" && !browserRoot.mountWaiting && !browserRoot.snapshotsBusy
                 ? Theme.base08 : Theme.base04
             font.family: Theme.font
             font.pixelSize: 10
@@ -607,9 +607,9 @@ FocusScope {
 
         Text {
             width: parent.width
-            visible: root.currentPath !== ""
-                && (root.snapshotRoots.length <= 1 || root.currentPath !== root.rootPath)
-            text: root.currentPath
+            visible: browserRoot.currentPath !== ""
+                && (browserRoot.snapshotRoots.length <= 1 || browserRoot.currentPath !== browserRoot.rootPath)
+            text: browserRoot.currentPath
             textFormat: Text.PlainText
             elide: Text.ElideLeft
             color: Theme.base04
@@ -621,28 +621,28 @@ FocusScope {
             width: parent.width
             visible: text !== ""
             text: {
-                var total = root.entries.length;
+                var total = browserRoot.entries.length;
                 if (total === 0) return "";
-                if (root.filter !== "") {
-                    return "\u201C" + root.filter + "\u201D \u00b7 "
-                        + root.visibleEntries.length + " of " + total;
+                if (browserRoot.filter !== "") {
+                    return "\u201C" + browserRoot.filter + "\u201D \u00b7 "
+                        + browserRoot.visibleEntries.length + " of " + total;
                 }
                 return total < 12 ? "" : total + " items \u00b7 type to filter";
             }
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: root.filter !== "" ? Theme.base0D : Theme.base04
+            color: browserRoot.filter !== "" ? Theme.base0D : Theme.base04
             font.family: Theme.font
             font.pixelSize: 10
         }
 
         Text {
             width: parent.width
-            visible: root.listBusy || root.listError !== ""
-            text: root.listBusy ? "Reading folder…" : root.listError
+            visible: browserRoot.listBusy || browserRoot.listError !== ""
+            text: browserRoot.listBusy ? "Reading folder…" : browserRoot.listError
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            color: root.listError !== "" ? Theme.base08 : Theme.base04
+            color: browserRoot.listError !== "" ? Theme.base08 : Theme.base04
             font.family: Theme.font
             font.pixelSize: 10
         }
@@ -650,7 +650,7 @@ FocusScope {
         Rectangle {
             width: parent.width
             height: Math.min(300, Math.max(60, listView.contentHeight + 4))
-            visible: !root.listBusy && root.listError === ""
+            visible: !browserRoot.listBusy && browserRoot.listError === ""
             color: "transparent"
 
             ListView {
@@ -658,7 +658,7 @@ FocusScope {
                 anchors.fill: parent
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: root.rows
+                model: browserRoot.rows
 
                 delegate: RestoreRow {
                     required property var modelData
@@ -667,13 +667,13 @@ FocusScope {
                     entryName: String(modelData.name)
                     entryType: String(modelData.type)
                     entrySize: modelData.size
-                    selected: root.selected
-                        && String(root.selected.path) === String(modelData.path)
-                    hasCursor: index === root.cursorIndex
+                    selected: browserRoot.selected
+                        && String(browserRoot.selected.path) === String(modelData.path)
+                    hasCursor: index === browserRoot.cursorIndex
                     onActivated: {
-                        root.cursorIndex = index;
-                        root.activateCursor();
-                        root.takeFocus();
+                        browserRoot.cursorIndex = index;
+                        browserRoot.takeFocus();
+                        browserRoot.activateCursor();
                     }
                 }
             }
@@ -681,7 +681,7 @@ FocusScope {
 
         Text {
             width: parent.width
-            visible: root.listTruncated
+            visible: browserRoot.listTruncated
             text: "Showing the first entries only — use the filter, or open a subfolder."
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
@@ -694,10 +694,10 @@ FocusScope {
             width: parent.width
             visible: text !== ""
             text: {
-                if (root.listBusy || root.listError !== "") return "";
-                if (root.entries.length === 0)
-                    return root.currentPath === "" ? "" : "This folder is empty in this snapshot.";
-                if (root.visibleEntries.length === 0) return "Nothing here matches the filter.";
+                if (browserRoot.listBusy || browserRoot.listError !== "") return "";
+                if (browserRoot.entries.length === 0)
+                    return browserRoot.currentPath === "" ? "" : "This folder is empty in this snapshot.";
+                if (browserRoot.visibleEntries.length === 0) return "Nothing here matches the filter.";
                 return "";
             }
             textFormat: Text.PlainText
@@ -715,24 +715,24 @@ FocusScope {
 
         MenuRow {
             width: parent.width
-            visible: root.selected !== null && !root.restoreBusy
-            label: root.selected
-                ? "Restore \u201C" + String(root.selected.name) + "\u201D" : ""
-            onClicked: root.requestRestore(
-                String(root.selected.path), String(root.selected.name))
+            visible: browserRoot.selected !== null && !browserRoot.restoreBusy
+            label: browserRoot.selected
+                ? "Restore \u201C" + String(browserRoot.selected.name) + "\u201D" : ""
+            onClicked: browserRoot.requestRestore(
+                String(browserRoot.selected.path), String(browserRoot.selected.name))
         }
 
         MenuRow {
             width: parent.width
-            visible: root.currentPath !== ""
-                && root.currentPath !== "/" && !root.restoreBusy
-            label: "Restore this folder (" + root.currentFolderName + ")"
-            onClicked: root.requestRestore(root.currentPath, root.currentFolderName)
+            visible: browserRoot.currentPath !== ""
+                && browserRoot.currentPath !== "/" && !browserRoot.restoreBusy
+            label: "Restore this folder (" + browserRoot.currentFolderName + ")"
+            onClicked: browserRoot.requestRestore(browserRoot.currentPath, browserRoot.currentFolderName)
         }
 
         Text {
             width: parent.width
-            visible: root.restoreBusy
+            visible: browserRoot.restoreBusy
             text: "Restoring…"
             textFormat: Text.PlainText
             color: Theme.base04
@@ -742,13 +742,13 @@ FocusScope {
 
         Text {
             width: parent.width
-            visible: root.restoreTarget !== "" || root.restoreError !== ""
-            text: root.restoreError !== ""
-                ? root.restoreError
-                : "Restored into " + root.restoreTarget
+            visible: browserRoot.restoreTarget !== "" || browserRoot.restoreError !== ""
+            text: browserRoot.restoreError !== ""
+                ? browserRoot.restoreError
+                : "Restored into " + browserRoot.restoreTarget
             textFormat: Text.PlainText
             wrapMode: Text.WrapAnywhere
-            color: root.restoreError !== "" ? Theme.base08 : Theme.base0D
+            color: browserRoot.restoreError !== "" ? Theme.base08 : Theme.base0D
             font.family: Theme.font
             font.pixelSize: 10
         }
@@ -756,15 +756,15 @@ FocusScope {
         ConfirmPrompt {
             id: restoreConfirm
             width: parent.width
-            opened: root.confirmOpen
-            message: root.restoreTargetName !== ""
-                ? "Restore \u201C" + Model.plain(root.restoreTargetName)
+            opened: browserRoot.confirmOpen
+            message: browserRoot.restoreTargetName !== ""
+                ? "Restore \u201C" + Model.plain(browserRoot.restoreTargetName)
                     + "\u201D into ~/Restored? Nothing outside that folder is touched."
                 : ""
             confirmText: "Restore"
             cancelText: "Cancel"
-            onConfirmed: root.confirmAccept()
-            onCanceled: root.confirmCancel()
+            onConfirmed: browserRoot.confirmAccept()
+            onCanceled: browserRoot.confirmCancel()
         }
     }
 

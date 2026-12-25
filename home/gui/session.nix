@@ -18,6 +18,14 @@ let
   worldClockProbe = pkgs.callPackage ../../pkgs/world-clock.nix { };
   agentUsage = pkgs.callPackage ../../pkgs/agent-usage.nix { };
   resticTimeMachine = pkgs.callPackage ../../pkgs/restic-time-machine.nix { };
+  nightLightSunrise = "07:00";
+  nightLightSunset = "19:30";
+  nightLightTemp = 4000;
+  nightLight = pkgs.callPackage ../../pkgs/night-light.nix {
+    sunrise = nightLightSunrise;
+    sunset = nightLightSunset;
+    temperature = nightLightTemp;
+  };
 in
 lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   # Clipboard history (SUPER+SHIFT+V opens the clipboard overlay).
@@ -60,13 +68,30 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     };
   };
 
-  # Night light in the evening.
+  # Night light in the evening. The warm override unit is started on demand
+  # by `night-light` when the indicator or Quick Settings toggles it on
+  # outside the sunrise/sunset schedule.
   services.wlsunset = {
     enable = true;
     systemdTarget = "hyprland-session.target";
-    sunrise = "07:00";
-    sunset = "19:30";
-    temperature.night = 4000;
+    sunrise = nightLightSunrise;
+    sunset = nightLightSunset;
+    temperature.night = nightLightTemp;
+  };
+  systemd.user.services.wlsunset-warm = {
+    Unit = {
+      Description = "Warm night light override";
+      PartOf = [ "hyprland-session.target" ];
+      After = [ "hyprland-session.target" ];
+    };
+    Service = {
+      # wlsunset requires the high temperature to be strictly above the low
+      # one; a one-kelvin difference keeps the override effectively fixed at
+      # the night temperature all day.
+      ExecStart = "${pkgs.wlsunset}/bin/wlsunset -S00:00 -s23:59 -t${toString (nightLightTemp - 1)} -T${toString nightLightTemp} -g1.0";
+      Restart = "on-failure";
+      RestartSec = "2";
+    };
   };
 
   # Plugged-in USB drives mount themselves.
@@ -143,6 +168,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     worldClockProbe
     agentUsage
     resticTimeMachine
+    nightLight
     grim
     slurp
     wl-clipboard

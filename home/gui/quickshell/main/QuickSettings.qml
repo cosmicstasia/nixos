@@ -23,6 +23,8 @@ Scope {
     }
     property real brightness: -1 // -1: no backlight
     property bool nightLight: false
+    property string nightLightMode: ""
+    property bool nightLightBusy: false
 
     PwObjectTracker {
         objects: [root.sink, root.source]
@@ -44,7 +46,7 @@ Scope {
         function onQuickOpenChanged() {
             if (Ui.quickOpen) {
                 brightRead.running = true;
-                nightRead.running = true;
+                root.refreshNightLight();
             }
         }
     }
@@ -58,10 +60,60 @@ Scope {
             }
         }
     }
+    function applyNightLight(raw, code) {
+        if (code !== 0) {
+            root.nightLight = false;
+            root.nightLightMode = "";
+            return;
+        }
+        try {
+            const data = JSON.parse(String(raw || "{}"));
+            root.nightLight = data.on === true;
+            root.nightLightMode = String(data.mode || "");
+        } catch (e) {
+            root.nightLight = false;
+            root.nightLightMode = "";
+        }
+    }
+
+    function refreshNightLight() {
+        if (root.nightLightBusy || nightRead.running)
+            return;
+        nightRead.running = true;
+    }
+
+    function toggleNightLight() {
+        if (root.nightLightBusy || nightToggleProc.running)
+            return;
+        root.nightLightBusy = true;
+        root.nightLight = !root.nightLight;
+        nightToggleProc.running = false;
+        nightToggleProc.command = ["night-light", "toggle"];
+        nightToggleProc.running = true;
+    }
+
     Process {
         id: nightRead
-        command: ["systemctl", "--user", "is-active", "--quiet", "wlsunset"]
-        onExited: code => root.nightLight = code === 0
+        command: ["night-light", "status", "--json"]
+        stdout: StdioCollector {
+            id: nightReadOut
+            waitForEnd: true
+        }
+        onExited: code => root.applyNightLight(String(nightReadOut.text || ""), code)
+    }
+
+    Process {
+        id: nightToggleProc
+        stdout: StdioCollector {
+            id: nightToggleOut
+            waitForEnd: true
+        }
+        onExited: function(code) {
+            root.nightLightBusy = false;
+            root.applyNightLight(String(nightToggleOut.text || ""), code);
+            if (code !== 0)
+                root.refreshNightLight();
+        }
     }
 
     function run(cmd) {
@@ -325,12 +377,11 @@ Scope {
                     Tile {
                         icon: "\u{f0594}"
                         label: "Night light"
-                        sub: root.nightLight ? "On" : "Off"
+                        sub: root.nightLight
+                            ? "On"
+                            : (root.nightLightMode === "auto-waiting" ? "Auto" : "Off")
                         on: root.nightLight
-                        onClicked: {
-                            root.nightLight = !root.nightLight;
-                            root.run(["systemctl", "--user", root.nightLight ? "start" : "stop", "wlsunset"]);
-                        }
+                        onClicked: root.toggleNightLight()
                     }
                     Tile {
                         icon: "\u{f0176}"

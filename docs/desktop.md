@@ -17,7 +17,7 @@ The bar is organized into **left**, **centre**, and **right** sections. Hold **`
 | Volume | Rich Audio popup (output/input pickers, mic, per-app sliders) | Mute | Scroll: output volume |
 | Network | Rich Wi-Fi menu (signal, IP, link speed/band, captive portal, band pinning, DNS pills, connect/forget/share/speed test, password form) | `nmtui` | — |
 | Weather | Forecast panel (hourly/daily, search location, unit toggle) | Notification with current conditions | Refresh |
-| Status indicators | Active-only icons (DND, night light, keep awake, reminders, recording with mic glow, remote session); hover reveals inactive toggles; click acts on the icon | — | — |
+| Status indicators | Active-only icons (DND, night light, keep awake, reminders, recording with mic glow, remote session); hover opens an overlay with all toggles and tooltip; click acts on the icon | — | — |
 | AI agents | Agent usage & limits panel | Refresh collector | — |
 | Time Machine | Backup status, on-demand run and snapshot restore browser | Refresh status | — |
 | Bluetooth | Bluetooth devices menu | `bluetui` | — |
@@ -70,7 +70,9 @@ The Wi-Fi menu adds link speed, band, IP, captive portal, band pinning, DNS pill
 
 ## Bar Indicator Strip & Recording Glow
 
-The `indicators` bar widget shows only active indicators (Do Not Disturb, night light, keep awake, reminders, recording, remote session); hovering reveals the inactive toggles so they can still be clicked. Screen recording is folded in: while `wf-recorder` is running the REC indicator glows with the live PipeWire microphone peak level.
+The `indicators` bar widget shows only active indicators (Do Not Disturb, night light, keep awake, reminders, recording, remote session). Hovering opens a small themed overlay under the widget with all six toggles and the active icon's tooltip; keeping the revealed icons out of the bar layout prevents the strip from shifting icons out from under the pointer. Screen recording is folded in: while `wf-recorder` is running the REC indicator glows with the live PipeWire microphone peak level.
+
+Night light uses the `night-light` helper shared by the indicator overlay and the Quick Settings tile. The automatic `wlsunset` service cools at sunrise (`07:00`) and warms at sunset (`19:30`); during the day the indicator is off, and clicking it starts a warm 4000 K override immediately (`wlsunset-warm.service`). Turning that manual override off during the day restores the automatic schedule; turning the automatic night light off at night leaves it off until the next login. `night-light status --json`, `night-light toggle`, `night-light auto` expose the same control from the CLI.
 
 ## Weather Widget & Forecast Panel
 
