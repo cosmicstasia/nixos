@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "reminders",
+  "name": "Reminders",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Set desktop reminder timers with a pending bar indicator",
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "keepLoaded": false,
+  "entryPoints": {
+    "overlay": "Reminders.qml",
+    "barWidget": "ReminderBar.qml"
+  },
+  "barWidget": {
+    "displayName": "Reminders",
+    "defaultSection": "right",
+    "defaultVisible": true
+  }
+}

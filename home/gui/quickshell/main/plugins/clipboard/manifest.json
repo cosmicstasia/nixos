@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "clipboard",
+  "name": "Clipboard",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Clipboard history overlay with image previews, password filtering and clear confirmation",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoint": "Clipboard.qml"
+}

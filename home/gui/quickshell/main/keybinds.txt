@@ -5,7 +5,9 @@ Apps and shell
   Alt+Space                  Toggle Superwhisper dictation
   SUPER+Space                App launcher / root search
   SUPER+G                    Workspace overview
-  SUPER+Shift+V              Clipboard history
+  SUPER+Shift+V              Clipboard history overlay
+  SUPER+Alt+R                Reminders overlay
+  SUPER+Ctrl+Alt+T           Show current time notification
   SUPER+Slash                This cheat sheet
   SUPER+Ctrl+T               Theme picker
   SUPER+C                    Quick settings
@@ -32,6 +34,8 @@ Windows and session
   Print                      Screenshot a region (annotate)
   SUPER+Print                Screenshot a region (save + copy)
   SHIFT+Print                Screenshot the whole screen
+  SUPER+Shift+Print          Screenshot a region and copy text (OCR)
+  SUPER+Alt+Print            Pick a colour from the screen
 
 Workspaces
   SUPER+1…9                  Go to workspace
@@ -48,6 +52,7 @@ Tools
   SUPER+Shift+T              System monitor (btop)
   SUPER+Shift+D              Podman TUI
   SUPER+Ctrl+W               Wi-Fi
+  SUPER+Alt+W                Share Wi-Fi QR
   SUPER+Ctrl+B               Bluetooth
   SUPER+Shift+R              Start/stop screen recording
 

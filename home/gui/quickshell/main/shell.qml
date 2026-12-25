@@ -7,8 +7,9 @@
 //   QuickSettings sliders + toggles (SUPER+C)
 //   NetworkMenu / BluetoothMenu / PodsMenu / BatteryMenu / ScreenTimeMenu /
 //   AudioMenu / TailscaleMenu focused popup menus for each bar status item
-//   Launcher      apps (SUPER+Space), clipboard history (SUPER+Shift+V),
-//                 theme picker (SUPER+Ctrl+T)
+//   Launcher      apps (SUPER+Space), theme picker (SUPER+Ctrl+T), plus
+//                 clipboard history as a launcher command
+//   Clipboard     clipboard history overlay (SUPER+Shift+V)
 //   Notifications popups, top right; history in NotificationCenter (SUPER+N)
 //   Osd           volume / brightness
 //   PolkitDialog  admin password prompts

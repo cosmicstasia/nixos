@@ -7,9 +7,12 @@ let
   wlopmExe = "${pkgs.wlopm}/bin/wlopm";
   screenshot = pkgs.callPackage ../../pkgs/screenshot.nix { };
   screenrec = pkgs.callPackage ../../pkgs/screenrec.nix { };
+  reminder = pkgs.callPackage ../../pkgs/reminder.nix { };
+  wifiQr = pkgs.callPackage ../../pkgs/wifi-qr.nix { };
+  clipboardCtl = pkgs.callPackage ../../pkgs/clipboard-ctl.nix { };
 in
 lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-  # Clipboard history (SUPER+SHIFT+V opens it in the launcher).
+  # Clipboard history (SUPER+SHIFT+V opens the clipboard overlay).
   services.cliphist = {
     enable = true;
     allowImages = true;
@@ -126,6 +129,9 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     lockScreen
     screenshot
     screenrec
+    reminder
+    wifiQr
+    clipboardCtl
     satty
     grim
     slurp

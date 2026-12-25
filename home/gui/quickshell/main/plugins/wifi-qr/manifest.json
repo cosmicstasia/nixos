@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "wifi-qr",
+  "name": "Wi-Fi QR",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Share the active Wi-Fi connection as a scannable QR code",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": false,
+  "entryPoint": "WifiQr.qml"
+}

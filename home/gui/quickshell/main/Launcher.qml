@@ -1274,10 +1274,22 @@ Scope {
     // ---- clipboard --------------------------------------------------------
     Process {
         id: clipList
-        command: ["cliphist", "list"]
+        command: ["clipboard-ctl", "list"]
         stdout: StdioCollector {
             waitForEnd: true
-            onStreamFinished: root.clipItems = text.split("\n").filter(l => l.length > 0)
+            onStreamFinished: {
+                let items = [];
+                try {
+                    const parsed = JSON.parse(String(text || "[]"));
+                    if (Array.isArray(parsed)) {
+                        items = parsed.map(entry =>
+                            String(entry.id) + "\t" + String(entry.preview || ""));
+                    }
+                } catch (e) {
+                    items = [];
+                }
+                root.clipItems = items;
+            }
         }
     }
 

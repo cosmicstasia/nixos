@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
+import "services"
 
 DetailPanel {
     id: root
@@ -482,6 +483,36 @@ DetailPanel {
                         hoverEnabled: true
                         onClicked: if (root.connectedNetwork)
                             root.connectedNetwork.forget()
+                    }
+                }
+
+                Rectangle {
+                    visible: root.connectedNetwork !== null
+                    width: 66
+                    height: 26
+                    radius: 5
+                    color: shareArea.containsMouse ? Theme.base02 : Theme.base00
+                    border.width: 1
+                    border.color: root.tint(Theme.base0D, 0.55)
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Share"
+                        color: Theme.base0D
+                        font.family: Theme.font
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: shareArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            Ui.detail = "";
+                            PluginRegistry.open("wifi-qr", JSON.stringify({
+                                iface: root.wifiDevice ? root.wifiDevice.name : "",
+                                ssid: root.connectedNetwork ? root.connectedNetwork.name : ""
+                            }));
+                        }
                     }
                 }
             }

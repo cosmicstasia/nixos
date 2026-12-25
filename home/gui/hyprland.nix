@@ -8,6 +8,7 @@ let
   lockScreen = "${pkgs.callPackage ../../pkgs/lock-screen.nix { }}/bin/lock-screen";
   screenshot = "${pkgs.callPackage ../../pkgs/screenshot.nix { }}/bin/screenshot";
   screenrec = "${pkgs.callPackage ../../pkgs/screenrec.nix { }}/bin/screenrec";
+  reminder = "${pkgs.callPackage ../../pkgs/reminder.nix { }}/bin/reminder";
   webapp = "${pkgs.callPackage ../../pkgs/webapp.nix { }}/bin/webapp";
   podman-tui = "${pkgs.podman-tui}/bin/podman-tui";
   nmtui = "${pkgs.networkmanager}/bin/nmtui";
@@ -293,7 +294,9 @@ in
         end)
       end
       hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("${qs} -c main ipc call launcher toggle"))
-      hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("${qs} -c main ipc call launcher clipboard"))
+      hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle clipboard"))
+      hl.bind(mod .. " + ALT + R", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle reminders"))
+      hl.bind(mod .. " + CTRL + ALT + T", hl.dsp.exec_cmd("${reminder} now"))
       hl.bind(mod .. " + SLASH", hl.dsp.exec_cmd("${qs} -c main ipc call cheatsheet toggle"))
       hl.bind(mod .. " + CTRL + T", hl.dsp.exec_cmd("${qs} -c main ipc call launcher themes"))
       hl.bind(mod .. " + C", hl.dsp.exec_cmd("${qs} -c main ipc call quicksettings toggle"))
@@ -312,6 +315,8 @@ in
       hl.bind("PRINT", hl.dsp.exec_cmd("${screenshot} edit"))
       hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("${screenshot} region"))
       hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("${screenshot} screen"))
+      hl.bind(mod .. " + SHIFT + PRINT", hl.dsp.exec_cmd("${screenshot} text"))
+      hl.bind(mod .. " + ALT + PRINT", hl.dsp.exec_cmd("${screenshot} color"))
 
       -- Workspaces
       for i = 1, 9 do
@@ -342,6 +347,7 @@ in
 
       -- Wi-Fi and Bluetooth
       hl.bind(mod .. " + CTRL + W", hl.dsp.exec_cmd("${ghostty} -e ${nmtui}"))
+      hl.bind(mod .. " + ALT + W", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle wifi-qr"))
       hl.bind(mod .. " + CTRL + B", hl.dsp.exec_cmd("${ghostty} -e ${bluetui}"))
 
       -- Screen recording
