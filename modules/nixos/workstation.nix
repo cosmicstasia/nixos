@@ -2,6 +2,7 @@
 let
   jbConsoleFont = pkgs.callPackage ../../pkgs/jetbrains-mono-console-font.nix { };
   batteryThresholdCtl = pkgs.callPackage ../../pkgs/battery-threshold-ctl.nix { };
+  webapp = pkgs.callPackage ../../pkgs/webapp.nix { };
 
   # Default Tokyo Night base16 palette for the login screen; theme.py rewrites
   # /var/lib/greetd-theme/{theme.json,wallpaper,background.*} on theme changes.
@@ -211,6 +212,11 @@ in
       ];
     };
   };
+
+  # Native messaging host used by the X web app's Chromium extension to open
+  # external links in the default browser (Zen).
+  environment.etc."chromium/native-messaging-hosts/dev.dotfiles.webapp_links.json".source =
+    webapp.nativeMessagingManifest;
 
   # Electron/Chromium apps run as native Wayland clients.
   environment.sessionVariables.NIXOS_OZONE_WL = "1";

@@ -3,6 +3,6 @@
 {
   Preferences."widget.use-xdg-desktop-portal.file-picker" = {
     Value = 1;
-    Status = "default";
+    Status = "locked";
   };
 }

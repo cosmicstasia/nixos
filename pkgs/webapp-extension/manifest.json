@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Desktop Web App Links",
+  "description": "Open external links from web app windows in Zen.",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4Y+kRmdSyar18IATL48tfklgAKEdv2QCkufzT5tDMgSv9oRP9QMSeseKDm9KJJ83HF8sC1awz3AHTyRnH9d6poAuFKyuT031we/cPtdJC7aOawME4d+UW0l7O7vdJlAt+jLk/4orO9sUKcOI5hH/u8KAEvDmB3rOprUU1XdUCDtvRmzAUnGgOsQrcd+wjg7ah9XokJTtwGlYoZJ1cS9ot5htlIep3jo2CvUKJdEWMaF+qdKPrgOE3Wx/MQujKCpuwmYFmwR5DKXHSdp5ANsEofTKQ+h6DdvTdo0H3Nue5eC05ybWW3gV//zfRk8RbIN7qjzywVyxAv/L1A0QzxsPvwIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.x.com/*",
+        "https://*.twitter.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

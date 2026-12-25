@@ -81,6 +81,13 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   };
 
   # Default apps.
+  # xdg-desktop-portal reads portals.conf at startup; restart it on switch so
+  # backend changes (such as Strata's FileChooser) apply without re-login.
+  home.activation.restartXdgDesktopPortal = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    ${pkgs.systemd}/bin/systemctl --user try-restart xdg-desktop-portal.service \
+      >/dev/null 2>&1 || true
+  '';
+
   xdg.mimeApps = {
     enable = true;
     defaultApplications =

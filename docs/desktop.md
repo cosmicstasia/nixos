@@ -137,12 +137,13 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 ## File Manager
 
 - **Strata** (`SUPER+Shift+F`) opens folders, answers "open file location", and provides Open/Save dialogs through the desktop portal, with GTK as the fallback.
-- Apps that draw their own file dialogs instead of using the portal are unaffected. Firefox and Zen are switched to the portal in `home/gui/firefox-policies.nix`.
+- Apps that draw their own file dialogs instead of using the portal are unaffected. Firefox and Zen are switched to the portal in `home/gui/firefox-policies.nix`; `update` restarts `xdg-desktop-portal` so FileChooser backend changes (Strata first, GTK fallback) apply without logging out.
 
 ## Web Apps
 
 - **X** (`SUPER+Shift+X` or the **X** launcher entry) opens `https://x.com` in a frameless Chromium app window (`--app`) with its own profile in `~/.local/share/x-webapp`.
 - X tiles and behaves like a normal window; press `SUPER+F` for fullscreen and `SUPER+W` to close. Relaunching it focuses the existing window instead of opening a duplicate. Sign in once on first launch; the session persists across restarts. More web apps can be added with `webapp <app-id> <url>` in `home/gui/webapps.nix`.
+- Links in X to sites outside `x.com`/`twitter.com` open in Zen through a bundled Chromium extension and native messaging host; sign-in providers stay in the app. Close and reopen the X window after updating so Chromium loads the extension.
 
 ## Notion
 
