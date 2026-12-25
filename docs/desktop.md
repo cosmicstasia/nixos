@@ -40,7 +40,7 @@ The shell discovers plugins from `home/gui/quickshell/main/plugins/*/manifest.js
 
 Opens the two-step reminder overlay (minutes, then optional message). The `reminder` helper schedules a transient systemd user timer; when it fires it sends a desktop notification. Pending reminders are also shown in the indicator strip; `reminder now` (bound to **`SUPER+Ctrl+Alt+T`**) shows the current time and week, and `qs -c main ipc call plugins toggle reminders` toggles the same overlay.
 
-## Screenshots, OCR & Color Picker
+## Screenshots, Screen Recording, OCR & Color Picker
 
 Screenshots use `screenshot` (grim + slurp + satty + wl-clipboard) with tesseract OCR and hyprpicker:
 
@@ -49,6 +49,14 @@ Screenshots use `screenshot` (grim + slurp + satty + wl-clipboard) with tesserac
 - **`Shift+Print`** — capture the whole screen.
 - **`SUPER+Shift+Print`** — capture a region, OCR it with tesseract, copy the recognised text to the clipboard and show a notification.
 - **`SUPER+Alt+Print`** — pick a colour from the screen with hyprpicker, copy the hex value and show a notification.
+
+Screen recording uses `screenrec` (wf-recorder + slurp, PipeWire/PulseAudio mixing for audio, and a live webcam preview when requested):
+
+- **`SUPER+Shift+R`** or clicking the REC indicator toggles a region recording with no audio.
+- **Screen + Mic** in the NixOS system menu / launcher (`screenrec --with-desktop-audio --with-microphone-audio`) records a region with desktop playback and microphone audio mixed into one track.
+- **Screen + Webcam** in the NixOS system menu / launcher (`screenrec --with-desktop-audio --with-microphone-audio --with-webcam`) adds a borderless, pinned webcam preview in the bottom-right corner of the recording.
+- **Stop Recording** stops and saves the clip under `~/Videos/Recordings` and notifies with the saved path. `--fullscreen` records the focused monitor, `--webcam-size=small|medium|large` sizes the camera overlay, and `--status` exits 0 while recording.
+- The NixOS system menu and Quick Settings footer utility buttons use the direct helpers (`screenshot`, `lock-screen`, `power`) so they work independently of login-session lock routing.
 
 ## Clipboard Overlay (`SUPER+Shift+V`)
 

@@ -318,6 +318,12 @@ in
           match = { class = ".*-webapp$" },
           ["hyprbars:no_bar"] = true,
         })
+
+        hl.window_rule({
+          name = "no-hyprbars-on-webcam-overlay",
+          match = { title = "^WebcamOverlay$" },
+          ["hyprbars:no_bar"] = true,
+        })
       end
 
       -- Shrink and center windows whenever they switch to floating (SUPER+T,
@@ -358,6 +364,21 @@ in
         name = "webapps-tiled",
         match = { class = ".*-webapp$" },
         tile = true,
+      })
+
+      -- Webcam preview shown by screenrec while recording: borderless,
+      -- floating, pinned and never stealing focus or dimming the screen.
+      hl.window_rule({
+        name = "webcam-overlay",
+        match = { title = "^WebcamOverlay$" },
+        float = true,
+        pin = true,
+        no_initial_focus = true,
+        no_dim = true,
+        border_size = 0,
+        rounding = 0,
+        no_anim = true,
+        animation = "none",
       })
 
       local mod = "SUPER"

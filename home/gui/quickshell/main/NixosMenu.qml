@@ -164,6 +164,21 @@ DetailPanel {
             onClicked: root.run(["screenshot", "edit"])
         }
         MenuRow {
+            icon: "\u{f130}"
+            label: "Screen + Mic"
+            onClicked: root.run(["screenrec", "--with-desktop-audio", "--with-microphone-audio"])
+        }
+        MenuRow {
+            icon: "\u{f03d}"
+            label: "Screen + Webcam"
+            onClicked: root.run(["screenrec", "--with-desktop-audio", "--with-microphone-audio", "--with-webcam"])
+        }
+        MenuRow {
+            icon: "\u{f04d}"
+            label: "Stop Recording"
+            onClicked: root.run(["screenrec", "--stop-recording"])
+        }
+        MenuRow {
             icon: "\u{f313}"
             label: "Rebuild NixOS"
             hint: "update"
@@ -187,7 +202,7 @@ DetailPanel {
             icon: "\u{f033e}"
             label: "Lock screen"
             hint: "Super+Esc"
-            onClicked: root.run(["loginctl", "lock-session"])
+            onClicked: root.run(["lock-screen"])
         }
         MenuRow {
             icon: "\u{f0425}"

@@ -43,6 +43,7 @@ Windows and session
   SHIFT+Print                Screenshot the whole screen
   SUPER+Shift+Print          Screenshot a region and copy text (OCR)
   SUPER+Alt+Print            Pick a colour from the screen
+  SUPER+Shift+R              Screen recording (NixOS menu: + mic / + webcam)
 
 Workspaces
   SUPER+1…9                  Go to workspace
@@ -61,7 +62,6 @@ Tools
   SUPER+Ctrl+W               Wi-Fi
   SUPER+Alt+W                Share Wi-Fi QR
   SUPER+Ctrl+B               Bluetooth
-  SUPER+Shift+R              Start/stop screen recording
 
 Touchpad gestures
   3-finger ← / →             Switch workspaces (follows fingers)

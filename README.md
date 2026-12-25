@@ -139,6 +139,7 @@ Press **`SUPER+/`** anywhere for the live cheat sheet.
 | `SUPER+H/J/K/L` | Focus window (`+Shift` swaps) |
 | `SUPER+drag` on top bar | Move bar widgets across left / centre / right |
 | `Print` / `SUPER+Print` / `Shift+Print` | Screenshot (annotate / region / full) |
+| `SUPER+Shift+R` | Toggle screen recording (capture menu adds Screen + Mic / Screen + Webcam) |
 
 ---
 
