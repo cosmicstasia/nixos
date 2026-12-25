@@ -2,6 +2,12 @@
 let
   resticBackupCtl = pkgs.callPackage ../../pkgs/restic-backup-ctl.nix { };
   liminePrimary = pkgs.callPackage ../../pkgs/limine-set-primary.nix { };
+  # restic's FUSE library looks for `fusermount`, while fuse3 ships
+  # `fusermount3`; expose the expected name on the mount unit's PATH.
+  fusermountCompat = pkgs.runCommand "restic-fusermount-compat" { } ''
+    mkdir -p $out/bin
+    ln -s ${lib.getExe' pkgs.fuse3 "fusermount3"} $out/bin/fusermount
+  '';
 in
 {
   imports = [
@@ -13,6 +19,7 @@ in
   services.limine-snapper-sync.enable = true;
 
   boot.kernelModules = [ "fuse" ];
+  programs.fuse.userAllowOther = true;
 
   # Secrets (Restic credentials/password) are encrypted in secrets/nixos.yaml
   # with the host's SSH ed25519 key as the age identity.
@@ -162,14 +169,16 @@ in
     progressFps = 0.2;
   };
 
-  # On-demand read-only FUSE mount of snapshots for restoring files from the
-  # tray. Started/stopped via restic-backup-ctl (scoped polkit rule below).
-  # FUSE covers the mountpoint's permissions, so restrict its parent.
+  # On-demand read-only FUSE mount of snapshots for the Quickshell Time
+  # Machine restore browser. Started/stopped via restic-backup-ctl (scoped
+  # polkit rule below). An ACL grants the desktop user access to the parent
+  # directory immediately without requiring a fresh login for the group.
   users.groups.restic-restore.members = [ user.name ];
   systemd.services.restic-mount = {
     description = "Mount Restic snapshots for restore";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
+    path = [ fusermountCompat ];
     environment = {
       RESTIC_REPOSITORY = "s3:https://s3.brookmimir.com/dell-xps-nixos-backups";
       RESTIC_PASSWORD_FILE = "/run/secrets/restic_password";
@@ -179,7 +188,10 @@ in
       Type = "simple";
       EnvironmentFile = "/run/secrets/restic_environment";
       Group = "restic-restore";
-      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p /run/restic-mount/repository";
+      ExecStartPre = [
+        "${pkgs.coreutils}/bin/mkdir -p /run/restic-mount/repository"
+        "${pkgs.acl}/bin/setfacl -m u:${user.name}:rx /run/restic-mount /run/restic-mount/repository"
+      ];
       ExecStart = "${pkgs.restic}/bin/restic mount /run/restic-mount/repository --allow-other --no-lock";
       RuntimeDirectory = "restic-mount";
       RuntimeDirectoryMode = "0750";
@@ -231,8 +243,8 @@ in
 
   environment.systemPackages = [ resticBackupCtl liminePrimary ];
 
-  # Allow the restic tray to start backups and mount/unmount snapshots without
-  # an interactive prompt (scoped to those two units only).
+  # Allow the backup widget to start/stop backups and mount/unmount snapshots
+  # without an interactive prompt (scoped to those two units only).
   security.polkit.extraConfig = ''
     polkit.addRule(function(action, subject) {
       if (action.id == "org.freedesktop.systemd1.manage-units" &&

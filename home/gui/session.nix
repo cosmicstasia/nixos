@@ -17,6 +17,7 @@ let
   remoteSessionStatus = pkgs.callPackage ../../pkgs/remote-session-status.nix { };
   worldClockProbe = pkgs.callPackage ../../pkgs/world-clock.nix { };
   agentUsage = pkgs.callPackage ../../pkgs/agent-usage.nix { };
+  resticTimeMachine = pkgs.callPackage ../../pkgs/restic-time-machine.nix { };
 in
 lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   # Clipboard history (SUPER+SHIFT+V opens the clipboard overlay).
@@ -141,6 +142,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     remoteSessionStatus
     worldClockProbe
     agentUsage
+    resticTimeMachine
     grim
     slurp
     wl-clipboard

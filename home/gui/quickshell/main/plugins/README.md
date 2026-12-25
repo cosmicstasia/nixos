@@ -159,6 +159,7 @@ registry, so `call` can reach a bar-widget-only plugin after it is on the bar.
 | `indicators` | bar-widget | Active-only status strip and microphone-reactive recording glow |
 | `world-clock` | panel | Multi-timezone clocks, daylight strips and spinnable day/night globe |
 | `agents` | panel, bar-widget | AI coding-agent limits, token usage and spend |
+| `time-machine` | panel, bar-widget | Restic backup status, on-demand runs and snapshot restore browser |
 | `dock` | service | Glass app dock with edge placement/settings and full-screen app grid |
 
 Plugin state lives under `~/.local/state/dotfiles/` (for example

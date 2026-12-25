@@ -1,5 +1,6 @@
-# Root helper for the restic tray: start a backup or mount/unmount snapshots.
-# Permitted without an interactive prompt via a scoped polkit rule in hosts/nixos.
+# Root helper for the backup widget: start/stop a backup or mount/unmount
+# snapshots. Permitted without an interactive prompt via a scoped polkit rule
+# in hosts/nixos.
 { writeShellApplication, systemd }:
 writeShellApplication {
   name = "restic-backup-ctl";
@@ -9,6 +10,9 @@ writeShellApplication {
       backup-now)
         systemctl start --no-block restic-backups-daily.service
         ;;
+      stop-backup)
+        systemctl stop restic-backups-daily.service
+        ;;
       mount)
         systemctl start --no-block restic-mount.service
         ;;
@@ -16,7 +20,7 @@ writeShellApplication {
         systemctl stop restic-mount.service
         ;;
       *)
-        echo "usage: restic-backup-ctl {backup-now|mount|unmount}" >&2
+        echo "usage: restic-backup-ctl {backup-now|stop-backup|mount|unmount}" >&2
         exit 2
         ;;
     esac

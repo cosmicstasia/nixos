@@ -47,8 +47,7 @@ UEFI → Limine (2s timeout, Tokyo Night theme, /+Snapshots submenu)
           ├── wlsunset.service
           ├── cliphist.service / cliphist-images.service
           ├── podsd.service (PODS_TRAY=0)
-          ├── superwhisper.service
-          └── restic-tray.service
+          └── superwhisper.service
 ```
 
 ### Why `KillMode = "process"` and `PartOf` matter

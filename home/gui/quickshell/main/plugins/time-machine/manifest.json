@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "time-machine",
+  "name": "Time Machine",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Restic backup status, on-demand runs and snapshot restore browser",
+  "kinds": [
+    "panel",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "panel": "TimeMachinePanel.qml",
+    "barWidget": "TimeMachineBar.qml"
+  },
+  "barWidget": {
+    "displayName": "Time Machine",
+    "defaultSection": "right",
+    "defaultVisible": true
+  },
+  "panel": {
+    "title": "Time Machine"
+  }
+}

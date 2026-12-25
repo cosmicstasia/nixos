@@ -19,6 +19,7 @@ The bar is organized into **left**, **centre**, and **right** sections. Hold **`
 | Weather | Forecast panel (hourly/daily, search location, unit toggle) | Notification with current conditions | Refresh |
 | Status indicators | Active-only icons (DND, night light, keep awake, reminders, recording with mic glow, remote session); hover reveals inactive toggles; click acts on the icon | — | — |
 | AI agents | Agent usage & limits panel | Refresh collector | — |
+| Time Machine | Backup status, on-demand run and snapshot restore browser | Refresh status | — |
 | Bluetooth | Bluetooth devices menu | `bluetui` | — |
 | AirPods (Pods) | Battery, listening modes, adaptive slider, CA, One-Bud ANC, ear detection | Cycle listening mode | Shown only while connected or broadcasting |
 | Tailscale | Status, peers, exit nodes, copy IP/DNS | Toggle up / down | — |
@@ -34,7 +35,7 @@ The shell discovers plugins from `home/gui/quickshell/main/plugins/*/manifest.js
 - Panels and overlays are lazy: a plugin's QML is only instantiated on first summon; services mount while enabled. Bar widgets inherit `Ui/BarWidget.qml` and participate in **`SUPER`+drag** reordering like built-ins.
 - User overrides live in `~/.config/quickshell/shell.json` (watched live): per-plugin `disabledPlugins[]` / `plugins[]`, explicit `bar.layout.{left,center,right}` placements, and per-widget settings objects. The persisted drag layout in `~/.local/state/dotfiles/bar.json` keeps priority for existing widget order.
 - The shell also exposes the existing IPC targets (`launcher`, `calendar`, `quicksettings`, `notifications`, `power`, `cheatsheet`, `clock`, `osd`) alongside the shared plugin target.
-- Bundled plugins added in Phases 1–4: **reminders**, **clipboard**, **weather**, **monitor**, **speedtest**, **wifi-qr**, **indicators**, **world-clock**, **agents**, and **dock**.
+- Bundled plugins added in Phases 1–4: **reminders**, **clipboard**, **weather**, **monitor**, **speedtest**, **wifi-qr**, **indicators**, **world-clock**, **agents**, **time-machine**, and **dock**.
 
 ## Reminders (`SUPER+Alt+R`)
 
@@ -93,6 +94,16 @@ The **agents** panel collects Claude Code, Codex, OpenCode and OpenRouter usage 
 - **OpenRouter:** local OpenRouter sessions plus `/key` and `/credits` when an API/management key is already present in the environment or a supported local auth file.
 - Credential values are only held in memory for provider requests and are **never printed, logged, persisted or copied into the repo**. The collector always emits valid JSON and degrades gracefully. A compact bar widget shows the fullest limit (or today's tokens) and hides itself when there is no data; clicking it pops the usage card out directly beneath the widget rather than opening a centered overlay.
 - IPC: `qs -c main ipc call plugins toggle agents` and `qs -c main ipc call plugins call agents refresh`.
+
+## Time Machine Backup Widget
+
+The **time-machine** plugin replaces the old system-tray backup indicator with a bar widget and anchored panel for the nightly Restic backup:
+
+- The bar icon stays quiet normally, pulses accent while a backup runs, and turns red with an exclamation badge after a failure. Hover shows when the last backup finished; clicking opens the panel and right-clicking refreshes status.
+- The panel shows the destination's last run, failure reason, live progress (bytes, files and the prune/check phase), the next scheduled run, **Back Up Now** / **Stop This Backup** (with confirmation), and **Restore Files…**.
+- The restore browser mounts snapshots read-only on demand (`restic-mount`), lists snapshots and source roots, lets you walk folders and filter with the keyboard (`↑`/`↓`, `Enter`, `Backspace`, typing), and restores the selected file or current folder into a fresh directory under `~/Restored` after confirmation. It never overwrites files in place; **Unmount Snapshots** releases the mount.
+- `restic-time-machine` reads status from systemd/journal and snapshots/restores from `/run/restic-mount/repository`; the panel/bar UI lives in `home/gui/quickshell/main/plugins/time-machine/`.
+- IPC: `qs -c main ipc call plugins toggle time-machine` and `qs -c main ipc call plugins call time-machine refresh`.
 
 ## Dock & App Grid (`SUPER+Alt+D`, `SUPER+Alt+Shift+D`)
 

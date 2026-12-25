@@ -83,7 +83,7 @@ Nightly backups run at ~02:00 to `s3:https://s3.brookmimir.com/dell-xps-nixos-ba
 - Retention: `7 daily / 4 weekly / 3 monthly`, `10%` read check.
 - `restic-wait-network` waits up to 60s for S3 reachability before pre-start so boot-time catch-up runs don't fail before Wi-Fi connects.
 - Failed backups trigger a desktop notification via `restic-backup-notify.service`.
-- Use the **Restic tray icon** (or `restic-backup-ctl {backup-now|mount|unmount}`) to run backups on demand or browse snapshots at `/run/restic-mount/repository/snapshots`. A scoped Polkit rule allows both actions without a prompt. The parent directory requires membership in `restic-restore`. Start a fresh login session after the first switch to pick up this group. Original file permissions apply, so restoring root-only files requires elevated privileges.
+- Use the **Time Machine** bar widget to see the last run and live progress, start or stop a backup on demand, and restore files from snapshots into `~/Restored` (never in place). The same actions are available from the CLI via `restic-backup-ctl {backup-now|stop-backup|mount|unmount}` and snapshots at `/run/restic-mount/repository/snapshots`. A scoped Polkit rule allows the unit actions without a prompt. The snapshot mount runs read-only with `--allow-other` (`programs.fuse.userAllowOther`), exposes `fusermount` to restic, and grants the desktop user access to its parent directory via ACL. Original file permissions still apply, so restoring root-only files requires elevated privileges.
 
 ```sh
 journalctl -u restic-backups-daily.service -n 80

@@ -19,7 +19,6 @@
     ./icons.nix
     ./wallpapers.nix
     ./theme.nix
-    ./restic-tray.nix
   ];
 
   dotfiles.gui = true;
