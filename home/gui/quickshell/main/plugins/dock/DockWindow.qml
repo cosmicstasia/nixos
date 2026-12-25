@@ -11,7 +11,7 @@ PanelWindow {
 
     property var dockService: null
 
-    readonly property int dockHeight: 72
+    readonly property int dockHeight: 64
     readonly property int shelfHeight: 56
     readonly property int shelfBottomMargin: 8
     readonly property int slotSize: 46
@@ -36,7 +36,9 @@ PanelWindow {
         left: true
         right: true
     }
-    exclusionMode: ExclusionMode.Normal
+    // Auto reserves the dock height as a bottom exclusive zone, so tiled
+    // windows (and their gaps) sit above the dock instead of underneath it.
+    exclusionMode: ExclusionMode.Auto
     WlrLayershell.namespace: "dotfiles-dock"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

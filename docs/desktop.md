@@ -89,7 +89,7 @@ The **agents** panel collects Claude Code, Codex, OpenCode and OpenRouter usage 
 
 The optional **dock** plugin adds a themed glass bottom dock (with its own exclusive zone, clear of the top bar) and a full-screen **app grid** without changing the existing launcher (**`SUPER+Space`**).
 
-- The dock shows the app-grid button, pinned apps, then running apps. Icons lift on hover with a card naming the app, active/running state, and up to three window titles with workspaces. Running/active indicators sit under each icon; multiple windows widen the indicator.
+- The dock reserves its height as a bottom exclusive zone, so tiled windows sit above it with the normal gaps. It shows the app-grid button, pinned apps, then running apps. Icons lift on hover with a card naming the app, active/running state, and up to three window titles with workspaces. Running/active indicators sit under each icon; multiple windows widen the indicator.
 - **Left-click** a running app to focus it (re-clicking cycles multiple windows; a minimized window is restored), or launch it when not running. **Middle-click** launches a new instance. **Scroll** over an icon cycles its windows. **Right-click** opens a menu to pin/unpin or open a new window.
 - **Drag pinned icons** horizontally to reorder them; the new order is saved. Pinned and running apps stay grouped with a divider, and an insertion marker shows the drop position while dragging.
 - **`SUPER+Alt+D`** toggles the app grid: type to filter, arrow keys wrap spatially with **Home/End/PgUp/PgDn**, **Enter** focuses a running app or launches a stopped one, **Esc** clears the search/closes, and **right-click** pins/unpins with footer feedback. The grid shows large themed icons, pinned stars, running dots, and an app count.
