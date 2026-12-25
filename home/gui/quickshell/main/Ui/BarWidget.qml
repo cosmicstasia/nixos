@@ -19,6 +19,9 @@ Item {
     property var settings: ({})
     readonly property bool hovered: mouseArea.containsMouse
     readonly property bool opened: false
+    // Pointer x relative to the widget while hovered, for widgets that map
+    // hover position to an individual icon.
+    property real pointerX: -1
 
     signal clicked(var mouse)
     signal scrolled(var wheel)
@@ -77,6 +80,7 @@ Item {
         }
 
         onPressed: mouse => {
+            root.pointerX = mouse.x;
             suppressClick = false;
             pressTracking = !!root.bar && mouse.button === Qt.LeftButton;
             movedPastThreshold = false;
@@ -89,6 +93,7 @@ Item {
             lastY = p.y;
         }
         onPositionChanged: mouse => {
+            root.pointerX = mouse.x;
             const p = mouseArea.mapToItem(null, mouse.x, mouse.y);
             lastX = p.x;
             lastY = p.y;
@@ -128,6 +133,7 @@ Item {
             pressTracking = false;
             dragCheckPending = false;
         }
+        onExited: root.pointerX = -1
         onClicked: mouse => {
             if (suppressClick) {
                 suppressClick = false;

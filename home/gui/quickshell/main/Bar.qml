@@ -13,8 +13,10 @@
 //           menu, right-click: toggle), screen time (click: usage menu,
 //           right-click: pause/resume), battery (click: battery menu,
 //           laptops only), notifications bell (click: centre, right-click:
-//           do not disturb), power menu. Hold SUPER while dragging any of
-//           these items or an open tray icon to reorder it.
+//           do not disturb), power menu, plus the weather widget and the
+//           active-only status indicator strip (recording/REC is folded
+//           into that strip). Hold SUPER while dragging any of these items
+//           or an open tray icon to reorder it.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -39,22 +41,6 @@ Scope {
 
     PwObjectTracker {
         objects: [root.sink]
-    }
-
-    // Screen recording indicator: polls for wf-recorder (started by
-    // `screenrec`), so it's right even if the shell restarts mid-recording.
-    property bool recording: false
-    Process {
-        id: recCheck
-        command: ["pgrep", "-x", "wf-recorder"]
-        onExited: code => root.recording = code === 0
-    }
-    Timer {
-        interval: 1500
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: recCheck.running = true
     }
 
     WallClock {
@@ -842,31 +828,6 @@ Scope {
             }
 
             Component {
-                id: recordingComponent
-                WidgetChip {
-                    widgetKey: "recording"
-                    visible: root.recording
-                    color: hovered ? Theme.base02 : Theme.base01
-                    Glyph {
-                        text: "\u{f044a}"
-                        color: Theme.base08
-                        SequentialAnimation on opacity {
-                            running: root.recording
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 0.3; duration: 700 }
-                            NumberAnimation { to: 1; duration: 700 }
-                        }
-                    }
-                    Label {
-                        text: "REC"
-                        color: Theme.base08
-                        font.bold: true
-                    }
-                    onClicked: root.run(["screenrec"])
-                }
-            }
-
-            Component {
                 id: mediaComponent
                 WidgetChip {
                     id: media
@@ -1137,7 +1098,6 @@ Scope {
                 case "workspaces": return workspacesComponent;
                 case "title": return titleComponent;
                 case "clock": return clockComponent;
-                case "recording": return recordingComponent;
                 case "media": return mediaComponent;
                 case "tray": return trayComponent;
                 case "volume": return volumeComponent;
@@ -1160,6 +1120,10 @@ Scope {
                 // force-enables it (the same precedence as PluginRegistry).
                 if (ShellConfig.isDisabled(id) && !ShellConfig.isListed(id))
                     return false;
+                // The old standalone REC slot is folded into the indicators
+                // strip; keep saved bar.json layouts harmless.
+                if (id === "recording")
+                    return false;
                 if (bar.componentForWidget(id) === null)
                     return PluginRegistry.isBarWidget(id) && PluginRegistry.isEnabled(id);
                 switch (id) {
@@ -1168,7 +1132,6 @@ Scope {
                 case "title":
                 case "clock":
                     return true;
-                case "recording": return root.recording;
                 case "media": return root.player !== null && root.player.trackTitle !== "";
                 case "tray": return SystemTray.items.values.length > 0;
                 case "volume": return root.sink !== null;

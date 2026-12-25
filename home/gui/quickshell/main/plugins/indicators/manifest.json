@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "indicators",
+  "name": "Status indicators",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Active-only status strip with hover-revealed toggles and microphone-reactive recording glow",
+  "kinds": [
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoint": "Indicators.qml",
+  "barWidget": {
+    "displayName": "Status indicators",
+    "defaultSection": "right",
+    "defaultVisible": true
+  }
+}

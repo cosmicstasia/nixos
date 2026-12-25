@@ -3,7 +3,7 @@
 // lives in its own file next to this one:
 //   Bar           NixOS menu, workspaces, window title, clock (+ Calendar),
 //                 tray, volume, network, bluetooth, AirPods, Tailscale,
-//                 battery, notifications, power
+//                 battery, notifications, power, weather and indicator strip
 //   QuickSettings sliders + toggles (SUPER+C)
 //   NetworkMenu / BluetoothMenu / PodsMenu / BatteryMenu / ScreenTimeMenu /
 //   AudioMenu / TailscaleMenu focused popup menus for each bar status item

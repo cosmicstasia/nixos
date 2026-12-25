@@ -13,7 +13,7 @@ Singleton {
         left: ["nixos", "workspaces", "title"],
         center: ["clock"],
         right: [
-            "recording", "media", "tray", "volume", "network", "bluetooth",
+            "media", "tray", "volume", "network", "bluetooth",
             "pods", "tailscale", "screentime", "battery", "notifications", "power"
         ]
     })
@@ -24,7 +24,7 @@ Singleton {
         left: ["nixos", "workspaces", "title"],
         center: ["clock"],
         right: [
-            "recording", "media", "tray", "volume", "network", "bluetooth",
+            "media", "tray", "volume", "network", "bluetooth",
             "pods", "tailscale", "screentime", "battery", "notifications", "power"
         ]
     })

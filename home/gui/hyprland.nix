@@ -58,6 +58,72 @@ in
         scale = 1,
       })
 
+      -- Persisted per-monitor choices written by monitor-ctl (the display
+      -- panel). Match by EDID description when available so a dock renaming
+      -- connectors does not move one monitor's settings onto another. Applied
+      -- after the defaults above on config load and again on hotplug, so a
+      -- reload settles on the saved choices instead of overriding them.
+      local function monitor_state_path()
+        local state_home = os.getenv("XDG_STATE_HOME") or ((os.getenv("HOME") or "/tmp") .. "/.local/state")
+        return state_home .. "/dotfiles/monitors/settings"
+      end
+      local function monitor_identity(m)
+        local desc = (m.description or ""):gsub("[\t\n]", " ")
+        if desc ~= "" then
+          return desc
+        end
+        return m.name
+      end
+      local function load_monitor_settings()
+        local settings = {}
+        local file = io.open(monitor_state_path(), "r")
+        if not file then
+          return settings
+        end
+        for line in file:lines() do
+          local mode, position, scale, transform, mirror, identity =
+            line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]+)$")
+          if not identity then
+            mode, position, scale, transform, identity =
+              line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]+)$")
+            mirror = ""
+          end
+          if identity then
+            settings[identity] = {
+              mode = mode ~= "" and mode or nil,
+              position = position ~= "" and position or nil,
+              scale = tonumber(scale),
+              transform = tonumber(transform),
+              mirror = mirror ~= "" and mirror or nil,
+            }
+          end
+        end
+        file:close()
+        return settings
+      end
+      local function apply_monitor_settings(only)
+        local settings = load_monitor_settings()
+        for _, monitor in ipairs(hl.get_monitors()) do
+          local saved = settings[monitor_identity(monitor)]
+          if saved and (not only or monitor.name == only) then
+            local rule = { output = monitor.name }
+            if saved.mode then rule.mode = saved.mode end
+            if saved.position then rule.position = saved.position end
+            if saved.scale then rule.scale = saved.scale end
+            if saved.transform then rule.transform = saved.transform end
+            if saved.mirror then rule.mirror = saved.mirror end
+            hl.monitor(rule)
+          end
+        end
+      end
+      apply_monitor_settings(nil)
+      hl.on("hyprland.start", function()
+        apply_monitor_settings(nil)
+      end)
+      hl.on("monitor.added", function(monitor)
+        apply_monitor_settings(monitor and monitor.name or nil)
+      end)
+
       hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
       hl.env("XCURSOR_SIZE", "24")
       hl.env("NIXOS_OZONE_WL", "1")
@@ -300,6 +366,8 @@ in
       hl.bind(mod .. " + SLASH", hl.dsp.exec_cmd("${qs} -c main ipc call cheatsheet toggle"))
       hl.bind(mod .. " + CTRL + T", hl.dsp.exec_cmd("${qs} -c main ipc call launcher themes"))
       hl.bind(mod .. " + C", hl.dsp.exec_cmd("${qs} -c main ipc call quicksettings toggle"))
+      hl.bind(mod .. " + SHIFT + M", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle monitor"))
+      hl.bind(mod .. " + ALT + S", hl.dsp.exec_cmd("${qs} -c main ipc call plugins toggle speedtest"))
       hl.bind(mod .. " + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications center"))
       hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications dnd"))
       hl.bind(mod .. " + ALT + N", hl.dsp.exec_cmd("${qs} -c main ipc call notifications showHistory"))

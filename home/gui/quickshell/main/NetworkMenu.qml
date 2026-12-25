@@ -1,7 +1,9 @@
-// Wi-Fi menu: connection summary (SSID, security, signal, IP), Wi-Fi toggle,
-// live scanned network list with signal strength and security labels, inline
-// password form for secured networks, and right-click to forget saved ones.
-// Opens from the bar's network item; right-click the bar item for nmtui.
+// Wi-Fi menu: connection summary (SSID, security, signal, IP, link speed,
+// band/frequency), connectivity and captive-portal state, Wi-Fi toggle, band
+// pinning, per-connection DNS provider pills, live scanned network list with
+// signal strength and security labels, inline password form for secured
+// networks, and right-click to forget saved ones. Opens from the bar's network
+// item; right-click the bar item for nmtui.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -38,6 +40,30 @@ DetailPanel {
     property var pendingNetwork: null
     property string errorText: ""
     property string ipAddress: ""
+
+    property var netDetails: ({})
+    property string connectivity: "unknown"
+    property string bandCurrent: ""
+    property string bandSelected: "auto"
+    property var bandAvailable: []
+    property bool bandBusy: false
+    property string dnsProvider: "DHCP"
+    property string dnsServers: ""
+    property string pendingDnsProvider: ""
+    property bool customDnsOpen: false
+    property string customDnsText: ""
+    property string actionError: ""
+    property string actionKind: ""
+    property bool actionBusy: false
+    property string bandActionError: ""
+
+    readonly property bool hasCaptivePortal: root.connectivity === "portal"
+    readonly property bool limitedConnectivity: root.connectivity === "limited"
+    readonly property bool isWifiDetails: root.netDetails && root.netDetails.type === "wifi"
+    readonly property bool canSelectBand: root.isWifiDetails
+        && (root.bandAvailable.length > 1 || root.bandSelected !== "auto")
+    readonly property string effectiveDnsProvider: root.pendingDnsProvider !== ""
+        ? root.pendingDnsProvider : root.dnsProvider
 
     onSelectedSsidChanged: {
         if (selectedSsid.length > 0)
@@ -128,6 +154,172 @@ DetailPanel {
         root.wifiDevice.scannerEnabled = false;
         scanRestart.restart();
         ipProc.running = true;
+        root.refreshExtras();
+    }
+
+    function parseKeyValues(raw) {
+        const out = {};
+        const lines = String(raw || "").split("\n");
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const tab = line.indexOf("\t");
+            if (tab < 0)
+                continue;
+            out[line.substring(0, tab)] = line.substring(tab + 1).trim();
+        }
+        return out;
+    }
+
+    function refreshExtras() {
+        if (!detailsProc.running)
+            detailsProc.running = true;
+        if (!bandStatusProc.running)
+            bandStatusProc.running = true;
+        if (!dnsStatusProc.running)
+            dnsStatusProc.running = true;
+    }
+
+    function runAction(args) {
+        if (actionProc.running) {
+            root.actionError = "Another network change is still running";
+            return;
+        }
+        root.actionError = "";
+        root.bandActionError = "";
+        root.actionBusy = true;
+        actionProc.command = ["network-panel-ctl"].concat(args);
+        actionProc.running = true;
+    }
+
+    function setBand(band) {
+        if (!band || root.bandBusy || root.actionBusy)
+            return;
+        root.bandBusy = true;
+        root.bandActionError = "";
+        root.actionKind = "band";
+        root.runAction(["band", String(band)]);
+    }
+
+    function setDns(provider) {
+        if (!provider || root.actionBusy)
+            return;
+        if (provider === "Custom") {
+            root.customDnsOpen = true;
+            root.customDnsText = root.dnsServers;
+            Qt.callLater(function() {
+                customDnsInput.text = root.customDnsText;
+                customDnsInput.selectAll();
+                customDnsInput.forceActiveFocus();
+            });
+            return;
+        }
+        root.pendingDnsProvider = provider;
+        root.actionKind = "dns";
+        root.runAction(["dns", provider]);
+    }
+
+    function applyCustomDns() {
+        const servers = root.customDnsText.trim().split(/[\s,]+/).filter(s => s.length > 0);
+        if (servers.length === 0) {
+            root.actionError = "Enter at least one IPv4 DNS server";
+            return;
+        }
+        root.pendingDnsProvider = "Custom";
+        root.customDnsOpen = false;
+        root.actionKind = "dns";
+        root.runAction(["dns", "Custom"].concat(servers));
+    }
+
+    function openPortal() {
+        root.actionKind = "portal";
+        root.runAction(["open-portal"]);
+    }
+
+    function speedTest() {
+        const connection = root.connectedNetwork ? root.connectedNetwork.name
+            : root.netDetails.ssid ? String(root.netDetails.ssid) : "";
+        Ui.detail = "";
+        PluginRegistry.open("speedtest", JSON.stringify({ connection: connection }));
+    }
+
+    function linkSummary() {
+        const d = root.netDetails || {};
+        const parts = [];
+        if (d.band) {
+            let label = d.band;
+            if (d.frequency) {
+                const mhz = parseInt(String(d.frequency), 10);
+                if (!isNaN(mhz)) {
+                    const ghz = mhz / 1000;
+                    label = (ghz % 1 === 0 ? String(ghz) : ghz.toFixed(1)) + " GHz";
+                }
+            }
+            parts.push(label);
+        } else if (d.frequency) {
+            parts.push(String(d.frequency) + " MHz");
+        }
+        if (d.bitrate)
+            parts.push(String(d.bitrate));
+        if (d.speed) {
+            const mbps = parseInt(String(d.speed), 10);
+            if (!isNaN(mbps)) {
+                if (mbps >= 1000)
+                    parts.push((mbps / 1000) + " Gbit/s");
+                else
+                    parts.push(mbps + " Mbit/s");
+            }
+        }
+        return parts.join(" · ");
+    }
+
+    function connectivityLabel() {
+        if (root.hasCaptivePortal)
+            return "Captive portal — sign in required";
+        if (root.limitedConnectivity)
+            return "Limited connectivity";
+        if (root.connectivity === "none")
+            return "Offline";
+        if (root.connectivity === "full")
+            return "Internet connected";
+        return "Checking connectivity…";
+    }
+
+    component Pill: Rectangle {
+        id: pill
+        property string label: ""
+        property bool active: false
+        property color accent: Theme.base0D
+        signal clicked
+        height: 26
+        radius: 5
+        opacity: enabled ? 1 : 0.45
+        color: active ? accent : pillArea.containsMouse ? Theme.base02 : Theme.base01
+        border.width: 1
+        border.color: active ? accent : Theme.base02
+
+        Text {
+            anchors.centerIn: parent
+            text: pill.label
+            color: pill.active ? Theme.base00 : Theme.base05
+            font.family: Theme.font
+            font.pixelSize: 10
+            font.bold: pill.active
+        }
+        MouseArea {
+            id: pillArea
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: pill.enabled
+            onClicked: pill.clicked()
+        }
+    }
+
+    component SectionLabel: Text {
+        color: Theme.base04
+        font.family: Theme.font
+        font.pixelSize: 10
+        font.bold: true
+        font.letterSpacing: 1.0
     }
 
     function toggleWifi() {
@@ -206,6 +398,96 @@ DetailPanel {
         }
     }
 
+    Process {
+        id: detailsProc
+        command: ["network-panel-ctl", "details"]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                const parsed = root.parseKeyValues(text);
+                root.netDetails = parsed;
+                if (parsed.connectivity)
+                    root.connectivity = String(parsed.connectivity);
+                if (parsed.ip)
+                    root.ipAddress = String(parsed.ip);
+            }
+        }
+    }
+
+    Process {
+        id: bandStatusProc
+        command: ["network-panel-ctl", "band-status"]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                const values = root.parseKeyValues(text);
+                if (!values.band && !values.available && root.bandBusy)
+                    return;
+                root.bandCurrent = values.band || "";
+                root.bandSelected = values.selected || "auto";
+                root.bandAvailable = (values.available || "").split(/\s+/).filter(s => s.length > 0);
+            }
+        }
+    }
+
+    Process {
+        id: dnsStatusProc
+        command: ["network-panel-ctl", "dns-status"]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                const values = root.parseKeyValues(text);
+                if (values.provider)
+                    root.dnsProvider = values.provider;
+                root.dnsServers = values.servers || "";
+            }
+        }
+    }
+
+    Process {
+        id: actionProc
+        stderr: StdioCollector {
+            id: actionErr
+            waitForEnd: true
+        }
+        onExited: function(code) {
+            const kind = root.actionKind;
+            root.actionBusy = false;
+            root.bandBusy = false;
+            root.pendingDnsProvider = "";
+            root.actionKind = "";
+            if (code !== 0) {
+                const message = String(actionErr.text || "").trim();
+                if (kind === "band")
+                    root.bandActionError = message || "Could not change Wi-Fi band";
+                else if (kind === "dns")
+                    root.actionError = message || "Could not change DNS";
+                else if (kind === "portal")
+                    root.actionError = message || "Could not open captive portal";
+            }
+            refreshKick.restart();
+        }
+    }
+
+    Timer {
+        id: extrasTimer
+        interval: 2500
+        running: Ui.detail === "network"
+        repeat: true
+        onTriggered: root.refreshExtras()
+    }
+
+    Timer {
+        id: refreshKick
+        interval: 220
+        repeat: false
+        onTriggered: {
+            root.refreshExtras();
+            if (Ui.detail === "network")
+                ipProc.running = true;
+        }
+    }
+
     Connections {
         target: Ui
         function onDetailChanged() {
@@ -214,12 +496,20 @@ DetailPanel {
                 root.wifiDevice.scannerEnabled = open && Networking.wifiEnabled;
             if (open) {
                 root.errorText = "";
+                root.actionError = "";
+                root.bandActionError = "";
+                root.actionKind = "";
+                root.customDnsOpen = false;
                 scanRestart.restart();
                 ipProc.running = true;
+                root.refreshExtras();
             } else {
                 root.selectedSsid = "";
                 root.password = "";
                 root.showPassword = false;
+                root.customDnsOpen = false;
+                root.actionError = "";
+                root.bandActionError = "";
             }
         }
     }
@@ -255,6 +545,7 @@ DetailPanel {
                 root.errorText = "";
                 pendingTimeout.stop();
                 ipProc.running = true;
+                root.refreshExtras();
             }
         }
     }
@@ -262,8 +553,10 @@ DetailPanel {
     Connections {
         target: root.wifiDevice
         function onConnectedChanged() {
-            if (Ui.detail === "network")
+            if (Ui.detail === "network") {
                 ipProc.running = true;
+                root.refreshExtras();
+            }
         }
     }
 
@@ -306,6 +599,17 @@ DetailPanel {
                 color: root.connectedNetwork && Networking.wifiEnabled ? Theme.base0B : Theme.base04
                 font.family: Theme.font
                 font.pixelSize: 12
+            }
+            Text {
+                width: parent.width
+                elide: Text.ElideRight
+                visible: root.connectivity.length > 0 && root.connectivity !== "unknown"
+                text: root.connectivityLabel()
+                color: root.hasCaptivePortal ? Theme.base08
+                    : root.limitedConnectivity ? Theme.base0A
+                    : root.connectivity === "full" ? Theme.base0B : Theme.base03
+                font.family: Theme.font
+                font.pixelSize: 10
             }
         }
 
@@ -363,6 +667,91 @@ DetailPanel {
         width: parent.width
         wrapMode: Text.WordWrap
         text: root.errorText
+        color: Theme.base08
+        font.family: Theme.font
+        font.pixelSize: 11
+    }
+
+    // ---- captive portal / connectivity banner ----------------------------
+    Rectangle {
+        visible: root.hasCaptivePortal || root.limitedConnectivity
+        width: parent.width
+        height: bannerColumn.implicitHeight + 18
+        radius: 8
+        color: root.tint(root.hasCaptivePortal ? Theme.base08 : Theme.base0A, 0.12)
+        border.width: 1
+        border.color: root.tint(root.hasCaptivePortal ? Theme.base08 : Theme.base0A, 0.55)
+
+        Column {
+            id: bannerColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 9
+            spacing: 7
+
+            Row {
+                width: parent.width
+                spacing: 8
+                Text {
+                    text: root.hasCaptivePortal ? "\u{f033e}" : "\u{f071}"
+                    color: root.hasCaptivePortal ? Theme.base08 : Theme.base0A
+                    font.family: Theme.font
+                    font.pixelSize: 15
+                }
+                Column {
+                    width: parent.width - 28
+                    spacing: 1
+                    Text {
+                        text: root.hasCaptivePortal ? "Network sign-in required" : "Limited connectivity"
+                        color: root.hasCaptivePortal ? Theme.base08 : Theme.base0A
+                        font.family: Theme.font
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                    Text {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: root.hasCaptivePortal
+                            ? "A captive portal is blocking internet access. Open the sign-in page in your browser."
+                            : "NetworkManager reports limited connectivity; some services may be unreachable."
+                        color: Theme.base04
+                        font.family: Theme.font
+                        font.pixelSize: 10
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: root.hasCaptivePortal
+                width: 150
+                height: 28
+                radius: 5
+                color: portalArea.containsMouse ? Theme.base08 : root.tint(Theme.base08, 0.75)
+                Text {
+                    anchors.centerIn: parent
+                    text: "Open sign-in page"
+                    color: Theme.base00
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+                MouseArea {
+                    id: portalArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: !root.actionBusy
+                    onClicked: root.openPortal()
+                }
+            }
+        }
+    }
+
+    Text {
+        visible: root.actionError.length > 0
+        width: parent.width
+        wrapMode: Text.WordWrap
+        text: root.actionError
         color: Theme.base08
         font.family: Theme.font
         font.pixelSize: 11
@@ -429,6 +818,18 @@ DetailPanel {
             Text {
                 visible: root.ipAddress.length > 0
                 text: "IP address  " + root.ipAddress
+                color: Theme.base04
+                font.family: Theme.font
+                font.pixelSize: 11
+            }
+
+            Text {
+                visible: root.linkSummary().length > 0
+                width: parent.width
+                elide: Text.ElideRight
+                text: root.isWifiDetails
+                    ? "Link  " + root.linkSummary()
+                    : "Link  " + root.linkSummary()
                 color: Theme.base04
                 font.family: Theme.font
                 font.pixelSize: 11
@@ -515,7 +916,276 @@ DetailPanel {
                         }
                     }
                 }
+
+                Rectangle {
+                    visible: root.connectedNetwork !== null
+                    width: 74
+                    height: 26
+                    radius: 5
+                    color: speedArea.containsMouse ? Theme.base02 : Theme.base00
+                    border.width: 1
+                    border.color: root.tint(Theme.base0D, 0.55)
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Speed test"
+                        color: Theme.base0D
+                        font.family: Theme.font
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: speedArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.speedTest()
+                    }
+                }
             }
+        }
+    }
+
+    // ---- Wi-Fi band selection --------------------------------------------
+    Column {
+        visible: Networking.wifiEnabled && root.connectedNetwork !== null && root.isWifiDetails
+            && (root.canSelectBand || root.bandCurrent.length > 0)
+        width: parent.width
+        spacing: 6
+
+        Item {
+            width: parent.width
+            height: Math.max(bandTitle.implicitHeight, bandPills.implicitHeight)
+
+            SectionLabel {
+                id: bandTitle
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Wi-Fi band"
+            }
+
+            Text {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.bandSelected === "auto"
+                    ? (root.bandCurrent.length > 0 ? "Auto · current " + root.bandCurrent + " GHz" : "Auto")
+                    : "Pinned to " + root.bandSelected + " GHz"
+                color: Theme.base03
+                font.family: Theme.font
+                font.pixelSize: 10
+            }
+        }
+
+        Row {
+            id: bandPills
+            width: parent.width
+            spacing: 6
+
+            Pill {
+                label: "Auto"
+                width: 58
+                active: root.bandSelected === "auto"
+                enabled: !root.bandBusy && !root.actionBusy
+                onClicked: root.setBand("auto")
+            }
+
+            Repeater {
+                model: root.bandAvailable
+
+                Pill {
+                    required property string modelData
+                    width: 58
+                    label: modelData + " GHz"
+                    active: root.bandSelected === modelData
+                    enabled: !root.bandBusy && !root.actionBusy
+                    onClicked: root.setBand(modelData)
+                }
+            }
+        }
+
+        Text {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "Pinning writes 802-11-wireless.band on this connection's profile and reconnects, so it persists for future joins on this network. Unavailable bands are not offered; Auto lets Wi-Fi choose. NetworkManager 1.44+ supports the 6 GHz band value; NetworkManager's iwd backend ignores band pins."
+            color: Theme.base03
+            font.family: Theme.font
+            font.pixelSize: 9
+        }
+
+        Text {
+            visible: root.bandActionError.length > 0
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: root.bandActionError
+            color: Theme.base08
+            font.family: Theme.font
+            font.pixelSize: 10
+        }
+    }
+
+    // ---- DNS provider pills ----------------------------------------------
+    Column {
+        visible: root.netDetails && root.netDetails.iface !== undefined
+            && String(root.netDetails.iface).length > 0
+        width: parent.width
+        spacing: 6
+
+        Item {
+            width: parent.width
+            height: Math.max(dnsTitle.implicitHeight, dnsCurrent.implicitHeight)
+
+            SectionLabel {
+                id: dnsTitle
+                anchors.verticalCenter: parent.verticalCenter
+                text: "DNS provider"
+            }
+
+            Text {
+                id: dnsCurrent
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.effectiveDnsProvider === "DHCP" ? "Automatic (DHCP)" : root.effectiveDnsProvider
+                color: Theme.base03
+                font.family: Theme.font
+                font.pixelSize: 10
+            }
+        }
+
+        Row {
+            id: dnsPills
+            width: parent.width
+            spacing: 6
+
+            Repeater {
+                model: ["DHCP", "Cloudflare", "Google", "Quad9", "Custom"]
+
+                Pill {
+                    required property string modelData
+                    width: (dnsPills.width - 24) / 5
+                    label: modelData === "DHCP" ? "DHCP" : modelData
+                    active: root.effectiveDnsProvider === modelData
+                    enabled: !root.actionBusy
+                    onClicked: root.setDns(modelData)
+                }
+            }
+        }
+
+        Text {
+            visible: root.effectiveDnsProvider === "Custom" && root.dnsServers.length > 0 && !root.customDnsOpen
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "Servers: " + root.dnsServers
+            color: Theme.base04
+            font.family: Theme.font
+            font.pixelSize: 10
+        }
+
+        Rectangle {
+            visible: root.customDnsOpen
+            width: parent.width
+            height: customDnsColumn.implicitHeight + 16
+            radius: 6
+            color: Theme.base01
+            border.width: 1
+            border.color: root.tint(Theme.base0D, 0.45)
+
+            Column {
+                id: customDnsColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 8
+                spacing: 7
+
+                Rectangle {
+                    width: parent.width
+                    height: 32
+                    radius: 5
+                    color: Theme.base00
+                    border.width: 1
+                    border.color: customDnsInput.activeFocus ? Theme.base0D : Theme.base02
+
+                    TextInput {
+                        id: customDnsInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.base05
+                        selectionColor: root.tint(Theme.base0D, 0.35)
+                        selectedTextColor: Theme.base05
+                        font.family: Theme.font
+                        font.pixelSize: 12
+                        onTextChanged: root.customDnsText = text
+                        onAccepted: root.applyCustomDns()
+                        Keys.onEscapePressed: function(event) {
+                            root.customDnsOpen = false;
+                            event.accepted = true;
+                        }
+                    }
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: customDnsInput.text.length === 0
+                        text: "Custom DNS IPv4, e.g. 192.168.1.1 1.1.1.1"
+                        color: Theme.base03
+                        font.family: Theme.font
+                        font.pixelSize: 11
+                    }
+                }
+
+                Row {
+                    spacing: 8
+                    Rectangle {
+                        width: 70
+                        height: 26
+                        radius: 5
+                        color: applyDnsArea.containsMouse ? Theme.base0D : Theme.base02
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Apply"
+                            color: Theme.base00
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        MouseArea {
+                            id: applyDnsArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.applyCustomDns()
+                        }
+                    }
+                    Rectangle {
+                        width: 70
+                        height: 26
+                        radius: 5
+                        color: cancelDnsArea.containsMouse ? Theme.base02 : Theme.base01
+                        border.width: 1
+                        border.color: Theme.base02
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Cancel"
+                            color: Theme.base04
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                        }
+                        MouseArea {
+                            id: cancelDnsArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.customDnsOpen = false
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "Set on this connection's profile with nmcli (no root). DHCP clears the override back to automatic. The system's global Cloudflare DNS is configured as a backup, so DHCP DNS applies when the connection supplies one, and the global resolver is used when it supplies none."
+            color: Theme.base03
+            font.family: Theme.font
+            font.pixelSize: 9
         }
     }
 

@@ -10,6 +10,10 @@ let
   reminder = pkgs.callPackage ../../pkgs/reminder.nix { };
   wifiQr = pkgs.callPackage ../../pkgs/wifi-qr.nix { };
   clipboardCtl = pkgs.callPackage ../../pkgs/clipboard-ctl.nix { };
+  networkPanelCtl = pkgs.callPackage ../../pkgs/network-panel-ctl.nix { };
+  monitorCtl = pkgs.callPackage ../../pkgs/monitor-ctl.nix { };
+  speedtestStream = pkgs.callPackage ../../pkgs/speedtest-stream.nix { };
+  remoteSessionStatus = pkgs.callPackage ../../pkgs/remote-session-status.nix { };
 in
 lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   # Clipboard history (SUPER+SHIFT+V opens the clipboard overlay).
@@ -132,6 +136,10 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     reminder
     wifiQr
     clipboardCtl
+    networkPanelCtl
+    monitorCtl
+    speedtestStream
+    remoteSessionStatus
     satty
     grim
     slurp

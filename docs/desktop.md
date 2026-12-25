@@ -15,7 +15,9 @@ The bar is organized into **left**, **centre**, and **right** sections. Hold **`
 | System tray chevron | Toggle collapsible drawer | **Manage tray** (pin beside chevron / hide) | — |
 | Tray icons | App default action | Themed DBusMenu popup | Middle: secondary activate |
 | Volume | Rich Audio popup (output/input pickers, mic, per-app sliders) | Mute | Scroll: output volume |
-| Network | Rich Wi-Fi menu (signal, IP, connect/forget, password form) | `nmtui` | — |
+| Network | Rich Wi-Fi menu (signal, IP, link speed/band, captive portal, band pinning, DNS pills, connect/forget/share/speed test, password form) | `nmtui` | — |
+| Weather | Forecast panel (hourly/daily, search location, unit toggle) | Notification with current conditions | Refresh |
+| Status indicators | Active-only icons (DND, night light, keep awake, reminders, recording with mic glow, remote session); hover reveals inactive toggles; click acts on the icon | — | — |
 | Bluetooth | Bluetooth devices menu | `bluetui` | — |
 | AirPods (Pods) | Battery, listening modes, adaptive slider, CA, One-Bud ANC, ear detection | Cycle listening mode | Shown only while connected or broadcasting |
 | Tailscale | Status, peers, exit nodes, copy IP/DNS | Toggle up / down | — |
@@ -89,6 +91,11 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 - Installed from the official `superultrainc/superwhisper-linux-releases` flake and Home Manager module (`superwhisper.service`).
 - **`Alt+Space`** toggles dictation (`superwhisper record`).
 - Configure Cloud vs Offline models with `superwhisper settings`.
+
+## Display & Speed Test
+
+- **`SUPER+Shift+M`** opens the per-display panel: brightness (internal backlight or external DDC/CI when available), scale presets, resolution/refresh rate, rotation, mirror/extend and drag/button positioning. Changes apply with `hyprctl` and persist by EDID identity in `~/.local/state/dotfiles/monitors/settings`, which Hyprland reapplies on config reload and hotplug. The Quick Settings brightness slider is unchanged.
+- **`SUPER+Alt+S`** or **Speed test** in the Wi-Fi menu opens the speed-test overlay (LibreSpeed via `speedtest-stream`). Dismissing it stops the transfers.
 
 ## Hyprspace Overview & Touchpad Gestures
 

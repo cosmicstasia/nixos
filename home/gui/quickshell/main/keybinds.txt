@@ -11,6 +11,8 @@ Apps and shell
   SUPER+Slash                This cheat sheet
   SUPER+Ctrl+T               Theme picker
   SUPER+C                    Quick settings
+  SUPER+Shift+M              Display & monitor panel
+  SUPER+Alt+S                Network speed test
   SUPER+N                    Notification centre
   SUPER+Shift+N              Do not disturb
   SUPER + drag               Move bar icons (left / centre / right)

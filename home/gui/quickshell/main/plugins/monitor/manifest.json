@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "monitor",
+  "name": "Display",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Per-display brightness, scale, resolution, refresh rate, rotation, mirroring and positioning",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": false,
+  "entryPoint": "MonitorPanel.qml"
+}

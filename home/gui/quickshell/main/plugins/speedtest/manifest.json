@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "speedtest",
+  "name": "Speed test",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Internet speed test overlay with download and upload dials",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": false,
+  "entryPoint": "SpeedTest.qml"
+}

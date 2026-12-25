@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "weather",
+  "name": "Weather",
+  "version": "1.0.0",
+  "author": "nixos-config",
+  "description": "Compact weather bar widget and forecast panel using Open-Meteo",
+  "kinds": [
+    "panel",
+    "bar-widget"
+  ],
+  "keepLoaded": false,
+  "entryPoints": {
+    "panel": "WeatherPanel.qml",
+    "barWidget": "WeatherBar.qml"
+  },
+  "barWidget": {
+    "displayName": "Weather",
+    "defaultSection": "right",
+    "defaultVisible": true
+  }
+}
