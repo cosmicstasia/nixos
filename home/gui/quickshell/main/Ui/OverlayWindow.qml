@@ -11,12 +11,17 @@ PanelWindow {
     property bool shown: false
     property string title: ""
     property int cardWidth: 520
+    property real appear: 0
     property alias cardContent: card.content
     default property alias content: card.content
     signal dismissed()
 
+    function tint(color, alpha) {
+        return Qt.rgba(color.r, color.g, color.b, alpha);
+    }
+
     visible: root.shown
-    color: root.shown ? Qt.rgba(Theme.base00.r, Theme.base00.g, Theme.base00.b, 0.55) : "transparent"
+    color: "transparent"
     anchors {
         top: true
         bottom: true
@@ -29,13 +34,30 @@ PanelWindow {
     WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     onVisibleChanged: {
-        if (visible)
+        if (visible) {
+            root.appear = 1;
             card.forceActiveFocus();
+        } else {
+            root.appear = 0;
+        }
     }
 
-    MouseArea {
+    Behavior on appear {
+        NumberAnimation {
+            duration: 140
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Rectangle {
         anchors.fill: parent
-        onClicked: root.dismissed()
+        color: root.tint(Theme.base00, 0.62)
+        opacity: root.appear
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.dismissed()
+        }
     }
 
     PopupCard {
@@ -45,6 +67,15 @@ PanelWindow {
         height: Math.min(implicitHeight, Math.max(120, root.height - 40))
         title: root.title
         focus: true
+        opacity: root.appear
+        scale: 0.97 + 0.03 * root.appear
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: 140
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Keys.onEscapePressed: event => {
             root.dismissed();

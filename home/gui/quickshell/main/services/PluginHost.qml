@@ -249,7 +249,7 @@ Item {
             }
             onStatusChanged: {
                 if (status === Loader.Error) {
-                    console.warn("PluginHost: panel plugin " + pluginId + " failed to load: " + errorString());
+                    console.warn("PluginHost: panel plugin " + pluginId + " failed to load");
                     root.markClosed(pluginId);
                 }
             }
@@ -282,7 +282,7 @@ Item {
             }
             onStatusChanged: {
                 if (status === Loader.Error)
-                    console.warn("PluginHost: service plugin " + pluginId + " failed to load: " + errorString());
+                    console.warn("PluginHost: service plugin " + pluginId + " failed to load");
             }
             Component.onDestruction: {
                 if (item)

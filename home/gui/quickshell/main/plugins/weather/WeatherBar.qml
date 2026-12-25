@@ -250,15 +250,19 @@ BarWidget {
     Rectangle {
         id: chip
         anchors.fill: parent
-        radius: 4
+        radius: 6
         color: root.hovered ? Theme.base01 : "transparent"
-        implicitWidth: chipRow.implicitWidth + 12
+        implicitWidth: chipRow.implicitWidth + 14
         implicitHeight: 22
+
+        Behavior on color {
+            ColorAnimation { duration: 120 }
+        }
 
         Row {
             id: chipRow
             anchors.centerIn: parent
-            spacing: 4
+            spacing: 5
 
             Text {
                 text: root.forecast !== null

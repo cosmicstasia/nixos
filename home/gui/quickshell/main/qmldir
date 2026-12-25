@@ -1,0 +1,39 @@
+AudioMenu 1.0 AudioMenu.qml
+Bar 1.0 Bar.qml
+singleton BarState 1.0 BarState.qml
+BatteryMenu 1.0 BatteryMenu.qml
+BatteryWatch 1.0 BatteryWatch.qml
+BluetoothMenu 1.0 BluetoothMenu.qml
+Calendar 1.0 Calendar.qml
+singleton CalendarState 1.0 CalendarState.qml
+Cheatsheet 1.0 Cheatsheet.qml
+DetailPanel 1.0 DetailPanel.qml
+Launcher 1.0 Launcher.qml
+MediaMenu 1.0 MediaMenu.qml
+NetworkMenu 1.0 NetworkMenu.qml
+NixosMenu 1.0 NixosMenu.qml
+NotifDeedButton 1.0 NotifDeedButton.qml
+singleton NotifState 1.0 NotifState.qml
+singleton NotifStyle 1.0 NotifStyle.qml
+NotifToast 1.0 NotifToast.qml
+NotificationCenter 1.0 NotificationCenter.qml
+Notifications 1.0 Notifications.qml
+Osd 1.0 Osd.qml
+PodsIcon 1.0 PodsIcon.qml
+PodsMenu 1.0 PodsMenu.qml
+singleton PodsState 1.0 PodsState.qml
+PolkitDialog 1.0 PolkitDialog.qml
+PowerMenu 1.0 PowerMenu.qml
+QuickSettings 1.0 QuickSettings.qml
+ScreenTimeMenu 1.0 ScreenTimeMenu.qml
+singleton ScreenTimeState 1.0 ScreenTimeState.qml
+singleton ShellConfig 1.0 ShellConfig.qml
+TailscaleIcon 1.0 TailscaleIcon.qml
+TailscaleMenu 1.0 TailscaleMenu.qml
+singleton TailscaleState 1.0 TailscaleState.qml
+singleton Theme 1.0 Theme.qml
+TrayManageMenu 1.0 TrayManageMenu.qml
+TrayMenu 1.0 TrayMenu.qml
+singleton Ui 1.0 Ui.qml
+WallClock 1.0 WallClock.qml
+Welcome 1.0 Welcome.qml

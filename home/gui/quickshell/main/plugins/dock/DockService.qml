@@ -1,7 +1,6 @@
-// Optional dock and app grid service. Persists enabled state and pinned apps
-// in ~/.local/state/dotfiles/dock.json; discovers apps through Quickshell's
-// DesktopEntries and running windows through Hyprland toplevels. The dock sits
-// at the bottom with its own exclusive zone, clear of the top bar.
+// Dock and app grid service. Persists enabled state and pinned apps in
+// ~/.local/state/dotfiles/dock.json; discovers apps through Quickshell's
+// DesktopEntries and running windows through Hyprland toplevels.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -37,7 +36,7 @@ Item {
     }
 
     function entryForId(id) {
-        const key = normalizeId(id);
+        const key = root.normalizeId(id);
         if (!key) return null;
         return DesktopEntries.byId(key)
             || DesktopEntries.byId(key + ".desktop")
@@ -49,8 +48,7 @@ Item {
         if (!id) return null;
         const direct = entryForId(id);
         if (direct) return direct;
-        const heuristic = DesktopEntries.heuristicLookup(id);
-        return heuristic || null;
+        return DesktopEntries.heuristicLookup(id) || null;
     }
 
     function loadState(raw) {
@@ -63,7 +61,7 @@ Item {
                 if (Array.isArray(data.pinned)) {
                     const seen = {};
                     for (let i = 0; i < data.pinned.length; i++) {
-                        const id = normalizeId(data.pinned[i]);
+                        const id = root.normalizeId(data.pinned[i]);
                         if (id && !seen[id]) {
                             seen[id] = true;
                             pinned.push(id);
@@ -159,6 +157,23 @@ Item {
         return root.setPinned(id, false);
     }
 
+    // Move a pinned app to a final index in the pinned list (drag reorder).
+    function reorderPin(id, targetIndex) {
+        const key = root.normalizeId(id);
+        const from = root.pinned.indexOf(key);
+        if (from === -1)
+            return "not pinned";
+        const next = root.pinned.slice();
+        next.splice(from, 1);
+        const target = Math.max(0, Math.min(next.length, Number(targetIndex) || 0));
+        next.splice(target, 0, key);
+        if (next.join("\u0000") === root.pinned.join("\u0000"))
+            return "unchanged";
+        root.pinned = next;
+        root.saveState();
+        return "moved";
+    }
+
     function entryId(entry) {
         return entry ? root.normalizeId(entry.id) : "";
     }
@@ -167,11 +182,17 @@ Item {
         const entry = item && item.entry ? item.entry : null;
         if (entry && entry.icon) {
             const icon = Quickshell.iconPath(entry.icon, true);
-            if (icon.length > 0) return icon;
+            if (icon.length > 0)
+                return icon;
         }
         const key = item && item.key ? String(item.key) : "";
         const themed = key ? Quickshell.iconPath(key, true) : "";
-        if (themed.length > 0) return themed;
+        if (themed.length > 0)
+            return themed;
+        const name = item && item.name ? String(item.name).toLowerCase() : "";
+        const byName = name ? Quickshell.iconPath(name, true) : "";
+        if (byName.length > 0)
+            return byName;
         return Quickshell.iconPath("application-x-executable", true);
     }
 
@@ -194,15 +215,19 @@ Item {
             address = "0x" + address;
         if (!/^0x[0-9a-f]+$/i.test(address))
             return;
-        const workspaceId = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1;
-        if (win.minimized && workspaceId >= 1) {
-            Hyprland.dispatch('hl.dsp.window.move({ workspace = "' + workspaceId
-                + '", window = "address:' + address + '" })');
+        try {
+            const workspaceId = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1;
+            if (win.minimized && workspaceId >= 1) {
+                Hyprland.dispatch('hl.dsp.window.move({ workspace = "' + workspaceId
+                    + '", window = "address:' + address + '" })');
+            }
+            if (Hyprland.usingLua)
+                Hyprland.dispatch('hl.dsp.focus({ window = hl.get_window("address:' + address + '") })');
+            else
+                Hyprland.dispatch("focuswindow address:" + address);
+        } catch (e) {
+            console.warn("DockService: focusWindow failed: " + e);
         }
-        if (Hyprland.usingLua)
-            Hyprland.dispatch('hl.dsp.focus({ window = hl.get_window("address:' + address + '") })');
-        else
-            Hyprland.dispatch("focuswindow address:" + address);
     }
 
     function activateItem(item) {
@@ -222,26 +247,63 @@ Item {
             }
             return rank(a) - rank(b);
         });
-        let pick = ranked[0];
+        let activeIndex = -1;
         for (let i = 0; i < ranked.length; i++) {
             if (ranked[i].activated) {
-                pick = ranked[(i + 1) % ranked.length];
+                activeIndex = i;
                 break;
             }
         }
+        const pick = activeIndex >= 0
+            ? ranked[(activeIndex + 1) % ranked.length]
+            : ranked[0];
         root.focusWindow(pick);
+    }
+
+    function cycleItem(item, delta) {
+        if (!item)
+            return;
+        const windows = item.windows || [];
+        if (windows.length === 0) {
+            if (item.entry)
+                root.launchEntry(item.entry);
+            return;
+        }
+        if (windows.length === 1) {
+            root.focusWindow(windows[0]);
+            return;
+        }
+        let activeIndex = -1;
+        for (let i = 0; i < windows.length; i++) {
+            if (windows[i].activated) {
+                activeIndex = i;
+                break;
+            }
+        }
+        let next;
+        if (activeIndex < 0)
+            next = delta >= 0 ? 0 : windows.length - 1;
+        else
+            next = (activeIndex + delta + windows.length) % windows.length;
+        root.focusWindow(windows[next]);
     }
 
     // Pinned apps first in pin order, then running apps in first-seen order.
     readonly property var items: {
-        const rev = root.pinned.length;
+        const inputPinned = root.pinned;
         const out = [];
         const byKey = {};
-        for (let i = 0; i < root.pinned.length; i++) {
-            const key = root.pinned[i];
+        for (let i = 0; i < inputPinned.length; i++) {
+            const key = inputPinned[i];
             const entry = root.entryForId(key);
-            if (!entry) continue;
-            const item = { key: key, pinned: true, entry: entry, windows: [] };
+            if (!entry)
+                continue;
+            const item = {
+                key: key,
+                pinned: true,
+                entry: entry,
+                windows: []
+            };
             byKey[key] = item;
             out.push(item);
         }
@@ -249,17 +311,25 @@ Item {
         for (let t = 0; t < toplevels.length; t++) {
             const toplevel = toplevels[t];
             const wayland = toplevel.wayland;
-            if (!wayland || !wayland.appId) continue;
+            if (!wayland || !wayland.appId)
+                continue;
             const ipc = toplevel.lastIpcObject || {};
             if (ipc.parent && !(toplevel.workspace && toplevel.workspace.name === "special:minimized"))
                 continue;
             const entry = root.entryForAppId(wayland.appId);
-            if (entry && entry.noDisplay) continue;
+            if (entry && entry.noDisplay)
+                continue;
             const key = entry ? root.entryId(entry) : root.normalizeId(wayland.appId);
-            if (!key) continue;
+            if (!key)
+                continue;
             let item = byKey[key];
             if (!item) {
-                item = { key: key, pinned: root.pinned.indexOf(key) !== -1, entry: entry, windows: [] };
+                item = {
+                    key: key,
+                    pinned: root.isPinned(key),
+                    entry: entry,
+                    windows: []
+                };
                 byKey[key] = item;
                 out.push(item);
             }
@@ -268,11 +338,47 @@ Item {
                 address: String((ipc && ipc.address) || toplevel.address || ""),
                 title: String((ipc && ipc.title) || ""),
                 workspaceId: workspace ? workspace.id : -1,
+                workspaceName: workspace ? String(workspace.name || "") : "",
                 minimized: !!workspace && workspace.name === "special:minimized",
                 activated: toplevel.activated === true || (ipc && ipc.activated === true)
             });
         }
+        for (let i = 0; i < out.length; i++) {
+            const item = out[i];
+            let active = false;
+            for (let w = 0; w < item.windows.length; w++) {
+                if (item.windows[w].activated) {
+                    active = true;
+                    break;
+                }
+            }
+            const entry = item.entry;
+            item.running = item.windows.length > 0;
+            item.active = active;
+            item.windowCount = item.windows.length;
+            item.firstUnpinned = i > 0 && out[i - 1].pinned && !item.pinned;
+            item.name = entry && entry.name ? String(entry.name)
+                : (item.windows.length > 0 && item.windows[0].title
+                    ? String(item.windows[0].title)
+                    : item.key);
+            item.comment = entry && entry.comment ? String(entry.comment) : "";
+        }
         return out;
+    }
+
+    function itemForId(id) {
+        const key = root.normalizeId(id);
+        const list = root.items;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].key === key)
+                return list[i];
+        }
+        return null;
+    }
+
+    function isRunning(id) {
+        const item = root.itemForId(id);
+        return item ? item.running === true : false;
     }
 
     Component.onCompleted: {

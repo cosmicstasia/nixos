@@ -88,6 +88,9 @@ Panel {
 wraps it in a full-screen, click-through scrim with Escape dismissal.
 `Ui/BarWidget.qml` is the base item for manifest bar widgets (injected `bar`,
 `settings`, `pluginId`, `pluginHost`; `openPanel()`/`closePanel()` helpers).
+Plugin files get the shell-root singletons (`Theme`, `Ui`, `NotifState`, ...) via
+`import "../.."`; root QML files are declared in `home/gui/quickshell/main/qmldir`,
+so list any new root singleton/component there.
 
 ## IPC
 

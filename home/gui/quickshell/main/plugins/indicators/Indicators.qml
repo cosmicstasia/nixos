@@ -484,11 +484,11 @@ BarWidget {
         Rectangle {
             id: tooltipCard
             color: Theme.base00
-            radius: 6
+            radius: 10
             border.width: 1
-            border.color: Theme.base0D
-            implicitWidth: tooltipLabel.implicitWidth + 22
-            implicitHeight: tooltipLabel.implicitHeight + 14
+            border.color: root.tint(Theme.base0D, 0.4)
+            implicitWidth: tooltipLabel.implicitWidth + 24
+            implicitHeight: tooltipLabel.implicitHeight + 16
 
             Text {
                 id: tooltipLabel

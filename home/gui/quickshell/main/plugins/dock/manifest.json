@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "dock",
   "name": "Dock & app grid",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "nixos-config",
-  "description": "Optional toggleable bottom dock and full-screen app grid, persisted in ~/.local/state/dotfiles/dock.json",
+  "description": "Bottom dock with hover cards, drag-reordered pins, right-click actions and a themed app grid, persisted in ~/.local/state/dotfiles/dock.json",
   "kinds": [
     "service"
   ],

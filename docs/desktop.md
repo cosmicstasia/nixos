@@ -87,11 +87,14 @@ The **agents** panel collects Claude Code, Codex, OpenCode and OpenRouter usage 
 
 ## Dock & App Grid (`SUPER+Alt+D`, `SUPER+Alt+Shift+D`)
 
-The optional **dock** plugin adds a bottom dock (with its own exclusive zone, clear of the top bar) and a full-screen **app grid** without changing the existing launcher (**`SUPER+Space`**).
+The optional **dock** plugin adds a themed glass bottom dock (with its own exclusive zone, clear of the top bar) and a full-screen **app grid** without changing the existing launcher (**`SUPER+Space`**).
 
-- **`SUPER+Alt+D`** toggles the app grid: type to filter, arrow keys to move, **Enter** to launch through the same `DesktopEntries` execute path used by the launcher, **Esc**/scrim click to close, and **right-click** an app to pin/unpin it to the dock.
-- **`SUPER+Alt+Shift+D`** (or the **Toggle Dock** launcher command / IPC) shows or hides the dock. Click a running app to focus its window (or launch it when not running), middle-click launches a new instance, right-click pins/unpins.
-- Enabled state and pinned app ids persist in `~/.local/state/dotfiles/dock.json`.
+- The dock shows the app-grid button, pinned apps, then running apps. Icons lift on hover with a card naming the app, active/running state, and up to three window titles with workspaces. Running/active indicators sit under each icon; multiple windows widen the indicator.
+- **Left-click** a running app to focus it (re-clicking cycles multiple windows; a minimized window is restored), or launch it when not running. **Middle-click** launches a new instance. **Scroll** over an icon cycles its windows. **Right-click** opens a menu to pin/unpin or open a new window.
+- **Drag pinned icons** horizontally to reorder them; the new order is saved. Pinned and running apps stay grouped with a divider, and an insertion marker shows the drop position while dragging.
+- **`SUPER+Alt+D`** toggles the app grid: type to filter, arrow keys wrap spatially with **Home/End/PgUp/PgDn**, **Enter** focuses a running app or launches a stopped one, **Esc** clears the search/closes, and **right-click** pins/unpins with footer feedback. The grid shows large themed icons, pinned stars, running dots, and an app count.
+- **`SUPER+Alt+Shift+D`** (or the **Toggle Dock** launcher command / IPC) shows or hides the dock.
+- Enabled state and pinned order persist in `~/.local/state/dotfiles/dock.json`.
 - IPC: `qs -c main ipc call plugins toggle dock` (app grid), `qs -c main ipc call plugins callArg dock toggleEnabled` (dock), `qs -c main ipc call plugins callArg dock togglePin <desktop-id>`.
 
 ## Bar Clock Resync After Wake & Shell Restart Cover

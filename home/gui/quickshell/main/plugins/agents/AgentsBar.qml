@@ -65,15 +65,19 @@ BarWidget {
     Rectangle {
         id: chip
         anchors.fill: parent
-        radius: 4
+        radius: 6
         color: root.hovered ? Theme.base01 : "transparent"
-        implicitWidth: chipRow.implicitWidth + 12
+        implicitWidth: chipRow.implicitWidth + 14
         implicitHeight: 22
+
+        Behavior on color {
+            ColorAnimation { duration: 120 }
+        }
 
         Row {
             id: chipRow
             anchors.centerIn: parent
-            spacing: 4
+            spacing: 5
 
             Text {
                 text: "\u{f06a9}"
@@ -86,7 +90,7 @@ BarWidget {
                 text: root.summary
                 color: Theme.base05
                 font.family: Theme.font
-                font.pixelSize: 11
+                font.pixelSize: 12
                 verticalAlignment: Text.AlignVCenter
             }
         }
