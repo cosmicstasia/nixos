@@ -330,6 +330,12 @@ in
           match = { title = "^WebcamOverlay$" },
           ["hyprbars:no_bar"] = true,
         })
+
+        hl.window_rule({
+          name = "no-hyprbars-on-omasnap",
+          match = { class = "^omasnap$" },
+          ["hyprbars:no_bar"] = true,
+        })
       end
 
       -- Shrink and center windows whenever they switch to floating (SUPER+T,
