@@ -82,6 +82,7 @@ Panel {
             spacing: 12
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: root.step === "minutes"
@@ -104,6 +105,7 @@ Panel {
 
                 TextInput {
                     id: minutesInput
+                    clip: true
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
@@ -149,6 +151,7 @@ Panel {
 
                 TextInput {
                     id: messageInput
+                    clip: true
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
@@ -181,6 +184,7 @@ Panel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.errorText.length > 0
                 width: parent.width
                 wrapMode: Text.WordWrap
@@ -265,6 +269,7 @@ Panel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 text: root.step === "minutes"
                     ? "Enter to continue · Esc to cancel"

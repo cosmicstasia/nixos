@@ -22,6 +22,11 @@ DetailPanel {
     property bool _pathResolved: false
     property string metric: "charge" // "charge" | "rate"
     property int timespan: 86400     // 21600 (6h) | 86400 (24h) | 604800 (7d)
+    property real health: -1
+    property string batteryModel: ""
+    // The Dell's firmware silently raises anything lower.
+    property int minStart: 0
+    property int minEnd: 50
     property var historyPoints: []   // sorted ascending: [{ t, v, s }]
     property bool historyLoading: false
     property string historyError: ""
@@ -163,7 +168,10 @@ DetailPanel {
             "c=$(busctl --system get-property org.freedesktop.UPower \"$p\" org.freedesktop.UPower.Device ChargeCycles 2>/dev/null | awk '{print $2}'); " +
             "v=$(busctl --system get-property org.freedesktop.UPower \"$p\" org.freedesktop.UPower.Device Voltage 2>/dev/null | awk '{print $2}'); " +
             "r=$(busctl --system get-property org.freedesktop.UPower \"$p\" org.freedesktop.UPower.Device EnergyRate 2>/dev/null | awk '{print $2}'); " +
-            "printf '%s %s %s\\n' \"${c:--1}\" \"${v:--1}\" \"${r:--1}\"",
+            // DisplayDevice, which the rest of the panel uses, has neither.
+            "h=$(busctl --system get-property org.freedesktop.UPower \"$p\" org.freedesktop.UPower.Device Capacity 2>/dev/null | awk '{print $2}'); " +
+            "m=$(busctl --system -j get-property org.freedesktop.UPower \"$p\" org.freedesktop.UPower.Device Model 2>/dev/null | sed -n 's/.*\"data\":\"\\([^\"]*\\)\".*/\\1/p'); " +
+            "printf '%s %s %s %s %s\\n' \"${c:--1}\" \"${v:--1}\" \"${r:--1}\" \"${h:--1}\" \"$m\"",
             "_", root.batteryPath
         ];
         detailsProc.running = false;
@@ -171,26 +179,26 @@ DetailPanel {
     }
 
     function selectPreset(start, end) {
-        root.pendingEnd = Math.max(50, Math.min(100, end));
+        root.pendingEnd = Math.max(root.minEnd, Math.min(100, end));
         root.pendingStart = root.thresholdHasStart
-            ? Math.max(0, Math.min(root.pendingEnd - 5, start))
+            ? Math.max(root.minStart, Math.min(root.pendingEnd - 5, start))
             : 0;
         root.thresholdMsg = "";
         root.thresholdIsError = false;
     }
 
     function adjustStart(delta) {
-        const next = Math.max(0, Math.min(root.pendingEnd - 5, root.pendingStart + delta));
+        const next = Math.max(root.minStart, Math.min(root.pendingEnd - 5, root.pendingStart + delta));
         root.pendingStart = next;
         root.thresholdMsg = "";
         root.thresholdIsError = false;
     }
 
     function adjustEnd(delta) {
-        const next = Math.max(50, Math.min(100, root.pendingEnd + delta));
+        const next = Math.max(root.minEnd, Math.min(100, root.pendingEnd + delta));
         root.pendingEnd = next;
         if (root.thresholdHasStart && root.pendingStart > next - 5)
-            root.pendingStart = Math.max(0, next - 5);
+            root.pendingStart = Math.max(root.minStart, next - 5);
         root.thresholdMsg = "";
         root.thresholdIsError = false;
     }
@@ -266,7 +274,8 @@ DetailPanel {
                         const t = Number(row[0]);
                         const v = Number(row[1]);
                         const s = Number(row[2]);
-                        if (isFinite(t) && t > 0 && isFinite(v))
+                        // UPower marks gaps with an empty "unknown" point.
+                        if (isFinite(t) && t > 0 && isFinite(v) && !(s === 0 && v === 0))
                             pts.push({ t: t, v: v, s: s });
                     }
                     pts.sort((a, b) => a.t - b.t);
@@ -301,6 +310,9 @@ DetailPanel {
                     root.chargeCycles = isNaN(c) ? -1 : c;
                     root.voltage = isNaN(v) ? -1 : v;
                     root.energyRate = isNaN(r) ? -1 : r;
+                    const h = parseFloat(parts[3]);
+                    root.health = isNaN(h) ? -1 : h;
+                    root.batteryModel = parts.slice(4).join(" ");
                 }
             }
         }
@@ -310,14 +322,15 @@ DetailPanel {
         id: thresholdProc
         command: [
             "sh", "-c",
+            "case \"$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)\" in Dell*) ms=50; me=55;; *) ms=0; me=50;; esac; " +
             "for b in /sys/class/power_supply/BAT*; do " +
             "  if [ -r \"$b/charge_control_end_threshold\" ]; then " +
             "    e=$(cat \"$b/charge_control_end_threshold\" 2>/dev/null || echo 100); " +
             "    if [ -r \"$b/charge_control_start_threshold\" ]; then " +
             "      s=$(cat \"$b/charge_control_start_threshold\" 2>/dev/null || echo 0); " +
-            "      printf '{\"supported\":true,\"hasStart\":true,\"start\":%s,\"end\":%s}\\n' \"$s\" \"$e\"; " +
+            "      printf '{\"supported\":true,\"hasStart\":true,\"start\":%s,\"end\":%s,\"minStart\":%s,\"minEnd\":%s}\\n' \"$s\" \"$e\" $ms $me; " +
             "    else " +
-            "      printf '{\"supported\":true,\"hasStart\":false,\"start\":0,\"end\":%s}\\n' \"$e\"; " +
+            "      printf '{\"supported\":true,\"hasStart\":false,\"start\":0,\"end\":%s,\"minStart\":0,\"minEnd\":%s}\\n' \"$e\" $me; " +
             "    fi; " +
             "    exit 0; " +
             "  fi; " +
@@ -333,6 +346,8 @@ DetailPanel {
                     root.thresholdHasStart = d.hasStart === true;
                     root.thresholdStart = Number(d.start) || 0;
                     root.thresholdEnd = Number(d.end) || 100;
+                    root.minStart = Number(d.minStart) || 0;
+                    root.minEnd = Number(d.minEnd) || 50;
                     root.pendingStart = root.thresholdStart;
                     root.pendingEnd = root.thresholdEnd;
                 } catch (e) {
@@ -367,7 +382,10 @@ DetailPanel {
                 else if (err.length > 0)
                     root.thresholdMsg = err.split(/\r?\n/)[0].slice(0, 72);
                 else
-                    root.thresholdMsg = "Could not apply threshold (run `update` first)";
+                    root.thresholdMsg = "Could not apply the threshold";
+                // The firmware may have taken part of the change.
+                thresholdProc.running = false;
+                thresholdProc.running = true;
             }
         }
     }
@@ -405,6 +423,7 @@ DetailPanel {
         color: seg.active ? Theme.base0D : (segMouse.containsMouse ? Theme.base02 : "transparent")
 
         Text {
+            textFormat: Text.PlainText
             id: segText
             anchors.centerIn: parent
             text: seg.label
@@ -436,6 +455,7 @@ DetailPanel {
         opacity: stp.enabledBtn ? 1 : 0.4
 
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: stp.glyph
             color: Theme.base05
@@ -479,6 +499,7 @@ DetailPanel {
             border.color: Theme.base02
 
             Text {
+                textFormat: Text.PlainText
                 id: capBadge
                 anchors.centerIn: parent
                 text: "Limit " + (root.thresholdHasStart
@@ -510,6 +531,7 @@ DetailPanel {
             height: 46
 
             Text {
+                textFormat: Text.PlainText
                 id: heroIcon
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
@@ -527,6 +549,7 @@ DetailPanel {
                 spacing: 1
 
                 Text {
+                    textFormat: Text.PlainText
                     text: Math.round(root.frac * 100) + "%"
                     color: Theme.base05
                     font.family: Theme.font
@@ -534,6 +557,7 @@ DetailPanel {
                     font.bold: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: root.stateText()
                     color: root.charging ? Theme.base0B : Theme.base04
                     font.family: Theme.font
@@ -551,6 +575,7 @@ DetailPanel {
                     : ""
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: parent.est.length > 0
                     anchors.right: parent.right
                     text: parent.est
@@ -560,6 +585,7 @@ DetailPanel {
                     font.bold: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: parent.est.length > 0
                     anchors.right: parent.right
                     text: root.charging ? "until full" : "remaining"
@@ -568,6 +594,7 @@ DetailPanel {
                     font.pixelSize: 10
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: parent.est.length === 0 && root.energyRate > 0.05
                     anchors.right: parent.right
                     text: root.energyRate.toFixed(1) + " W"
@@ -683,6 +710,7 @@ DetailPanel {
                 height: 14
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.left: parent.left
                     text: {
                         if (root.hoverIndex >= 0 && root.hoverIndex < root.historyPoints.length) {
@@ -909,6 +937,7 @@ DetailPanel {
                 height: 12
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.left: parent.left
                     anchors.leftMargin: 4
                     text: root.historyPoints.length >= 2 ? root.fmtAxisTime(root.historyPoints[0].t) : ""
@@ -917,6 +946,7 @@ DetailPanel {
                     font.pixelSize: 9
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: {
                         if (root.historyPoints.length < 2)
@@ -929,6 +959,7 @@ DetailPanel {
                     font.pixelSize: 9
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.right: parent.right
                     text: root.historyPoints.length >= 2 ? root.fmtAxisTime(root.historyPoints[root.historyPoints.length - 1].t) : ""
                     color: Theme.base03
@@ -988,6 +1019,7 @@ DetailPanel {
                     font.bold: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.thresholdHasStart
@@ -1028,6 +1060,7 @@ DetailPanel {
                             spacing: 1
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.thresholdHasStart ? presetCard.modelData.label : (presetCard.modelData.end + "%")
                                 color: presetCard.selected ? Theme.base0D : Theme.base05
@@ -1036,6 +1069,7 @@ DetailPanel {
                                 font.bold: true
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: presetCard.modelData.hint
                                 color: Theme.base03
@@ -1078,10 +1112,11 @@ DetailPanel {
                         }
                         StepBtn {
                             glyph: "−"
-                            enabledBtn: !root.thresholdBusy && root.pendingStart > 0
+                            enabledBtn: !root.thresholdBusy && root.pendingStart > root.minStart
                             onClicked: root.adjustStart(-5)
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             width: 30
                             horizontalAlignment: Text.AlignHCenter
@@ -1111,10 +1146,11 @@ DetailPanel {
                         }
                         StepBtn {
                             glyph: "−"
-                            enabledBtn: !root.thresholdBusy && root.pendingEnd > 50
+                            enabledBtn: !root.thresholdBusy && root.pendingEnd > root.minEnd
                             onClicked: root.adjustEnd(-5)
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             width: 34
                             horizontalAlignment: Text.AlignHCenter
@@ -1146,6 +1182,7 @@ DetailPanel {
                     opacity: root.thresholdDirty || root.thresholdBusy ? 1 : 0.55
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.centerIn: parent
                         text: root.thresholdBusy ? "Saving…" : "Apply"
                         color: root.thresholdDirty && !root.thresholdBusy ? Theme.base00 : Theme.base04
@@ -1164,6 +1201,7 @@ DetailPanel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.thresholdMsg.length > 0
                 width: parent.width
                 elide: Text.ElideRight
@@ -1194,7 +1232,8 @@ DetailPanel {
                 font.pixelSize: 11
             }
             Text {
-                text: root.dev && root.dev.healthSupported ? Math.round(root.dev.healthPercentage) + "%" : "Unknown"
+                textFormat: Text.PlainText
+                text: root.health > 0 ? Math.round(root.health) + "%" : "Unknown"
                 color: Theme.base05
                 font.family: Theme.font
                 font.pixelSize: 11
@@ -1207,6 +1246,7 @@ DetailPanel {
                 font.pixelSize: 11
             }
             Text {
+                textFormat: Text.PlainText
                 text: root.dev ? Number(root.dev.energy).toFixed(1) + " / " + Number(root.dev.energyCapacity).toFixed(1) + " Wh" : ""
                 color: Theme.base05
                 font.family: Theme.font
@@ -1221,6 +1261,7 @@ DetailPanel {
                 font.pixelSize: 11
             }
             Text {
+                textFormat: Text.PlainText
                 visible: root.chargeCycles >= 0
                 text: String(root.chargeCycles)
                 color: Theme.base05
@@ -1236,6 +1277,7 @@ DetailPanel {
                 font.pixelSize: 11
             }
             Text {
+                textFormat: Text.PlainText
                 visible: root.voltage > 0
                 text: root.voltage.toFixed(2) + " V" + (root.energyRate > 0.05 ? ("  ·  " + root.energyRate.toFixed(1) + " W") : "")
                 color: Theme.base05
@@ -1244,15 +1286,16 @@ DetailPanel {
             }
 
             Text {
-                visible: root.dev && root.dev.model.length > 0
+                visible: root.batteryModel.length > 0
                 text: "Model"
                 color: Theme.base03
                 font.family: Theme.font
                 font.pixelSize: 11
             }
             Text {
-                visible: root.dev && root.dev.model.length > 0
-                text: root.dev ? root.dev.model : ""
+                textFormat: Text.PlainText
+                visible: root.batteryModel.length > 0
+                text: root.batteryModel
                 color: Theme.base05
                 font.family: Theme.font
                 font.pixelSize: 11

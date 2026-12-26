@@ -210,9 +210,10 @@ Scope {
             onStreamFinished: {
                 if (root.actionOpen || root.query.trim().toLowerCase() !== root._nameKey)
                     return;
-                root.nameHits = root.parseFileHits(text, false);
+                root.keepSelection(() => root.nameHits = root.parseFileHits(text, false));
             }
         }
+        onExited: (code, status) => root.fileSearchEnded(code, status)
     }
 
     Process {
@@ -222,9 +223,29 @@ Scope {
             onStreamFinished: {
                 if (root.actionOpen || root.mode !== "contents" || root.query.trim().toLowerCase() !== root._contentKey)
                     return;
-                root.contentHits = root.parseFileHits(text, true);
+                root.keepSelection(() => root.contentHits = root.parseFileHits(text, true));
             }
         }
+        onExited: (code, status) => root.fileSearchEnded(code, status)
+    }
+
+    // Late file results rebuild the list, which would drop the selection back
+    // to the top while the user is moving through it.
+    function keepSelection(update) {
+        const chosen = list.currentIndex > 0 ? root.results[list.currentIndex] : null;
+        update();
+        if (!chosen)
+            return;
+        const at = root.results.findIndex(item => item.id === chosen.id);
+        if (at > 0)
+            list.currentIndex = at;
+    }
+
+    // status is non-zero when the launcher itself stopped the search.
+    property bool searchBroken: false
+    function fileSearchEnded(code, status) {
+        if (status === 0)
+            root.searchBroken = code !== 0;
     }
 
     function parseFileHits(raw, content) {
@@ -474,7 +495,7 @@ Scope {
         let js = expr.replace(/\bpi\b/gi, "Math.PI").replace(/\be\b/gi, "Math.E");
         js = js.replace(/\b(sqrt|sin|cos|tan|asin|acos|atan|abs|round|floor|ceil|log|ln|exp)\b/gi, function (m) {
             const f = m.toLowerCase();
-            return "Math." + (f === "ln" ? "log" : f);
+            return "Math." + (f === "ln" ? "log" : f === "log" ? "log10" : f);
         });
         js = js.replace(/\^/g, "**");
         js = js.replace(/(\d)\s*(\()/g, "$1*$2");
@@ -495,7 +516,8 @@ Scope {
     }
 
     function evaluateCalc(raw) {
-        const q = String(raw || "").trim();
+        // "72 °F to C" and "1,200 * 3" as people write them.
+        const q = String(raw || "").trim().replace(/\s*°\s*/g, " ").replace(/(\d),(?=\d{3}(\D|$))/g, "$1");
         if (q.length === 0)
             return null;
 
@@ -595,7 +617,7 @@ Scope {
         { id: "cmd:logout", name: "Log Out", subtitle: "End the Hyprland session", glyph: "\u{f0343}", keywords: "logout log out exit session", action: "exec", exec: ["hyprctl", "dispatch", "hl.dsp.exit()"], confirm: true, confirmText: "Log out of this session?" },
         { id: "cmd:reboot", name: "Reboot", subtitle: "Restart the computer", glyph: "\u{f0709}", keywords: "reboot restart power", action: "exec", exec: ["systemctl", "reboot"], confirm: true, confirmText: "Restart the computer?" },
         { id: "cmd:shutdown", name: "Shut Down", subtitle: "Power off the computer", glyph: "\u{f0425}", keywords: "shutdown poweroff power off", action: "exec", exec: ["systemctl", "poweroff"], confirm: true, confirmText: "Shut down the computer?" },
-        { id: "cmd:rebuild", name: "Rebuild NixOS", subtitle: "Open a terminal running the update command", glyph: "\u{f313}", keywords: "nixos rebuild update switch flake", action: "exec", exec: ["ghostty", "-e", "bash", "-lc", "nh os switch /home/anastasia/nixos"] }
+        { id: "cmd:rebuild", name: "Rebuild NixOS", subtitle: "Open a terminal running the update command", glyph: "\u{f313}", keywords: "nixos rebuild update switch flake", action: "exec", exec: AppLaunch.rebuild }
     ]
 
     readonly property var allItems: {
@@ -1047,6 +1069,8 @@ Scope {
         list.currentIndex = 0;
         if (m === "clipboard")
             clipList.running = true;
+        Ui.resetPointer();
+        Ui.closePopups("launcher");
         root.open = true;
         root.scheduleSearch();
         Qt.callLater(() => input.forceActiveFocus());
@@ -1124,12 +1148,8 @@ Scope {
     }
 
     function activate(i) {
-        if (root.confirmItem) {
-            const item = root.confirmItem;
-            root.confirmItem = null;
-            root.runCommand(item, true);
+        if (root.confirmItem || !root.open)
             return;
-        }
         const item = root.results[i];
         if (!item)
             return;
@@ -1232,6 +1252,9 @@ Scope {
     }
 
     function handleEnter() {
+        // The window still gets keys while it fades out.
+        if (!root.open)
+            return;
         if (root.confirmItem) {
             const item = root.confirmItem;
             root.confirmItem = null;
@@ -1350,7 +1373,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "launcher"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onVisibleChanged: if (visible) {
             input.forceActiveFocus();
@@ -1390,6 +1413,7 @@ Scope {
                     border.color: input.activeFocus ? Theme.base0D : Theme.base02
 
                     Text {
+                        textFormat: Text.PlainText
                         id: searchGlyph
                         anchors.left: parent.left
                         anchors.leftMargin: 12
@@ -1429,7 +1453,7 @@ Scope {
                         }
                         Keys.onEnterPressed: root.handleEnter()
                         Keys.onUpPressed: {
-                            if (input.text.length === 0 && !root.actionOpen && root.mode === "all"
+                            if (list.currentIndex === 0 && input.text.length === 0 && !root.actionOpen && root.mode === "all"
                                 && root.statsData.history && root.statsData.history.length > 0) {
                                 input.text = root.statsData.history[0];
                             } else {
@@ -1496,6 +1520,7 @@ Scope {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.left: searchGlyph.right
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
@@ -1523,6 +1548,7 @@ Scope {
                         color: Theme.base02
 
                         Text {
+                            textFormat: Text.PlainText
                             id: badgeText
                             anchors.centerIn: parent
                             text: root.actionOpen ? "Actions"
@@ -1545,8 +1571,30 @@ Scope {
                     height: parent.height - 42 - 20 - 20
                     spacing: 10
 
+                    Text {
+                        visible: root.results.length === 0
+                        width: parent.width
+                        height: parent.height
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.WordWrap
+                        color: Theme.base04
+                        font.family: Theme.font
+                        font.pixelSize: 13
+                        text: root.mode === "clipboard" && clipList.running ? "Loading…"
+                            : (root.mode === "files" || root.mode === "contents") && root.searchBroken
+                                ? "File search is not running.\nStart it with: systemctl --user restart fileindex"
+                            : root.query.trim() !== "" ? "No results for “" + root.query.trim() + "”"
+                            : root.mode === "files" ? "Type to find files and folders by name"
+                            : root.mode === "contents" ? "Type to search inside your files"
+                            : root.mode === "clipboard" ? "Clipboard history is empty"
+                            : "Nothing here"
+                        textFormat: Text.PlainText
+                    }
+
                     ListView {
                         id: list
+                        visible: root.results.length > 0
                         width: parent.width - 270
                         height: parent.height
                         clip: true
@@ -1567,6 +1615,7 @@ Scope {
                             height: (modelData.showHeader ? 24 : 0) + 40
 
                             Text {
+                                textFormat: Text.PlainText
                                 visible: resultDelegate.modelData.showHeader
                                 anchors.left: parent.left
                                 anchors.leftMargin: 10
@@ -1608,6 +1657,7 @@ Scope {
                                     }
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: rowGlyph
                                         visible: resultDelegate.modelData.kind !== "app"
                                         anchors.left: parent.left
@@ -1631,6 +1681,7 @@ Scope {
                                         spacing: 1
 
                                         Text {
+                                            textFormat: Text.PlainText
                                             width: parent.width
                                             elide: Text.ElideRight
                                             text: resultDelegate.modelData.name
@@ -1640,6 +1691,7 @@ Scope {
                                             font.bold: resultDelegate.current
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: text.length > 0
                                             width: parent.width
                                             elide: Text.ElideRight
@@ -1674,6 +1726,7 @@ Scope {
                                             font.pixelSize: 10
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: { const k = resultDelegate.modelData.kind; return k === "app" ? "App" : k === "command" ? "Command" : k === "calc" ? "Calc" : k === "web" ? "Web" : k === "clipboard" ? "Clip" : k === "theme" ? "Theme" : k === "emoji" ? "Emoji" : k === "action" ? "Action" : k === "file" ? (resultDelegate.modelData.content ? "Content" : resultDelegate.modelData.folder ? "Folder" : "File") : ""; }
                                             color: Theme.base03
@@ -1691,7 +1744,10 @@ Scope {
                                 width: rowCard.width
                                 height: rowCard.height
                                 hoverEnabled: true
-                                onEntered: list.currentIndex = resultDelegate.index
+                                onPositionChanged: mouse => {
+                                    if (Ui.pointerMoved(rowMouse, mouse))
+                                        list.currentIndex = resultDelegate.index;
+                                }
                                 onClicked: root.activate(resultDelegate.index)
                             }
                         }
@@ -1699,6 +1755,7 @@ Scope {
 
                     // ---- detail pane --------------------------------------
                     Rectangle {
+                        visible: root.results.length > 0
                         width: 260
                         height: parent.height
                         radius: 6
@@ -1726,6 +1783,7 @@ Scope {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: root.detailItem !== null && root.detailItem.kind !== "app"
                                     width: 46
                                     horizontalAlignment: Text.AlignHCenter
@@ -1741,6 +1799,7 @@ Scope {
                                     spacing: 2
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         width: parent.width
                                         elide: Text.ElideRight
                                         text: root.detailItem ? root.detailItem.name : ""
@@ -1750,6 +1809,7 @@ Scope {
                                         font.bold: true
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         visible: text.length > 0
                                         width: parent.width
                                         elide: Text.ElideRight
@@ -1775,6 +1835,7 @@ Scope {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 visible: root.detailItem !== null && root.detailItem.kind === "calc"
                                 width: parent.width
                                 wrapMode: Text.Wrap
@@ -1786,6 +1847,7 @@ Scope {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 visible: root.detailItem !== null && root.detailItem.kind === "emoji"
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.detailItem !== null && root.detailItem.kind === "emoji" ? root.detailItem.emoji : ""
@@ -1955,6 +2017,7 @@ Scope {
                     height: 20
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 90
@@ -1971,6 +2034,7 @@ Scope {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.results.length + (root.results.length === 1 ? " result" : " results")
@@ -1988,10 +2052,24 @@ Scope {
                 radius: 8
                 color: Qt.rgba(0, 0, 0, 0.55)
 
+                // Clicks beside the question cancel it; they must never reach
+                // the result underneath.
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.AllButtons
+                    onClicked: root.confirmItem = null
+                }
+
                 Rectangle {
                     anchors.centerIn: parent
                     width: 380
                     height: confirmColumn.implicitHeight + 32
+
+                    MouseArea {
+                        anchors.fill: parent
+                    }
+
                     radius: 8
                     color: Theme.base00
                     border.width: 2
@@ -2006,6 +2084,7 @@ Scope {
                         spacing: 12
 
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             text: root.confirmItem ? (root.confirmItem.confirmText || ("Run " + root.confirmItem.name + "?")) : ""

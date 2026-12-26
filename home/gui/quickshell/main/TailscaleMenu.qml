@@ -48,6 +48,7 @@ DetailPanel {
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 text: TailscaleState.statusText
                 color: TailscaleState.isActive ? Theme.base0B
                     : TailscaleState.needsLogin ? Theme.base0A : Theme.base03
@@ -57,6 +58,7 @@ DetailPanel {
         }
 
         Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
             width: 26
             height: 26
             radius: 13
@@ -102,6 +104,7 @@ DetailPanel {
     }
 
     Text {
+        textFormat: Text.PlainText
         visible: TailscaleState.actionStatus.length > 0
         width: parent.width
         wrapMode: Text.WordWrap
@@ -112,6 +115,7 @@ DetailPanel {
     }
 
     Text {
+        textFormat: Text.PlainText
         visible: TailscaleState.notice.length > 0
         width: parent.width
         wrapMode: Text.WordWrap
@@ -122,17 +126,18 @@ DetailPanel {
     }
 
     Text {
-        visible: TailscaleState.lastError.length > 0
+        textFormat: Text.PlainText
+        visible: text.length > 0
         width: parent.width
         wrapMode: Text.WordWrap
-        text: TailscaleState.lastError
+        text: TailscaleState.actionError || TailscaleState.lastError
         color: Theme.base08
         font.family: Theme.font
         font.pixelSize: 11
     }
 
     Rectangle {
-        visible: TailscaleState.lastError.indexOf("Access denied") !== -1
+        visible: TailscaleState.actionError.indexOf("Access denied") !== -1
         width: 150
         height: 28
         radius: 5
@@ -172,6 +177,7 @@ DetailPanel {
             spacing: 4
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 text: TailscaleState.selfName + (TailscaleState.tailnetName.length > 0 ? "  ·  " + TailscaleState.tailnetName : "")
@@ -181,6 +187,7 @@ DetailPanel {
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 text: TailscaleState.selfIp
@@ -193,6 +200,7 @@ DetailPanel {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 text: TailscaleState.selfDnsName
@@ -245,9 +253,18 @@ DetailPanel {
             font.family: Theme.font
             font.pixelSize: 12
             onTextChanged: root.query = text
-            Keys.onEscapePressed: {
-                text = "";
-                root.query = "";
+            Keys.onEscapePressed: event => {
+                if (text.length > 0)
+                    text = "";
+                else
+                    event.accepted = false;
+            }
+            Connections {
+                target: root
+                function onOpenedChanged() {
+                    if (!root.opened)
+                        searchInput.text = "";
+                }
             }
         }
         Text {
@@ -280,6 +297,7 @@ DetailPanel {
             color: rowArea.containsMouse ? Theme.base01 : "transparent"
 
             Text {
+                textFormat: Text.PlainText
                 id: osIcon
                 anchors.left: parent.left
                 anchors.leftMargin: 8
@@ -301,6 +319,7 @@ DetailPanel {
                 spacing: 1
 
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     elide: Text.ElideRight
                     text: row.modelData.hostName
@@ -310,6 +329,7 @@ DetailPanel {
                     font.bold: row.modelData.online
                 }
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     elide: Text.ElideRight
                     text: (row.modelData.ip || "—") + (row.modelData.online ? "" : "  ·  offline")
@@ -347,6 +367,7 @@ DetailPanel {
     }
 
     Text {
+        textFormat: Text.PlainText
         visible: TailscaleState.isActive && root.filteredPeers.length === 0
         width: parent.width
         wrapMode: Text.WordWrap
@@ -403,6 +424,7 @@ DetailPanel {
                     font.pixelSize: 13
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - 80
                     elide: Text.ElideRight
@@ -413,6 +435,7 @@ DetailPanel {
                     font.bold: exitRow.modelData.exitNode
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: exitRow.modelData.exitNode ? "Active" : "Use"
                     color: exitRow.modelData.exitNode ? Theme.base0B : Theme.base03

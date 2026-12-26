@@ -17,6 +17,7 @@ function groupKeyFor(row) {
 //   placements: { rowKey: { y, height, width, scale, opacity, z, front, hidden } }
 //   height:     total height the deck area occupies
 //   width:      widest visible card in the deck area
+//   more:       cards in decks that start below opts.room and are not drawn
 function compute(rows, opts) {
   var expanded = !!opts.expanded
   var gap = opts.gap || 6
@@ -35,6 +36,7 @@ function compute(rows, opts) {
   var placements = {}
   var y = 0
   var maxWidth = 0
+  var more = 0
 
   for (var k = 0; k < decks.length; k++) {
     var items = decks[k].rows
@@ -44,6 +46,17 @@ function compute(rows, opts) {
     // behind does not hang out past the stack.
     var frontHeight = heightOf(items[0].key)
     var frontWidth = widthOf(items[0].key)
+
+    // Out of room: this deck and the ones after it wait below the edge.
+    if (more > 0 || (opts.room > 0 && k > 0 && deckTop + frontHeight > opts.room)) {
+      for (var w = 0; w < items.length; w++)
+        placements[items[w].key] = {
+          y: deckTop, scale: 1, opacity: 0, z: 0, front: false,
+          hidden: true, height: heightOf(items[w].key), width: widthOf(items[w].key)
+        }
+      more += items.length
+      continue
+    }
 
     for (var r = 0; r < items.length; r++) {
       var item = items[r]
@@ -78,5 +91,8 @@ function compute(rows, opts) {
     if (k < decks.length - 1) y += deckGap
   }
 
-  return { decks: decks, placements: placements, height: Math.max(0, y), width: maxWidth }
+  // Drop the gap left in front of the first deck that did not fit.
+  if (more > 0) y -= deckGap
+
+  return { decks: decks, placements: placements, height: Math.max(0, y), width: maxWidth, more: more }
 }

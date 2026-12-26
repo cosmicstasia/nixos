@@ -38,7 +38,12 @@ Panel {
     readonly property var effectiveLocation: root.configuredLocation || root.detectedLocation
     readonly property string locationName: root.effectiveLocation && root.effectiveLocation.name
         ? root.effectiveLocation.name : "Detecting location…"
-    readonly property string todayKey: Qt.formatDate(new Date(), "yyyy-MM-dd")
+    // The day at the forecast's location, which can be a time zone away.
+    readonly property string todayKey: root.forecast !== null && root.forecast.time
+        ? String(root.forecast.time).slice(0, 10) : Qt.formatDate(new Date(), "yyyy-MM-dd")
+    property string updatedAt: ""
+    onForecastChanged: if (forecast !== null)
+        updatedAt = Qt.formatTime(new Date(), "h:mm AP")
 
     function tint(color, alpha) {
         return Qt.rgba(color.r, color.g, color.b, alpha);
@@ -175,6 +180,8 @@ Panel {
         root.geocodeError = "";
         root.locationInputText = "";
         geocodeDebounce.stop();
+        if (root.opened)
+            Qt.callLater(overlay.refocus);
     }
 
     function clearLocation() {
@@ -185,6 +192,7 @@ Panel {
         root.locationInputText = "";
         root.saveState();
         root.refresh();
+        Qt.callLater(overlay.refocus);
     }
 
     function commitSuggestion(suggestion) {
@@ -202,11 +210,17 @@ Panel {
         root.geocodeError = "";
         root.saveState();
         root.refresh();
+        Qt.callLater(overlay.refocus);
     }
 
     function commitLocation() {
         if (root.locationInputText.trim().length === 0) {
             root.clearLocation();
+            return;
+        }
+        // Results for an earlier, shorter spelling are not what was typed.
+        if (geocodeProc.running || root.geocodeActiveQuery !== root.locationInputText.trim()) {
+            root.requestGeocode();
             return;
         }
         if (root.suggestions.length > 0) {
@@ -377,6 +391,7 @@ Panel {
                     spacing: 14
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.forecast !== null
                             ? Model.iconForOpenMeteoCode(root.forecast.current.code, !root.forecast.current.isDay)
@@ -392,6 +407,7 @@ Panel {
                         Row {
                             spacing: 3
                             Text {
+                                textFormat: Text.PlainText
                                 text: root.forecast !== null
                                     ? Model.formatTemp(root.forecast.current.tempC, root.useImperial)
                                     : "—"
@@ -401,6 +417,7 @@ Panel {
                                 font.bold: true
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 8
                                 text: root.useImperial ? "F" : "C"
@@ -410,6 +427,7 @@ Panel {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: root.forecast !== null
                             text: root.forecast !== null
                                 ? Model.describeCode(root.forecast.current.code)
@@ -463,7 +481,8 @@ Panel {
                         font.pixelSize: 13
                     }
                     Text {
-                        width: parent.width - editButton.width - 80
+                        textFormat: Text.PlainText
+                        width: parent.width - 13 - 8 - 66 - (root.configuredLocation !== null ? 66 : 0)
                         elide: Text.ElideRight
                         text: root.locationName
                         color: Theme.base05
@@ -532,6 +551,7 @@ Panel {
 
                     TextInput {
                         id: locationInput
+                        clip: true
                         anchors.fill: parent
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
@@ -590,6 +610,7 @@ Panel {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.geocodeError.length > 0
                     width: parent.width
                     wrapMode: Text.WordWrap
@@ -615,6 +636,7 @@ Panel {
                             radius: 5
                             color: index === root.suggestionIndex ? Theme.base02 : Theme.base01
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.leftMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
@@ -653,12 +675,12 @@ Panel {
                 }
                 StatBlock {
                     label: "Updated"
-                    value: root.loading ? "Refreshing…" : (root.forecast !== null && root.forecast.time
-                        ? Model.clockTime(root.forecast.time) : "")
+                    value: root.loading ? "Refreshing…" : root.updatedAt
                 }
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.errorText.length > 0
                 width: parent.width
                 wrapMode: Text.WordWrap
@@ -669,6 +691,7 @@ Panel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.forecast === null && root.errorText.length === 0
                 width: parent.width
                 text: root.loading || root.locating ? "Fetching weather…" : "No forecast loaded"
@@ -701,6 +724,7 @@ Panel {
                             width: (parent.width - 28) / 8
                             spacing: 2
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.label
                                 color: Theme.base04
@@ -708,6 +732,7 @@ Panel {
                                 font.pixelSize: 9
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: Model.iconForOpenMeteoCode(modelData.code, !modelData.isDay)
                                 color: Theme.base0A
@@ -715,6 +740,7 @@ Panel {
                                 font.pixelSize: 18
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: Model.formatTemp(modelData.tempC, root.useImperial)
                                 color: Theme.base05
@@ -723,6 +749,7 @@ Panel {
                                 font.bold: true
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 visible: modelData.precip > 0
                                 text: modelData.precip + "%"
@@ -766,6 +793,7 @@ Panel {
                                 anchors.centerIn: parent
                                 spacing: 8
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: Model.iconForOpenMeteoCode(modelData.code, false)
                                     color: Theme.base0A
@@ -776,6 +804,7 @@ Panel {
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 1
                                     Text {
+                                        textFormat: Text.PlainText
                                         text: root.dayLabel(modelData.date)
                                         color: Theme.base04
                                         font.family: Theme.font
@@ -783,6 +812,7 @@ Panel {
                                         font.bold: true
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         text: Model.formatTemp(modelData.maxC, root.useImperial)
                                             + " / " + Model.formatTemp(modelData.minC, root.useImperial)
                                         color: Theme.base05
@@ -799,6 +829,7 @@ Panel {
     }
 
     component SectionLabel: Text {
+        textFormat: Text.PlainText
         color: Theme.base04
         font.family: Theme.font
         font.pixelSize: 10
@@ -811,6 +842,7 @@ Panel {
         property string value: ""
         spacing: 1
         Text {
+            textFormat: Text.PlainText
             text: label.toUpperCase()
             color: Theme.base03
             font.family: Theme.font
@@ -819,6 +851,7 @@ Panel {
             font.letterSpacing: 1
         }
         Text {
+            textFormat: Text.PlainText
             text: value
             color: Theme.base05
             font.family: Theme.font
@@ -839,6 +872,7 @@ Panel {
         border.color: Theme.base02
 
         Text {
+            textFormat: Text.PlainText
             id: buttonLabel
             anchors.centerIn: parent
             text: button.label

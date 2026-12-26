@@ -12,6 +12,7 @@
 //     qs -c main ipc call plugins rescan
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import ".."
 
@@ -33,10 +34,17 @@ Item {
     // pluginId -> live service item.
     property var serviceItems: ({})
 
-    // A plugin's icons, one per bar, for panels that open under them.
-    // Plugins are loaded by URL and cannot import the registry themselves.
-    function barWidgets(id) {
-        return PluginRegistry.barWidgetInstances[String(id)] || [];
+    // Opened by a shortcut or the launcher rather than its bar icon: hang the
+    // panel from the icon on the focused screen all the same.
+    function anchorToIcon(id) {
+        if (Ui.popoverOwner === id && Ui.popoverAnchor)
+            return;
+        var icons = PluginRegistry.barWidgetInstances[id] || [];
+        var focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "";
+        var icon = icons.find(item => item && item.bar && item.bar.screen && item.bar.screen.name === focused)
+            || icons[0] || null;
+        if (icon)
+            Ui.setPopoverAnchor(id, icon);
     }
 
     Component.onCompleted: PluginRegistry.host = root
@@ -118,6 +126,10 @@ Item {
             return false;
         }
         if (root.hasPanelKind(id)) {
+            root.opening = id;
+            Ui.closePopups("plugin");
+            root.opening = "";
+            root.anchorToIcon(id);
             root.setPayload(id, payload === undefined ? "" : String(payload));
             root.loadedOnce = root.setInMap(root.loadedOnce, id, true);
             root.openPanels = root.setInMap(root.openPanels, id, true);
@@ -146,6 +158,18 @@ Item {
             return false;
         }
         return false;
+    }
+
+    // Any other popup opening replaces an open plugin panel.
+    property string opening: ""
+    Connections {
+        target: Ui
+        function onPopupOpened(name) {
+            for (var id in root.openPanels) {
+                if (root.openPanels[id] === true && id !== root.opening && root.hasPanelKind(id))
+                    root.closePlugin(id);
+            }
+        }
     }
 
     function closePlugin(pluginId) {
@@ -177,7 +201,14 @@ Item {
         }
         root.openPanels = root.setInMap(root.openPanels, id, false);
         root.pendingPayloads = root.setInMap(root.pendingPayloads, id, null);
+        root.forgetIcon(id);
         return true;
+    }
+
+    // The next open may come from a shortcut, on another screen.
+    function forgetIcon(id) {
+        if (Ui.popoverOwner === id)
+            Ui.setPopoverAnchor("", null);
     }
 
     // Called when a panel closes itself (Escape, scrim click, etc.) so the
@@ -186,6 +217,7 @@ Item {
         var id = String(pluginId || "");
         root.openPanels = root.setInMap(root.openPanels, id, false);
         root.pendingPayloads = root.setInMap(root.pendingPayloads, id, null);
+        root.forgetIcon(id);
     }
 
     function isOpen(pluginId) {

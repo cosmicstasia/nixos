@@ -235,7 +235,9 @@ Singleton {
     }
 
     function setTrayOrder(order) {
-        root.trayOrder = root.trayKeys(order);
+        // Keep the place of apps that are not running right now.
+        const next = root.trayKeys(order);
+        root.trayOrder = next.concat(root.trayOrder.filter(id => next.indexOf(id) === -1));
         root.save();
     }
 

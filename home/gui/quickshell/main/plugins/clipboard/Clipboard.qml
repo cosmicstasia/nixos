@@ -176,7 +176,10 @@ Panel {
         clearProc.running = true;
     }
 
-    onSelectedIndexChanged: root.refreshPreview()
+    onSelectedIndexChanged: {
+        root.statusText = "";
+        root.refreshPreview();
+    }
 
     OverlayWindow {
         id: overlay
@@ -220,10 +223,10 @@ Panel {
                     root.moveSelection(1);
                     event.accepted = true;
                 } else if (event.key === Qt.Key_PageUp) {
-                    root.moveSelection(-6);
+                    root.selectAbsolute(root.selectedIndex - 6);
                     event.accepted = true;
                 } else if (event.key === Qt.Key_PageDown) {
-                    root.moveSelection(6);
+                    root.selectAbsolute(root.selectedIndex + 6);
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Home) {
                     root.selectAbsolute(0);
@@ -306,6 +309,7 @@ Panel {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: !row.isImage || row.thumbUrl.length === 0
                                     anchors.centerIn: parent
                                     text: row.isImage ? "\u{f03e}" : "\u{f0ea}"
@@ -316,6 +320,7 @@ Panel {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.left: iconBox.right
                                 anchors.leftMargin: 8
                                 anchors.right: parent.right
@@ -363,6 +368,7 @@ Panel {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.centerIn: parent
                         visible: root.entries.length === 0 && !root.loading
                         text: root.statusText.length > 0 ? root.statusText : "Clipboard history is empty"
@@ -408,6 +414,7 @@ Panel {
                         boundsBehavior: Flickable.StopAtBounds
 
                         Text {
+                            textFormat: Text.PlainText
                             id: previewTextItem
                             width: previewFlick.width
                             text: root.previewText
@@ -420,6 +427,7 @@ Panel {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.centerIn: parent
                         visible: root.selectedEntry === null
                         width: parent.width - 24
@@ -444,6 +452,7 @@ Panel {
 
             // ---- footer ---------------------------------------------------
             Text {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 height: 22

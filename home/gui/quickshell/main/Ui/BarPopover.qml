@@ -59,6 +59,11 @@ PanelWindow {
         }
     }
 
+    // For panels whose focused field goes away while they stay open.
+    function refocus() {
+        card.forceActiveFocus();
+    }
+
     Behavior on appear {
         NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
     }

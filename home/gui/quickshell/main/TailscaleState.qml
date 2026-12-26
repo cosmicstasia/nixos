@@ -26,6 +26,9 @@ Singleton {
     property string actionStatus: ""
     property string notice: ""
     property string lastError: ""
+    // From the last button press. Kept apart from lastError, which every
+    // status poll clears.
+    property string actionError: ""
 
     property int _desired: -1 // -1 follow daemon, 0/1 optimistic toggle
     property bool _fullPeers: false
@@ -119,7 +122,9 @@ Singleton {
                 const ips = p.TailscaleIPs || [];
                 list.push({
                     key: key,
-                    hostName: p.HostName || root.shortDns(p.DNSName) || key,
+                    // iOS reports every device as "localhost".
+                    hostName: p.HostName && p.HostName !== "localhost" ? p.HostName
+                        : root.shortDns(p.DNSName) || key,
                     dnsName: root.cleanDns(p.DNSName || ""),
                     ip: root.firstIp(ips, "v4"),
                     ipv6: root.firstIp(ips, "v6"),
@@ -182,20 +187,21 @@ Singleton {
         root.actionStatus = label || "";
         root.notice = "";
         root.lastError = "";
+        root.actionError = "";
         root.actionBusy = true;
         actionProc.command = command;
         actionProc.running = true;
     }
 
     function down() {
-        if (!root.installed)
+        if (!root.installed || actionProc.running)
             return;
         root._desired = 0;
         root.runAction(["tailscale", "down"], "Disconnecting…");
     }
 
     function up() {
-        if (!root.installed)
+        if (!root.installed || actionProc.running)
             return;
         if (root.needsLogin && root.authUrl.length > 0) {
             root.notice = "Opening sign-in page…";
@@ -344,11 +350,11 @@ Singleton {
         onExited: code => {
             root.actionBusy = false;
             root.actionStatus = "";
-            if (code !== 0 && !root._urlOpened) {
+            if (code !== 0) {
+                // Also when sign-in was not finished in time.
                 root._desired = -1;
-                root.lastError = root.cleanError(root._actionText);
-            } else {
-                root.lastError = "";
+                if (!root._urlOpened)
+                    root.actionError = root.cleanError(root._actionText);
             }
             delayedRefresh.restart();
         }

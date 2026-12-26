@@ -22,7 +22,8 @@ DetailPanel {
         if (!dev)
             return [];
         return dev.networks.values
-            .filter(n => n.name && n.name.length > 0)
+            // Saved networks stay in the list without any access point nearby.
+            .filter(n => n.name && n.name.length > 0 && (n.connected || n.signalStrength > 0))
             .slice()
             .sort((a, b) =>
                 (b.connected - a.connected)
@@ -66,8 +67,20 @@ DetailPanel {
         ? root.pendingDnsProvider : root.dnsProvider
 
     onSelectedSsidChanged: {
+        // The field keeps its own text; never carry a password over.
+        passwordInput.text = "";
         if (selectedSsid.length > 0)
             Qt.callLater(() => passwordInput.forceActiveFocus());
+        else
+            root.refocus();
+    }
+    onCustomDnsOpenChanged: if (!customDnsOpen)
+        root.refocus()
+
+    // The kinds connectWithPsk() can join.
+    function takesPassword(net) {
+        return net.security === WifiSecurityType.WpaPsk || net.security === WifiSecurityType.Wpa2Psk
+            || net.security === WifiSecurityType.Sae;
     }
 
     function tint(color, alpha) {
@@ -224,6 +237,11 @@ DetailPanel {
             root.actionError = "Enter at least one IPv4 DNS server";
             return;
         }
+        const bad = servers.find(s => !/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(s));
+        if (bad) {
+            root.actionError = "“" + bad + "” is not an IPv4 address";
+            return;
+        }
         root.pendingDnsProvider = "Custom";
         root.customDnsOpen = false;
         root.actionKind = "dns";
@@ -246,15 +264,7 @@ DetailPanel {
         const d = root.netDetails || {};
         const parts = [];
         if (d.band) {
-            let label = d.band;
-            if (d.frequency) {
-                const mhz = parseInt(String(d.frequency), 10);
-                if (!isNaN(mhz)) {
-                    const ghz = mhz / 1000;
-                    label = (ghz % 1 === 0 ? String(ghz) : ghz.toFixed(1)) + " GHz";
-                }
-            }
-            parts.push(label);
+            parts.push(d.band + " GHz");
         } else if (d.frequency) {
             parts.push(String(d.frequency) + " MHz");
         }
@@ -298,6 +308,7 @@ DetailPanel {
         border.color: active ? accent : Theme.base02
 
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: pill.label
             color: pill.active ? Theme.base00 : Theme.base05
@@ -315,6 +326,7 @@ DetailPanel {
     }
 
     component SectionLabel: Text {
+        textFormat: Text.PlainText
         color: Theme.base04
         font.family: Theme.font
         font.pixelSize: 10
@@ -344,6 +356,10 @@ DetailPanel {
             root.pendingNetwork = net;
             pendingTimeout.restart();
             net.connect();
+            return;
+        }
+        if (!root.takesPassword(net)) {
+            root.errorText = net.name + " needs more than a password. Right-click the Wi-Fi icon to set it up in nmtui.";
             return;
         }
         root.selectedSsid = net.name;
@@ -406,9 +422,9 @@ DetailPanel {
             onStreamFinished: {
                 const parsed = root.parseKeyValues(text);
                 root.netDetails = parsed;
-                if (parsed.connectivity)
-                    root.connectivity = String(parsed.connectivity);
-                if (parsed.ip)
+                // Nothing is reported without a connection.
+                root.connectivity = String(parsed.connectivity || "none");
+                if (parsed.ip && parsed.type === "wifi")
                     root.ipAddress = String(parsed.ip);
             }
         }
@@ -533,10 +549,21 @@ DetailPanel {
     Connections {
         target: root.pendingNetwork
         function onConnectionFailed(reason) {
-            root.errorText = "Could not connect to " + root.pendingSsid + " — check the password.";
+            const net = root.pendingNetwork;
+            const name = root.pendingSsid;
             root.pendingSsid = "";
             root.pendingNetwork = null;
             pendingTimeout.stop();
+            if (reason === ConnectionFailReason.WifiNetworkLost) {
+                root.errorText = name + " is out of range.";
+            } else if (net && root.takesPassword(net)) {
+                // A profile now exists with the wrong password; ask again
+                // instead of retrying it on every click.
+                root.errorText = "Could not connect to " + name + ". Check the password.";
+                root.selectedSsid = name;
+            } else {
+                root.errorText = "Could not connect to " + name + ".";
+            }
         }
         function onConnectedChanged() {
             if (root.pendingNetwork && root.pendingNetwork.connected) {
@@ -560,12 +587,17 @@ DetailPanel {
         }
     }
 
+    // A slow join can still succeed after it was reported as timed out.
+    onConnectedNetworkChanged: if (connectedNetwork)
+        root.errorText = ""
+
     // ---- header ----------------------------------------------------------
     Row {
         width: parent.width
         spacing: 10
 
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: Networking.wifiEnabled && root.connectedNetwork ? "\u{f05a9}" : "\u{f05aa}"
             color: !root.wifiDevice || !Networking.wifiEnabled ? Theme.base03 : root.connectedNetwork ? Theme.base0D : Theme.base05
@@ -587,6 +619,7 @@ DetailPanel {
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 text: !root.wifiDevice
@@ -601,6 +634,7 @@ DetailPanel {
                 font.pixelSize: 12
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 visible: root.connectivity.length > 0 && root.connectivity !== "unknown"
@@ -614,6 +648,7 @@ DetailPanel {
         }
 
         Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
             width: 26
             height: 26
             radius: 13
@@ -663,6 +698,7 @@ DetailPanel {
     }
 
     Text {
+        textFormat: Text.PlainText
         visible: root.errorText.length > 0
         width: parent.width
         wrapMode: Text.WordWrap
@@ -694,6 +730,7 @@ DetailPanel {
                 width: parent.width
                 spacing: 8
                 Text {
+                    textFormat: Text.PlainText
                     text: root.hasCaptivePortal ? "\u{f033e}" : "\u{f071}"
                     color: root.hasCaptivePortal ? Theme.base08 : Theme.base0A
                     font.family: Theme.font
@@ -703,6 +740,7 @@ DetailPanel {
                     width: parent.width - 28
                     spacing: 1
                     Text {
+                        textFormat: Text.PlainText
                         text: root.hasCaptivePortal ? "Network sign-in required" : "Limited connectivity"
                         color: root.hasCaptivePortal ? Theme.base08 : Theme.base0A
                         font.family: Theme.font
@@ -710,6 +748,7 @@ DetailPanel {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         wrapMode: Text.WordWrap
                         text: root.hasCaptivePortal
@@ -748,6 +787,7 @@ DetailPanel {
     }
 
     Text {
+        textFormat: Text.PlainText
         visible: root.actionError.length > 0
         width: parent.width
         wrapMode: Text.WordWrap
@@ -780,6 +820,7 @@ DetailPanel {
                 spacing: 10
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.connectedNetwork ? root.signalIcon(root.connectedNetwork.signalStrength) : ""
                     color: Theme.base0D
@@ -792,6 +833,7 @@ DetailPanel {
                     spacing: 1
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: root.connectedNetwork ? root.connectedNetwork.name : ""
@@ -801,6 +843,7 @@ DetailPanel {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: root.connectedNetwork
@@ -816,6 +859,7 @@ DetailPanel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.ipAddress.length > 0
                 text: "IP address  " + root.ipAddress
                 color: Theme.base04
@@ -824,12 +868,11 @@ DetailPanel {
             }
 
             Text {
-                visible: root.linkSummary().length > 0
+                textFormat: Text.PlainText
+                visible: root.isWifiDetails && root.linkSummary().length > 0
                 width: parent.width
                 elide: Text.ElideRight
-                text: root.isWifiDetails
-                    ? "Link  " + root.linkSummary()
-                    : "Link  " + root.linkSummary()
+                text: "Link  " + root.linkSummary()
                 color: Theme.base04
                 font.family: Theme.font
                 font.pixelSize: 11
@@ -962,6 +1005,7 @@ DetailPanel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.bandSelected === "auto"
@@ -1003,13 +1047,14 @@ DetailPanel {
         Text {
             width: parent.width
             wrapMode: Text.WordWrap
-            text: "Pinning writes 802-11-wireless.band on this connection's profile and reconnects, so it persists for future joins on this network. Unavailable bands are not offered; Auto lets Wi-Fi choose. NetworkManager 1.44+ supports the 6 GHz band value; NetworkManager's iwd backend ignores band pins."
+            text: "Reconnects, and stays set for this network."
             color: Theme.base03
             font.family: Theme.font
             font.pixelSize: 9
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: root.bandActionError.length > 0
             width: parent.width
             wrapMode: Text.WordWrap
@@ -1038,6 +1083,7 @@ DetailPanel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 id: dnsCurrent
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -1068,6 +1114,7 @@ DetailPanel {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: root.effectiveDnsProvider === "Custom" && root.dnsServers.length > 0 && !root.customDnsOpen
             width: parent.width
             wrapMode: Text.WordWrap
@@ -1182,7 +1229,7 @@ DetailPanel {
         Text {
             width: parent.width
             wrapMode: Text.WordWrap
-            text: "Set on this connection's profile with nmcli (no root). DHCP clears the override back to automatic. The system's global Cloudflare DNS is configured as a backup, so DHCP DNS applies when the connection supplies one, and the global resolver is used when it supplies none."
+            text: "Stays set for this network. DHCP uses the network's own servers."
             color: Theme.base03
             font.family: Theme.font
             font.pixelSize: 9
@@ -1224,6 +1271,7 @@ DetailPanel {
                     spacing: 1
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: root.selectedSsid
@@ -1233,6 +1281,7 @@ DetailPanel {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: root.selectedNetwork
                             ? root.securityLabel(root.selectedNetwork.security)
                                 + " · " + Math.round(root.selectedNetwork.signalStrength * 100) + "%"
@@ -1286,6 +1335,7 @@ DetailPanel {
                     font.pixelSize: 12
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.right: parent.right
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
@@ -1355,6 +1405,7 @@ DetailPanel {
 
     // ---- network list ----------------------------------------------------
     Text {
+        textFormat: Text.PlainText
         visible: Networking.wifiEnabled && root.wifiDevice !== null && root.selectedSsid.length === 0
         width: parent.width
         text: "Available networks" + (root.networks.length > 0 ? "  ·  " + root.networks.length : "")
@@ -1391,6 +1442,7 @@ DetailPanel {
                 anchors.rightMargin: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     id: sigIcon
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
@@ -1412,6 +1464,7 @@ DetailPanel {
                     spacing: 1
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: row.modelData.name
@@ -1421,6 +1474,7 @@ DetailPanel {
                         font.bold: row.modelData.connected
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: row.connecting ? "Connecting…"
@@ -1438,6 +1492,7 @@ DetailPanel {
                     spacing: 1
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.right: parent.right
                         text: Math.round(row.modelData.signalStrength * 100) + "%"
                         color: Theme.base04
@@ -1445,6 +1500,7 @@ DetailPanel {
                         font.pixelSize: 10
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.right: parent.right
                         text: row.modelData.connected ? "Connected" : root.signalQuality(row.modelData.signalStrength)
                         color: row.modelData.connected ? Theme.base0D : Theme.base03

@@ -553,6 +553,14 @@ Scope {
 
   readonly property var layout: { const _ = layoutRevision; return layoutWith(expanded, openDeck) }
 
+  // Height for decks on the target screen, less the "+N more" line.
+  readonly property real deckRoom: {
+    for (var s = 0; s < Quickshell.screens.length; s++)
+      if (String(Quickshell.screens[s].name) === targetDisplayName)
+        return Quickshell.screens[s].height - marginsFor(targetDisplayName).top - NotifStyle.space(44)
+    return 0
+  }
+
   // The deck as it would stand with this deck open; the keyboard asks before
   // it moves.
   function layoutWith(isExpanded, deckKey) {
@@ -566,6 +574,7 @@ Scope {
       openDeck: deckKey,
       gap: gap,
       deckGap: NotifStyle.space(11),
+      room: deckRoom,
       heightOf: function(key) { return service.heights[key] || NotifStyle.space(58) },
       widthOf: function(key) { return (service.widths && service.widths[key]) || service.notificationWidth }
     })
@@ -632,8 +641,6 @@ Scope {
     var duplicateKey = known ? "" : keyForDuplicate(row, notification)
     var key = known || duplicateKey || nextKey()
     row.key = key
-    if (!known && !duplicateKey && !NotifState.centerOpen)
-      NotifState.unread += 1
     // An unnamed sender's toast is grouped by its own key, known only now.
     row.groupKey = Markup.regroup(row)
 
@@ -655,7 +662,26 @@ Scope {
       try { previous.tracked = false } catch (e) {}
     }
 
-    deliver(key, row)
+    deliver(key, row, !known && !duplicateKey)
+  }
+
+  // Unread by card, so handling one on screen takes it off the count.
+  property var unreadKeys: ({})
+  function markUnread(key) {
+    if (NotifState.centerOpen) return
+    unreadKeys[key] = true
+    NotifState.unread = Object.keys(unreadKeys).length
+  }
+  function markRead(key) {
+    if (!unreadKeys[key]) return
+    delete unreadKeys[key]
+    NotifState.unread = Object.keys(unreadKeys).length
+  }
+  Connections {
+    target: NotifState
+    function onCenterOpenChanged() {
+      if (NotifState.centerOpen) service.unreadKeys = ({})
+    }
   }
 
   // A notification from the shell itself. It has no sender, so nothing crosses
@@ -664,20 +690,20 @@ Scope {
     var row = Store.normalise({ app: "desktop-action", summary: summary, body: body, plainBody: true,
                                 urgency: urgency, ts: Date.now() / 1000 })
     // A repeat within moments takes over the card it repeats, as a sender's would.
-    var key = keyForDuplicate(row, null) || nextKey()
+    var repeated = keyForDuplicate(row, null)
+    var key = repeated || nextKey()
     if (!reserveLive(key)) return
     row.key = key
     row.groupKey = Markup.regroup(row)
     row.duration = durationFor(urgency, 0)
-    if (!NotifState.centerOpen)
-      NotifState.unread += 1
-    deliver(key, row)
+    deliver(key, row, !repeated)
   }
 
-  function deliver(key, row) {
+  function deliver(key, row, isNew) {
     // Quiet (manual Do Not Disturb or a fullscreen window on the target display)
     // still records it (unless ephemeral), straight to history.
     var muted = Delivery.quietReason(row, doNotDisturb, fullscreenOn(targetDisplayName))
+    if (isNew && !(muted && Delivery.isEphemeral(row))) markUnread(key)
     if (muted) {
       if (!Delivery.isEphemeral(row)) {
         storeRecord(row, muted)
@@ -831,6 +857,7 @@ Scope {
     for (var i = 0; i < keys.length; i++) {
       var key = keys[i]
       if (next[key]) continue
+      if (reason === "activated" || reason === "dismissed") markRead(key)
       if (rowIndexFor(key) < 0) {
         finishClose(key, reason || "dismissed")
         continue
@@ -1360,6 +1387,7 @@ Scope {
     }
     liveEntries = Store.putLive(liveEntries, Store.persistable(row))
     saveSoon("live")
+    syncNotifStateHistory()
   }
 
   // A row that closes moves from live to history.
@@ -1374,6 +1402,7 @@ Scope {
     if (!Store.liveEntry(liveEntries, key)) return
     liveEntries = Store.dropLive(liveEntries, key)
     saveSoon("live")
+    syncNotifStateHistory()
   }
 
   // Straight to history: a row that closed, or one quiet kept off the screen.
@@ -1384,10 +1413,31 @@ Scope {
     syncNotifStateHistory()
   }
 
-  // Mirror persisted history into the shared singleton used by the bar and
-  // the notification centre panel.
+  // What the notification centre lists: cards still on screen (it hides the
+  // deck while it is open), then history. Newest first.
+  function centerRows() {
+    return liveEntries.slice().reverse().concat(currentHistory())
+  }
+
+  function arrivalTime(ts) {
+    var then = new Date((Number(ts) || 0) * 1000), now = new Date()
+    var time = Qt.formatTime(then, "h:mm AP")
+    return then.toDateString() === now.toDateString() ? time : "Yesterday " + time
+  }
+
+  // Once per burst: several store changes can come from one card.
+  property bool syncQueued: false
   function syncNotifStateHistory() {
-    var entries = currentHistory()
+    if (syncQueued) return
+    syncQueued = true
+    Qt.callLater(function() {
+      service.syncQueued = false
+      service.fillCenter()
+    })
+  }
+
+  function fillCenter() {
+    var entries = centerRows()
     NotifState.history.clear()
     for (var i = 0; i < entries.length; i++) {
       var entry = entries[i]
@@ -1396,19 +1446,34 @@ Scope {
         summary: String(entry.summary || ""),
         body: String(entry.bodyLine || entry.body || ""),
         critical: Number(entry.urgency) === 2,
-        time: Qt.formatTime(new Date((Number(entry.closed_ts || entry.ts) || 0) * 1000), "h:mm AP")
+        time: arrivalTime(entry.ts || entry.closed_ts)
       })
     }
   }
 
+  // Off the screen without a trace: dropped first, so closing it does not put
+  // it back into history.
+  function forgetLive(keys) {
+    for (var i = 0; i < keys.length; i++) storeDrop(keys[i])
+    closeToasts(keys, "dismissed")
+  }
+
   function clearHistory() {
+    forgetLive(liveEntries.map(function(entry) { return entry.key }))
     historyEntries = []
+    unreadKeys = ({})
     saveSoon("history")
     syncNotifStateHistory()
     NotifState.unread = 0
   }
 
   function removeHistoryAt(index) {
+    if (index < liveEntries.length) {
+      var row = centerRows()[index]
+      if (row) forgetLive([row.key])
+      return
+    }
+    index -= liveEntries.length
     var kept = currentHistory()
     if (index < 0 || index >= kept.length) return
     historyEntries = kept.slice(0, index).concat(kept.slice(index + 1))
@@ -1489,6 +1554,7 @@ Scope {
     // anything that arrived while the file was being read is newer.
     liveEntries = Store.mergeLive(stored.filter(function(entry) { return !!service.liveKeys[entry.key] }), liveEntries)
     if (unsaved.live || Store.serialise(liveEntries) !== String(text)) saveSoon("live")
+    syncNotifStateHistory()
   }
 
   function loadHistory(text) {
@@ -1774,7 +1840,10 @@ Scope {
       anchors { top: true; bottom: true; right: true }
       implicitWidth: clipper.width + NotifStyle.space(10)
 
-      mask: Region { item: surface.showingNotifications ? deck : null }
+      mask: Region {
+        item: surface.showingNotifications ? deck : null
+        regions: [Region { item: morePill.visible ? morePill : null }]
+      }
 
       Item {
         focus: surface.takesKeyboard
@@ -1792,8 +1861,36 @@ Scope {
         // Room for the arrival's scale animation, and the gap from the edge.
         readonly property int motionInset: NotifStyle.spacing.sm
         width: surface.maxCardWidth + motionInset + surface.margins.right
-        height: deck.y + deck.height + motionInset
+        height: deck.y + deck.height + motionInset + (morePill.visible ? morePill.height + NotifStyle.space(8) : 0)
         clip: true
+
+        // Decks that do not fit are not lost; the centre lists everything.
+        Rectangle {
+          id: morePill
+          visible: surface.showingNotifications && service.layout.more > 0
+          anchors.right: parent.right
+          anchors.rightMargin: surface.margins.right
+          y: deck.y + deck.height + NotifStyle.space(8)
+          width: moreText.implicitWidth + 22
+          height: 26
+          radius: 13
+          color: moreArea.containsMouse ? Theme.base02 : Theme.base01
+          Text {
+            textFormat: Text.PlainText
+            id: moreText
+            anchors.centerIn: parent
+            text: "+" + service.layout.more + " more"
+            color: Theme.base05
+            font.family: Theme.font
+            font.pixelSize: 11
+          }
+          MouseArea {
+            id: moreArea
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: NotifState.centerOpen = true
+          }
+        }
 
         Item {
           id: deck

@@ -156,6 +156,7 @@ Panel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.errorText.length > 0
                 width: parent.width
                 wrapMode: Text.Wrap
@@ -241,6 +242,7 @@ Panel {
                         spacing: 8
 
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width - revealText.width - 8
                             text: root.passwordError.length > 0
                                 ? root.passwordError
@@ -254,6 +256,7 @@ Panel {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             id: revealText
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.passwordVisible ? "Hide" : "Show"
@@ -319,7 +322,7 @@ Panel {
         stdout: StdioCollector {
             waitForEnd: true
             onStreamFinished: if (root.opened && !pwProc.expectedStop) {
-                const value = String(text || "").trim();
+                const value = String(text || "").replace(/\n$/, "");
                 if (value.length > 0) {
                     root.password = value;
                     root.passwordError = "";

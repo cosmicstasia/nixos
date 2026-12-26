@@ -173,7 +173,8 @@ BarWidget {
 
     Timer {
         id: refreshTimer
-        interval: 15 * 60 * 1000
+        // The network is often not up yet at login.
+        interval: root.forecast === null ? 30000 : 15 * 60 * 1000
         running: true
         repeat: true
         onTriggered: root.refresh()
@@ -265,6 +266,7 @@ BarWidget {
             spacing: 5
 
             Text {
+                textFormat: Text.PlainText
                 text: root.forecast !== null
                     ? Model.iconForOpenMeteoCode(root.forecast.current.code, !root.forecast.current.isDay)
                     : ""
@@ -274,6 +276,7 @@ BarWidget {
                 verticalAlignment: Text.AlignVCenter
             }
             Text {
+                textFormat: Text.PlainText
                 text: root.forecast !== null
                     ? Model.formatTemp(root.forecast.current.tempC, root.useImperial)
                     : ""

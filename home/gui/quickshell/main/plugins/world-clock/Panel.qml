@@ -102,6 +102,8 @@ Panel {
             if (root.cities[i] && root.cities[i].zone)
                 ids.push(root.cities[i].zone);
         }
+        if (root.previewCity && root.previewCity.zone)
+            ids.push(root.previewCity.zone);
         probeProc.command = Model.probeCommand(ids, true);
         probeProc.running = true;
     }
@@ -115,6 +117,8 @@ Panel {
         if (root.cities.length === 0) {
             root.cities = Model.seedCities(root.localZone, root.catalog);
             root.saveState();
+            // These were not part of the lookup that has just finished.
+            root.probeQueued = true;
         }
         root.tick();
         if (root.probeQueued) {
@@ -127,6 +131,9 @@ Panel {
         root.nowMs = Date.now();
         root.localOffsetMinutes = -(new Date().getTimezoneOffset());
     }
+
+    // A marker clicked on the globe that is not in the list.
+    property var previewCity: null
 
     function selectCity(city) {
         if (!city)
@@ -154,7 +161,7 @@ Panel {
         root.selectedKey = Model.cityKey(city);
         root.focusSelected();
         root.statusText = "Added " + (city.name || city.zone);
-        root.searchText = "";
+        searchInput.text = "";
         root.searchIndex = 0;
         return true;
     }
@@ -341,6 +348,7 @@ Panel {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
                     Text {
+                        textFormat: Text.PlainText
                         text: root.localTimeText
                         color: Theme.base05
                         font.family: Theme.font
@@ -348,6 +356,7 @@ Panel {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: "Local" + (root.localZone.length > 0 ? " · " + root.localZone : "")
                             + " · " + root.localDateText
                         color: Theme.base04
@@ -388,7 +397,9 @@ Panel {
                     tracked: root.cities
                     selectedKey: root.selectedKey
                     onCitySelected: function(city) {
+                        root.previewCity = city;
                         root.selectedKey = Model.cityKey(city);
+                        root.probeZones();
                     }
                 }
 
@@ -404,10 +415,14 @@ Panel {
                                     || (row.name + "\u0000" + row.zone) === root.selectedKey)
                                 return row;
                         }
+                        if (root.previewCity && Model.cityKey(root.previewCity) === root.selectedKey)
+                            return Model.rowFor(root.previewCity, root.probe, root.nowMs,
+                                root.localOffsetMinutes, root.use24, root.catalog);
                         return root.clockRows.length > 0 ? root.clockRows[0] : null;
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: parent.selectedRow ? parent.selectedRow.name : "Pick a city"
@@ -417,6 +432,7 @@ Panel {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: parent.selectedRow && parent.selectedRow.ready
@@ -429,6 +445,7 @@ Panel {
                         font.pixelSize: 11
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: parent.selectedRow && parent.selectedRow.ready
                         text: parent.selectedRow && parent.selectedRow.ready
                             ? parent.selectedRow.time + (parent.selectedRow.meridiem.length > 0
@@ -440,6 +457,7 @@ Panel {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: parent.selectedRow && parent.selectedRow.ready
                         text: parent.selectedRow && parent.selectedRow.ready
                             ? (parent.selectedRow.utcOffset
@@ -451,6 +469,7 @@ Panel {
                         font.pixelSize: 11
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         wrapMode: Text.WordWrap
                         visible: root.statusText.length > 0
@@ -460,6 +479,7 @@ Panel {
                         font.pixelSize: 10
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         wrapMode: Text.WordWrap
                         text: root.cities.length + (root.cities.length === 1 ? " city" : " cities")
@@ -521,6 +541,7 @@ Panel {
 
                     TextInput {
                         id: searchInput
+                        clip: true
                         anchors.fill: parent
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
@@ -544,7 +565,7 @@ Panel {
                                 root.searchIndex = Math.max(0, root.searchIndex - 1);
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                if (root.searchResults.length > 0)
+                                if (root.searchText.trim().length > 0 && root.searchResults.length > 0)
                                     root.addCity(root.searchResults[Math.max(0, Math.min(root.searchIndex, root.searchResults.length - 1))]);
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Escape) {
@@ -583,6 +604,7 @@ Panel {
                             radius: 5
                             color: index === root.searchIndex ? Theme.base02 : Theme.base01
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.leftMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
@@ -626,6 +648,7 @@ Panel {
         border.color: button.active ? Theme.base0D : Theme.base02
 
         Text {
+            textFormat: Text.PlainText
             id: buttonLabel
             anchors.centerIn: parent
             text: button.label

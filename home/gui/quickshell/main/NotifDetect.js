@@ -5,7 +5,7 @@
 
 // A code is only a code if the sender says so: by shape alone it is also an
 // order number, a port, a build number or a year.
-var CODE_WORDS = /\b(code|otp|one[\s-]?time|verification|verify|passcode|pin|2fa|two[\s-]factor|security key|confirm(?:ation)?)\b/i
+var CODE_WORDS = /\b(code|otp|one[\s-]?time|verification|passcode|pin|2fa|two[\s-]factor|security key)\b/i
 
 // "482913", "482 913", "84 2139", "482-913", "G-482913".
 var CODE_SHAPE = /(?:^|[^\w-])((?:[A-Za-z]-)?\d{2,4}[\s-]\d{2,5}|(?:[A-Za-z]-)?\d{4,8})(?![\w-])/g
@@ -28,11 +28,17 @@ function isProductName(t, at, word) {
   return !CODE_WORDS.test(before[1])
 }
 
+// "exit code 1370", "ZIP code 94103": numbers, but nothing to paste into a login.
+var OTHER_CODES = /\b(exit|error|status|return|response|zip|area|postal|source|promo|discount|coupon|country|bar|qr)\s+$/i
+function isOtherCode(t, at, word) {
+  return String(word).toLowerCase() === "code" && OTHER_CODES.test(t.slice(Math.max(0, at - 20), at))
+}
+
 function windows(t) {
   var out = [], m
   var re = new RegExp(CODE_WORDS.source, "gi")
   while ((m = re.exec(t)) !== null) {
-    if (!isProductName(t, m.index, m[0]))
+    if (!isProductName(t, m.index, m[0]) && !isOtherCode(t, m.index, m[0]))
       out.push([Math.max(0, m.index - NEAR_BEFORE), m.index + m[0].length + NEAR_AFTER])
     if (re.lastIndex === m.index) re.lastIndex++
   }

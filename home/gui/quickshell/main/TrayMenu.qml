@@ -147,6 +147,7 @@ PanelWindow {
                             font.pixelSize: 10
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.left: backGlyph.right
                             anchors.leftMargin: 8
                             anchors.right: parent.right
@@ -239,6 +240,7 @@ PanelWindow {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 id: entryLabel
                                 anchors.left: iconSlot.right
                                 anchors.leftMargin: 8

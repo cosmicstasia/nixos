@@ -20,6 +20,9 @@ Scope {
     ]
 
     function run(i) {
+        // The window still gets keys while it fades out.
+        if (!root.open)
+            return;
         root.open = false;
         Quickshell.execDetached(root.actions[i].cmd);
     }
@@ -28,7 +31,10 @@ Scope {
         target: "power"
         function toggle(): void {
             root.current = 0;
+            Ui.resetPointer();
             root.open = !root.open;
+            if (root.open)
+                Ui.closePopups("power");
         }
     }
 
@@ -52,7 +58,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "power"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onVisibleChanged: if (visible)
             buttons.forceActiveFocus()
@@ -101,6 +107,7 @@ Scope {
                         anchors.centerIn: parent
                         spacing: 10
                         Text {
+                            textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: modelData.icon
                             font.family: Theme.font
@@ -125,7 +132,10 @@ Scope {
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
-                        onEntered: root.current = index
+                        onPositionChanged: mouse => {
+                            if (Ui.pointerMoved(this, mouse))
+                                root.current = index;
+                        }
                         onClicked: root.run(index)
                     }
                 }

@@ -192,13 +192,19 @@ ShellRoot {
             root.promptText = "Password";
             root.statusText = "";
             const m = String(message || "").trim();
-            root.errorText = m.length > 0 ? m : "Incorrect password";
+            // greetd passes on PAM's constant, not a sentence.
+            root.errorText = m === "" || /AUTH_ERR|USER_UNKNOWN|authentication failure/i.test(m)
+                ? "Incorrect password" : m;
             passwordInput.text = "";
             shakeAnim.restart();
             passwordInput.forceActiveFocus();
         }
 
         function onError(error) {
+            // Cancelling the failed session reports an error of its own; keep
+            // the message that explains what went wrong.
+            if (root.errorText.length > 0 && !root.busy)
+                return;
             root.busy = false;
             root.awaitingResponse = false;
             root.hasPendingResponse = false;
@@ -332,6 +338,7 @@ ShellRoot {
             opacity: root.intro
 
             Text {
+                textFormat: Text.PlainText
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatDateTime(clock.date, "h:mm AP")
                 color: root.base05
@@ -340,6 +347,7 @@ ShellRoot {
                 font.weight: Font.Light
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatDateTime(clock.date, "dddd, MMMM d").toUpperCase()
                 color: root.tint(root.base05, 0.74)
@@ -405,6 +413,7 @@ ShellRoot {
 
                 // Greeting.
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: root.greetingFor(clock.date.getHours()) + ", " + root.displayLabel()
@@ -516,6 +525,7 @@ ShellRoot {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: passwordInput.text.length === 0
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
@@ -541,6 +551,7 @@ ShellRoot {
                             color: eyeArea.containsMouse ? root.tint(root.base05, 0.10) : "transparent"
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: root.showPassword ? "\u{f0209}" : "\u{f0208}"
                                 color: root.base04
@@ -571,6 +582,7 @@ ShellRoot {
                             Behavior on color { ColorAnimation { duration: 150 } }
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: root.busy ? "\u{f0450}" : "\u{f0054}"
                                 color: submitBtn.ready ? root.contrastFg(root.base0D) : root.base04
@@ -591,6 +603,7 @@ ShellRoot {
 
                 // Feedback line (error or status).
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.errorText.length > 0 || root.statusText.length > 0
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
@@ -607,6 +620,7 @@ ShellRoot {
                     spacing: 8
 
                     Text {
+                        textFormat: Text.PlainText
                         text: root.username
                         color: userToggle.containsMouse ? root.base0D : root.base04
                         font.family: root.fontFamily
@@ -641,6 +655,7 @@ ShellRoot {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         text: root.sessionName
                         color: root.base04
                         font.family: root.fontFamily
@@ -680,6 +695,7 @@ ShellRoot {
                     spacing: 8
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: pill.glyph
                         color: pillArea.containsMouse ? pill.accentColor : root.base04
@@ -688,6 +704,7 @@ ShellRoot {
                         Behavior on color { ColorAnimation { duration: 150 } }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: pill.label
                         color: pillArea.containsMouse ? root.base05 : root.base04

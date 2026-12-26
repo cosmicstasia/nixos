@@ -12,7 +12,12 @@ DetailPanel {
     panelWidth: 360
 
     readonly property var players: Mpris.players.values || []
-    readonly property var player: players.find(p => p.isPlaying) || players[0] || null
+    // Picked with the chips at the bottom; otherwise whatever is playing.
+    property var chosen: null
+    readonly property var player: players.includes(chosen) ? chosen
+        : players.find(p => p.isPlaying) || players[0] || null
+    onOpenedChanged: if (!opened)
+        chosen = null
     property double livePosition: player ? player.position : 0
 
     Timer {
@@ -67,6 +72,7 @@ DetailPanel {
         opacity: enabledBtn ? 1 : 0.4
 
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: btn.glyph
             color: btn.primary ? Theme.base00 : btn.active ? Theme.base0D : Theme.base05
@@ -136,6 +142,7 @@ DetailPanel {
                 spacing: 3
 
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     elide: Text.ElideRight
                     text: root.player ? (root.player.trackTitle || "Unknown title") : ""
@@ -145,6 +152,7 @@ DetailPanel {
                     font.bold: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: text.length > 0
                     width: parent.width
                     elide: Text.ElideRight
@@ -154,6 +162,7 @@ DetailPanel {
                     font.pixelSize: 12
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: text.length > 0
                     width: parent.width
                     elide: Text.ElideRight
@@ -207,7 +216,7 @@ DetailPanel {
                     onClicked: mouse => {
                         if (!root.player || !root.player.canSeek || seekTrack.width <= 0)
                             return;
-                        const frac = Math.max(0, Math.min(1, mouse.x / seekTrack.width));
+                        const frac = Math.max(0, Math.min(1, (mouse.x - 6) / seekTrack.width));
                         const target = frac * root.player.length;
                         root.player.position = target;
                         root.livePosition = target;
@@ -220,6 +229,7 @@ DetailPanel {
                 height: 14
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.left: parent.left
                     text: root.fmtTime(root.livePosition)
                     color: Theme.base04
@@ -227,6 +237,7 @@ DetailPanel {
                     font.pixelSize: 10
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.right: parent.right
                     text: root.fmtTime(root.player ? root.player.length : 0)
                     color: Theme.base04
@@ -309,6 +320,7 @@ DetailPanel {
                     color: isCurrent ? Theme.base0D : Theme.base01
 
                     Text {
+                        textFormat: Text.PlainText
                         id: pLabel
                         anchors.centerIn: parent
                         width: Math.min(implicitWidth, 104)
@@ -321,8 +333,7 @@ DetailPanel {
                     }
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: if (modelData.canTogglePlaying)
-                            modelData.togglePlaying()
+                        onClicked: root.chosen = modelData
                     }
                 }
             }

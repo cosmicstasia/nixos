@@ -5,7 +5,6 @@
 // ~/.local/state/dotfiles/monitors/settings.
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import "../../Ui"
 import "../.."
@@ -107,6 +106,8 @@ Panel {
         if (!name || root.selectedName === name)
             return;
         root.selectedName = name;
+        brightnessSetTimer.stop();
+        root.brightness = -1;
         root.queryBrightness();
     }
 
@@ -194,8 +195,27 @@ Panel {
             root.applyLayout(rects);
     }
 
+    // A display that grew may now cover its neighbour; put it back beside it.
+    property string resized: ""
+    onLayoutRectsChanged: if (root.resized !== "")
+        Qt.callLater(root.fixOverlap)
+    function fixOverlap() {
+        if (root.busy || root.confirming || root.resized === "")
+            return;
+        const name = root.resized;
+        root.resized = "";
+        const rects = root.layoutRects;
+        const own = rects.find(r => r.name === name);
+        if (!own || !rects.some(r => r.name !== name && Model.overlaps(own, r)))
+            return;
+        const next = Model.dropDisplay(rects, name, own.x, own.y, 0);
+        if (next)
+            root.applyLayout(next);
+    }
+
     function keepChange() {
         root.confirmLeft = 0;
+        root.resized = root.current ? root.current.name : "";
         root.runAction(["keep"]);
     }
 
@@ -240,6 +260,7 @@ Panel {
     }
 
     component SectionLabel: Text {
+        textFormat: Text.PlainText
         color: Theme.base04
         font.family: Theme.font
         font.pixelSize: 10
@@ -262,6 +283,7 @@ Panel {
         implicitWidth: pillText.implicitWidth + 18
 
         Text {
+            textFormat: Text.PlainText
             id: pillText
             anchors.centerIn: parent
             text: pill.label
@@ -343,6 +365,9 @@ Panel {
         stdout: StdioCollector {
             waitForEnd: true
             onStreamFinished: {
+                // A slow monitor can answer in the middle of a drag.
+                if (brightnessSetTimer.running || brightnessSetProc.running)
+                    return;
                 const value = parseInt(String(text || "").trim(), 10);
                 root.brightness = isNaN(value) || value < 1 ? -1 : value;
             }
@@ -386,26 +411,13 @@ Panel {
         }
     }
 
-    // The icon this panel hangs from. The keyboard shortcut does not go
-    // through the icon, so then use the one on the focused screen.
-    readonly property var barIcon: {
-        if (Ui.popoverOwner === root.pluginId && Ui.popoverAnchor)
-            return Ui.popoverAnchor;
-        const icons = root.pluginHost ? root.pluginHost.barWidgets(root.pluginId) : [];
-        const focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "";
-        for (let i = 0; i < icons.length; i++)
-            if (icons[i] && icons[i].bar && icons[i].bar.screen && icons[i].bar.screen.name === focused)
-                return icons[i];
-        return icons.length > 0 ? icons[0] : null;
-    }
-
     BarPopover {
         id: overlay
         shown: root.opened
         title: "Display"
         cardWidth: 560
         popoverName: "monitor-popover"
-        anchorItem: root.barIcon
+        anchorItem: Ui.popoverOwner === root.pluginId ? Ui.popoverAnchor : null
         onDismissed: root.close()
 
         Flickable {
@@ -475,6 +487,7 @@ Panel {
                     border.color: Theme.base0D
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.left: parent.left
                         anchors.leftMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
@@ -494,6 +507,7 @@ Panel {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.errorText.length > 0
                     width: parent.width
                     wrapMode: Text.WordWrap
@@ -518,6 +532,7 @@ Panel {
                     spacing: 3
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: root.current
@@ -529,6 +544,7 @@ Panel {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: root.current
@@ -561,6 +577,7 @@ Panel {
                             text: "Brightness"
                         }
                         Text {
+                            textFormat: Text.PlainText
                             id: brightnessPct
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
@@ -605,7 +622,6 @@ Panel {
                                 if (pressed)
                                     setFromX(mouse.x);
                             }
-                            onReleased: root.pendingBrightness = root.brightness
                         }
                     }
                 }
@@ -630,7 +646,7 @@ Panel {
                                 active: root.current !== null
                                     && Model.normalizeScale(root.current.scale)
                                         === Model.cleanScale(modelData, root.current.width, root.current.height)
-                                enabled: !root.busy
+                                enabled: !root.busy && !root.confirming
                                 onClicked: root.setScale(modelData)
                             }
                         }
@@ -654,7 +670,7 @@ Panel {
                                 label: Model.resolutionLabel(modelData)
                                 active: root.current !== null
                                     && (root.current.width + "x" + root.current.height) === modelData
-                                enabled: !root.busy
+                                enabled: !root.busy && !root.confirming
                                 onClicked: root.setResolution(modelData)
                             }
                         }
@@ -676,6 +692,7 @@ Panel {
                             text: "Refresh rate"
                         }
                         Text {
+                            textFormat: Text.PlainText
                             id: refreshNow
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
@@ -697,7 +714,7 @@ Panel {
                                 label: modelData.label + " Hz"
                                 active: root.current !== null
                                     && Math.round(Number(root.current.refreshRate) || 0) === Number(modelData.label)
-                                enabled: !root.busy
+                                enabled: !root.busy && !root.confirming
                                 onClicked: root.setRefresh(modelData.rate)
                             }
                         }
@@ -721,7 +738,7 @@ Panel {
                                 label: modelData + "°"
                                 active: root.current !== null
                                     && (Number(root.current.transform) % 4) === Math.round(modelData / 90)
-                                enabled: !root.busy
+                                enabled: !root.busy && !root.confirming
                                 onClicked: root.setRotation(modelData)
                             }
                         }
@@ -743,6 +760,7 @@ Panel {
                             text: "External display mode"
                         }
                         Text {
+                            textFormat: Text.PlainText
                             id: mirrorHint
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
@@ -758,13 +776,13 @@ Panel {
                         OptionPill {
                             label: "Mirror"
                             active: root.mirroredNow
-                            enabled: !root.busy
+                            enabled: !root.busy && !root.confirming
                             onClicked: root.setMirror(true)
                         }
                         OptionPill {
                             label: "Extend"
                             active: !root.mirroredNow
-                            enabled: !root.busy
+                            enabled: !root.busy && !root.confirming
                             onClicked: root.setMirror(false)
                         }
                     }
@@ -785,6 +803,7 @@ Panel {
                             text: "Arrangement"
                         }
                         Text {
+                            textFormat: Text.PlainText
                             id: layoutHint
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
@@ -850,6 +869,7 @@ Panel {
                                 border.color: isCurrent ? Theme.base0D : Theme.base03
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     width: parent.width - 6
                                     horizontalAlignment: Text.AlignHCenter
@@ -919,7 +939,7 @@ Panel {
                             OptionPill {
                                 required property var modelData
                                 label: modelData[1]
-                                enabled: !root.busy
+                                enabled: !root.busy && !root.confirming
                                 onClicked: root.placeDisplay(modelData[0])
                             }
                         }
@@ -929,7 +949,7 @@ Panel {
                 Text {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Changes apply immediately. Scale, resolution, refresh and rotation ask to be kept and revert after 15 seconds; everything is saved for this monitor by its EDID identity, then re-applied on config reload, hotplug and re-login. External brightness uses DDC/CI when available and is hidden otherwise."
+                    text: "Saved for this display. Scale, resolution, refresh rate and rotation go back after 15 seconds unless you keep them."
                     color: Theme.base03
                     font.family: Theme.font
                     font.pixelSize: 9

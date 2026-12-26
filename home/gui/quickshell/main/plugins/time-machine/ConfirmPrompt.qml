@@ -78,6 +78,7 @@ Item {
                     border.color: Theme.base02
 
                     Text {
+                        textFormat: Text.PlainText
                         id: cancelLabel
                         anchors.centerIn: parent
                         text: root.cancelText
@@ -102,6 +103,7 @@ Item {
                         : (root.destructive ? Theme.base0F : Theme.base0D)
 
                     Text {
+                        textFormat: Text.PlainText
                         id: confirmLabel
                         anchors.centerIn: parent
                         text: root.confirmText

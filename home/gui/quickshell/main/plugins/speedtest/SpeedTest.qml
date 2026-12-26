@@ -330,6 +330,7 @@ Panel {
             spacing: 0
 
             Text {
+                textFormat: Text.PlainText
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: dial.reading < 10
                     ? dial.reading.toFixed(1) : String(Math.round(dial.reading))
@@ -348,6 +349,7 @@ Panel {
         }
 
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             text: dial.label
@@ -419,6 +421,7 @@ Panel {
                     spacing: 14
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         visible: root.connectionName.length > 0
@@ -431,6 +434,7 @@ Panel {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         visible: root.phaseText().length > 0
@@ -460,6 +464,7 @@ Panel {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: root.pingMs >= 0
                         text: "Ping " + (root.pingMs >= 10 ? Math.round(root.pingMs) : root.pingMs.toFixed(1))
@@ -504,6 +509,7 @@ Panel {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         width: Math.min(440, keyCatcher.width - 48)
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: root.failed
@@ -552,8 +558,8 @@ Panel {
                 return;
             }
             root.running = false;
-            root.phase = "";
             if (code !== 0) {
+                root.phase = "";
                 root.error = root.stderrText.length > 0 ? root.stderrText : "Speed test failed";
             }
         }

@@ -28,7 +28,7 @@ Singleton {
     })
     readonly property int cornerRadius: 8
     readonly property int gapsOut: 10
-    readonly property var easeOut: [0.16, 1, 0.3, 1]
+    readonly property var easeOut: [0.16, 1, 0.3, 1, 1, 1]
 
     function space(px) {
         return px;

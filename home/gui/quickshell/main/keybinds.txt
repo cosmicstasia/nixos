@@ -19,6 +19,8 @@ Apps and shell
   SUPER+Alt+Shift+D          Toggle bottom dock
   SUPER+N                    Notification centre
   SUPER+Shift+N              Do not disturb
+  SUPER+Alt+N                Replay recent notifications
+  SUPER+Ctrl+N               Control notifications with the keyboard
   SUPER + drag               Move bar icons (left / centre / right)
 
 Launcher (while open)
@@ -35,6 +37,7 @@ Windows and session
   SUPER+F                    Fullscreen
   SUPER+M                    Minimize window to the dock
   SUPER+T                    Toggle floating
+  SUPER+drag                 Move window (right button resizes)
   SUPER+Escape               Lock screen
   SUPER+Shift+Escape         Power menu
   SUPER+Shift+Q              Log out

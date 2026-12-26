@@ -76,6 +76,7 @@ Scope {
     }
 
     component Glyph: Text {
+        textFormat: Text.PlainText
         color: Theme.base05
         font.family: Theme.font
         font.pixelSize: 15
@@ -85,6 +86,7 @@ Scope {
         color: Theme.base05
         font.family: Theme.font
         font.pixelSize: 13
+        textFormat: Text.PlainText
         verticalAlignment: Text.AlignVCenter
     }
     // A clickable bar item with a hover highlight. Optional SUPER+drag
@@ -103,10 +105,24 @@ Scope {
         signal dragMoved(real sceneX)
         signal dragEnded(real sceneX)
         signal dragCanceled()
+        // Name of the panel this icon opens (see DetailPanel.qml).
+        property string detail: ""
+        readonly property string screenName: QsWindow.window && QsWindow.window.screen
+            ? QsWindow.window.screen.name : ""
+        readonly property real centerX: {
+            let x = chip.width / 2;
+            for (let item = chip; item; item = item.parent)
+                x += item.x;
+            return x;
+        }
+        Component.onCompleted: if (chip.detail !== "")
+            Ui.registerDetailIcon(chip.detail, chip)
+        Component.onDestruction: if (chip.detail !== "")
+            Ui.unregisterDetailIcon(chip.detail, chip)
         implicitWidth: row.implicitWidth + 14
         implicitHeight: 22
         radius: 4
-        color: hovered ? Theme.base01 : "transparent"
+        color: hovered || (detail !== "" && Ui.detail === detail) ? Theme.base01 : "transparent"
         Row {
             id: row
             anchors.centerIn: parent
@@ -452,6 +468,13 @@ Scope {
                             item.manifest = PluginRegistry.manifestFor(widgetSlot.widgetId);
                         PluginRegistry.registerBarWidget(widgetSlot.widgetId, item);
                     }
+                    Connections {
+                        target: ShellConfig
+                        function onRevisionChanged() {
+                            if (pluginLoader.item && "settings" in pluginLoader.item)
+                                pluginLoader.item.settings = ShellConfig.settingsFor(widgetSlot.widgetId);
+                        }
+                    }
                     Component.onDestruction: {
                         if (item)
                             PluginRegistry.unregisterBarWidget(widgetSlot.widgetId, item);
@@ -662,7 +685,7 @@ Scope {
                     WidgetChip {
                         id: trayChevron
                         widgetKey: "tray"
-                        color: Ui.detail === "tray-manage" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                        detail: "tray-manage"
 
                         Glyph {
                             text: trayBar.expanded ? "\u{f054}" : "\u{f053}"
@@ -732,7 +755,7 @@ Scope {
                 id: nixosComponent
                 WidgetChip {
                     widgetKey: "nixos"
-                    color: Ui.detail === "nixos" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "nixos"
                     Glyph {
                         text: "\u{f313}"
                         font.pixelSize: 16
@@ -760,7 +783,9 @@ Scope {
                                 required property int index
                                 readonly property int wsId: index + 1
                                 readonly property var ws: Hyprland.workspaces.values.find(w => w.id === wsId)
-                                readonly property bool active: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id === wsId : false
+                                readonly property var monitor: Hyprland.monitorFor(bar.screen)
+                                readonly property bool active: monitor && monitor.activeWorkspace
+                                    ? monitor.activeWorkspace.id === wsId : false
                                 readonly property bool urgent: ws ? ws.urgent : false
                                 readonly property bool occupied: ws !== undefined
                                 width: 24
@@ -769,6 +794,7 @@ Scope {
                                 color: active ? Theme.base0D : urgent ? Theme.base08 : tagArea.containsMouse ? Theme.base01 : "transparent"
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: wsId
                                     font.family: Theme.font
@@ -834,11 +860,7 @@ Scope {
                         text: Qt.formatDateTime(clock.date, "ddd MMM d  h:mm AP")
                     }
                     onClicked: mouse => {
-                        Ui.closeTrayMenu();
-                        Ui.detail = "";
-                        Ui.quickOpen = false;
                         if (mouse.button === Qt.RightButton) {
-                            Ui.calendarOpen = false;
                             root.run(["qs", "-c", "main", "ipc", "call", "plugins", "toggle", "world-clock"]);
                             return;
                         }
@@ -854,7 +876,7 @@ Scope {
                     widgetKey: "media"
                     Timer { id: mediaCooldown; interval: 600 }
                     visible: root.player !== null && root.player.trackTitle !== ""
-                    color: Ui.detail === "media" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "media"
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
@@ -883,7 +905,9 @@ Scope {
                     }
 
                     Label {
-                        width: Math.min(implicitWidth, 220)
+                        // Shrinks, then goes, before the bar's halves overlap.
+                        visible: bar.mediaRoom >= 40
+                        width: Math.min(implicitWidth, 220, Math.max(0, bar.mediaRoom))
                         elide: Text.ElideRight
                         text: root.player ? root.player.trackTitle + (root.player.trackArtist ? "  ·  " + root.player.trackArtist : "") : ""
                     }
@@ -923,7 +947,7 @@ Scope {
                 WidgetChip {
                     widgetKey: "volume"
                     visible: root.sink !== null
-                    color: Ui.detail === "audio" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "audio"
                     Glyph {
                         text: root.volumeIcon()
                         color: root.sink && root.sink.audio && root.sink.audio.muted ? Theme.base03 : Theme.base05
@@ -956,7 +980,7 @@ Scope {
                 WidgetChip {
                     id: net
                     widgetKey: "network"
-                    color: Ui.detail === "network" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "network"
                     readonly property var device: Networking.devices.values.find(d => d.connected) || null
                     readonly property var wifi: device && device.type === DeviceType.Wifi ? device.networks.values.find(n => n.connected) || null : null
                     Glyph {
@@ -973,7 +997,7 @@ Scope {
                     id: bt
                     widgetKey: "bluetooth"
                     visible: Bluetooth.defaultAdapter !== null
-                    color: Ui.detail === "bluetooth" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "bluetooth"
                     readonly property int connected: Bluetooth.devices.values.filter(d => d.connected).length
                     Glyph {
                         text: !Bluetooth.defaultAdapter || !Bluetooth.defaultAdapter.enabled ? "\u{f00b2}" : bt.connected > 0 ? "\u{f00b1}" : "\u{f00af}"
@@ -993,7 +1017,7 @@ Scope {
                     id: podsChip
                     widgetKey: "pods"
                     visible: PodsState.available
-                    color: Ui.detail === "pods" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "pods"
                     PodsIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         iconSize: 15
@@ -1021,7 +1045,7 @@ Scope {
                     id: tailscale
                     widgetKey: "tailscale"
                     visible: TailscaleState.installed
-                    color: Ui.detail === "tailscale" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "tailscale"
                     TailscaleIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         iconSize: 15
@@ -1045,7 +1069,7 @@ Scope {
                     widgetKey: "screentime"
                     readonly property bool overGoal: ScreenTimeState.goalMinutes > 0 &&
                         ScreenTimeState.todaySeconds > ScreenTimeState.goalMinutes * 60
-                    color: Ui.detail === "screentime" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "screentime"
                     Glyph {
                         text: ScreenTimeState.paused ? "\u{f03e4}" : "\u{f051b}"
                         color: ScreenTimeState.paused ? Theme.base03
@@ -1071,7 +1095,7 @@ Scope {
                 WidgetChip {
                     id: battery
                     widgetKey: "battery"
-                    color: Ui.detail === "battery" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
+                    detail: "battery"
                     readonly property var dev: UPower.displayDevice
                     readonly property real frac: dev ? (dev.percentage > 1 ? dev.percentage / 100 : dev.percentage) : 0
                     readonly property bool charging: dev && dev.state === UPowerDeviceState.Charging
@@ -1174,6 +1198,21 @@ Scope {
                 }
                 default: return id === "network" || id === "notifications" || id === "power";
                 }
+            }
+
+            // Space for the track title once everything else on the right side
+            // has its place. Leaves out the media slot itself, whose width
+            // depends on this.
+            readonly property real mediaRoom: {
+                if (BarState.rightOrder.indexOf("media") === -1)
+                    return 220;
+                let used = 0;
+                for (let i = 0; i < rightRepeater.count; i++) {
+                    const slot = rightRepeater.itemAt(i);
+                    if (slot && slot.visible && slot.widgetId !== "media")
+                        used += slot.width + rightRow.spacing;
+                }
+                return bar.width / 2 - centerRow.width / 2 - used - 12 - 60;
             }
 
             Row {

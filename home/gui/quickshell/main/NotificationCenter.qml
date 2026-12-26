@@ -48,6 +48,7 @@ Scope {
             radius: 4
             color: on ? Theme.base0D : pillArea.containsMouse ? Theme.base02 : Theme.base01
             Text {
+                textFormat: Text.PlainText
                 id: pillText
                 anchors.centerIn: parent
                 text: pill.label
@@ -76,10 +77,10 @@ Scope {
                 margins: 10
             }
             width: 400
-            radius: 6
+            radius: 14
             color: Theme.base00
-            border.width: 2
-            border.color: Theme.base0D
+            border.width: 1
+            border.color: Qt.rgba(Theme.base0D.r, Theme.base0D.g, Theme.base0D.b, 0.38)
             focus: true
             Keys.onEscapePressed: NotifState.centerOpen = false
 
@@ -168,6 +169,7 @@ Scope {
                         Row {
                             width: parent.width
                             Text {
+                                textFormat: Text.PlainText
                                 width: parent.width - stamp.width
                                 elide: Text.ElideRight
                                 text: card.appName
@@ -176,6 +178,7 @@ Scope {
                                 font.pixelSize: 11
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 id: stamp
                                 text: card.time
                                 color: Theme.base03
@@ -184,6 +187,7 @@ Scope {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             wrapMode: Text.Wrap
                             text: card.summary

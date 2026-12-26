@@ -81,6 +81,7 @@ DetailPanel {
                         source: row.modelData.icon
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 24
                         elide: Text.ElideRight
@@ -107,6 +108,7 @@ DetailPanel {
                         border.color: Theme.base02
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: row.pinned ? "Pinned" : "Pin"
                             color: row.pinned ? Theme.base00 : Theme.base04
@@ -131,6 +133,7 @@ DetailPanel {
                         border.color: Theme.base02
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: row.hidden ? "Hidden" : "Hide"
                             color: row.hidden ? Theme.base00 : Theme.base04

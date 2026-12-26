@@ -119,9 +119,13 @@ Singleton {
             // So is a timed event's when it ends at midnight.
             if ((allDay || endTime === "00:00") && last > sd)
                 last.setDate(last.getDate() - 1);
-            const cur = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate());
+            // Long events start at the first day asked for, not at their own
+            // beginning, which can be months back.
+            const from = parseKey(root._rangeStart);
+            const first = from && from > sd ? from : sd;
+            const cur = new Date(first.getFullYear(), first.getMonth(), first.getDate());
             let span = 0;
-            while (cur <= last && span < 31) {
+            while (cur <= last && span < 62) {
                 const k = dateKey(cur);
                 if (!map[k])
                     map[k] = [];
@@ -196,6 +200,8 @@ Singleton {
         ]);
     }
 
+    signal added()
+
     function quickAdd(text) {
         const cleaned = String(text || "").trim();
         if (!cleaned || addProc.running || !root.configured)
@@ -203,7 +209,9 @@ Singleton {
         root.adding = true;
         root.actionStatus = "Adding event…";
         root.error = "";
-        addProc.command = ["gcalcli", "--nocolor", "quick", cleaned];
+        // With several calendars gcalcli asks which one; the first it offers is
+        // the account's own.
+        addProc.command = ["sh", "-c", "printf '0\\n' | gcalcli --nocolor quick -- \"$1\"", "sh", cleaned];
         addProc.running = true;
     }
 
@@ -274,6 +282,7 @@ Singleton {
         onExited: code => {
             root.adding = false;
             if (code === 0) {
+                root.added();
                 root.actionStatus = "Event added";
                 statusTimer.restart();
                 root.refresh();

@@ -46,6 +46,7 @@ DetailPanel {
     }
 
     component SectionLabel: Text {
+        textFormat: Text.PlainText
         color: Theme.base03
         font.family: Theme.font
         font.pixelSize: 10
@@ -71,6 +72,7 @@ DetailPanel {
             color: iconArea.containsMouse && slider.allowMute ? Theme.base01 : "transparent"
 
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: slider.glyph
                 color: slider.muted ? Theme.base03 : Theme.base05
@@ -131,6 +133,7 @@ DetailPanel {
         }
 
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             width: 32
             horizontalAlignment: Text.AlignRight
@@ -174,6 +177,7 @@ DetailPanel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 16
                 elide: Text.ElideRight
@@ -305,6 +309,7 @@ DetailPanel {
                 spacing: 4
 
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     elide: Text.ElideRight
                     text: root.streamLabel(modelData)

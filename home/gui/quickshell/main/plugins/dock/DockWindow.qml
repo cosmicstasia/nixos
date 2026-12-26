@@ -270,6 +270,13 @@ PanelWindow {
     window.dragOffset = 0
   }
 
+  // The app under an open menu, or being dragged, can go away at any time.
+  onMenuSlotChanged: if (!window.menuSlot && window.menuOpen) window.closeMenu()
+  Connections {
+    target: window.dock ? window.dock.itemModel : null
+    function onCountChanged() { if (window.dragging) window.endDrag() }
+  }
+
   function closeMenu() {
     window.menuItem = null
     window.settingsMenu = false

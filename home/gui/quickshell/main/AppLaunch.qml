@@ -18,6 +18,10 @@ Singleton {
         Quickshell.execDetached(context);
     }
 
+    // Stays open at the end, so a failed build can be read.
+    readonly property var rebuild: ["ghostty", "-e", "bash", "-lc",
+        "nh os switch ~/nixos; code=$?; echo; read -rsn1 -p \"$([ $code = 0 ] && echo Done || echo \"Failed ($code)\"). Press any key to close.\""]
+
     // DesktopEntry.execute() ignores Terminal=true, so open the terminal here.
     function entry(app) {
         if (!app || !app.command || app.command.length === 0)

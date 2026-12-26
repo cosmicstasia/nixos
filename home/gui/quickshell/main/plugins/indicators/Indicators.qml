@@ -347,6 +347,7 @@ BarWidget {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     id: glyph
                     anchors.centerIn: parent
                     text: root.glyphFor(slot.modelData)
@@ -369,6 +370,7 @@ BarWidget {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: slot.modelData === "reminders" && root.reminderCount > 1
                     anchors.right: parent.right
                     anchors.rightMargin: 1
@@ -426,6 +428,7 @@ BarWidget {
             implicitHeight: tooltipLabel.implicitHeight + 16
 
             Text {
+                textFormat: Text.PlainText
                 id: tooltipLabel
                 anchors.centerIn: parent
                 text: root.tooltipText

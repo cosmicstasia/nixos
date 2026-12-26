@@ -16,8 +16,10 @@ BarWidget {
 
     readonly property bool hasReminders: root.reminderCount > 0
 
-    visible: root.hasReminders
-    implicitWidth: root.hasReminders ? 26 : 0
+    // The indicator strip already shows a bell for pending reminders.
+    readonly property bool shown: root.hasReminders && BarState.sectionOf("indicators") === ""
+    visible: root.shown
+    implicitWidth: root.shown ? 26 : 0
     implicitHeight: 22
 
     onClicked: function(mouse) {
@@ -45,6 +47,7 @@ BarWidget {
             font.pixelSize: 14
         }
         Text {
+            textFormat: Text.PlainText
             anchors.right: parent.right
             anchors.rightMargin: 1
             anchors.bottom: parent.bottom
@@ -60,7 +63,7 @@ BarWidget {
 
     PanelWindow {
         id: tooltip
-        visible: root.hovered && root.hasReminders
+        visible: root.hovered && root.shown
         screen: root.bar ? root.bar.screen : null
         color: "transparent"
         anchors {
@@ -96,6 +99,7 @@ BarWidget {
                 spacing: 4
 
                 Text {
+                    textFormat: Text.PlainText
                     text: root.reminderCount === 1 ? "1 pending reminder" : root.reminderCount + " pending reminders"
                     color: Theme.base0D
                     font.family: Theme.font

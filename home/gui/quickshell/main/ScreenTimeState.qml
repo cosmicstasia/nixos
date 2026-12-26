@@ -165,7 +165,22 @@ Singleton {
         return raw.replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
     }
 
+    // Looked up for every app each time the numbers move.
+    property var _apps: ({})
+    Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() {
+            root._apps = {};
+        }
+    }
+
     function resolveApp(id) {
+        if (!root._apps[id])
+            root._apps[id] = root.findApp(id);
+        return root._apps[id];
+    }
+
+    function findApp(id) {
         if (!id)
             return { name: "Desktop", icon: "" };
         const lower = id.toLowerCase();
@@ -178,7 +193,7 @@ Singleton {
                 if (eid === lower || eid === lower + ".desktop" || wm === lower) {
                     return {
                         name: a.name || prettyAppName(id),
-                        icon: a.icon ? Quickshell.iconPath(a.icon, "") : ""
+                        icon: a.icon ? Quickshell.iconPath(a.icon, true) : ""
                     };
                 }
             }

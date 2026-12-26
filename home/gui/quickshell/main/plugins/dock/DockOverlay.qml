@@ -9,8 +9,13 @@ PanelWindow {
 
     property bool shown: false
 
+    // Fixed when it opens, so it does not follow the pointer to another screen.
+    property string homeScreen: ""
+    onShownChanged: if (shown)
+        window.homeScreen = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+
     readonly property var targetScreen: {
-        const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "";
+        const name = window.homeScreen;
         for (let i = 0; i < Quickshell.screens.length; i++) {
             if (String(Quickshell.screens[i].name) === name)
                 return Quickshell.screens[i];

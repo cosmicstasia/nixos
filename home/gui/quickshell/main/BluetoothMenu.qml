@@ -38,13 +38,60 @@ DetailPanel {
         return "Click to pair";
     }
 
+    property var pairingDevice: null
+    property string message: ""
+
     function activateDevice(d) {
-        if (d.connected)
+        root.message = "";
+        if (d.connected) {
             d.disconnect();
-        else if (d.paired || d.bonded)
+        } else if (d.paired || d.bonded) {
             d.connect();
-        else
+        } else {
+            root.pairingDevice = d;
             d.pair();
+        }
+    }
+
+    // Finish what a click on a new device means: trust it and connect.
+    Connections {
+        target: root.pairingDevice
+        function onPairingChanged() {
+            const d = root.pairingDevice;
+            if (!d || d.pairing)
+                return;
+            pairResult.restart();
+        }
+    }
+    Timer {
+        id: pairResult
+        // "Paired" can arrive just after "no longer pairing".
+        interval: 400
+        onTriggered: {
+            const d = root.pairingDevice;
+            root.pairingDevice = null;
+            if (!d)
+                return;
+            if (d.paired || d.bonded) {
+                d.trusted = true;
+                d.connect();
+            } else {
+                root.message = "Could not pair with " + root.deviceName(d)
+                    + ". If it needs a PIN, right-click the Bluetooth icon to pair it in bluetui.";
+            }
+        }
+    }
+
+    // Discovery drains the battery and can disturb audio.
+    onOpenedChanged: {
+        root.message = "";
+        if (!opened && root.adapter && root.adapter.discovering)
+            root.adapter.discovering = false;
+    }
+    Timer {
+        interval: 30000
+        running: root.opened && root.adapter !== null && root.adapter.discovering
+        onTriggered: root.adapter.discovering = false
     }
 
     Item {
@@ -91,6 +138,7 @@ DetailPanel {
         visible: root.adapter !== null
 
         Text {
+            textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             text: !root.adapter ? "No adapter"
@@ -111,6 +159,7 @@ DetailPanel {
             color: scanArea.containsMouse ? Theme.base02 : Theme.base01
 
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: root.adapter && root.adapter.discovering ? "Stop" : "Scan"
                 color: Theme.base05
@@ -162,6 +211,7 @@ DetailPanel {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.modelData.connected ? "\u{f00b1}" : "\u{f00af}"
                     color: row.modelData.connected ? Theme.base0D : Theme.base05
@@ -174,6 +224,7 @@ DetailPanel {
                     spacing: 1
 
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         elide: Text.ElideRight
                         text: root.deviceName(row.modelData)
@@ -183,6 +234,7 @@ DetailPanel {
                         font.bold: row.modelData.connected
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: root.deviceSub(row.modelData)
                         color: Theme.base03
                         font.family: Theme.font
@@ -195,8 +247,37 @@ DetailPanel {
                 id: rowArea
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: root.activateDevice(row.modelData)
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.LeftButton)
+                        root.activateDevice(row.modelData);
+                    else if ((row.modelData.paired || row.modelData.bonded) && !row.modelData.connected)
+                        row.modelData.forget();
+                }
             }
         }
+    }
+
+    Text {
+        textFormat: Text.PlainText
+        visible: root.message.length > 0
+        width: parent.width
+        wrapMode: Text.WordWrap
+        text: root.message
+        color: Theme.base08
+        font.family: Theme.font
+        font.pixelSize: 11
+    }
+
+    Text {
+        textFormat: Text.PlainText
+        visible: root.adapter !== null && root.adapter.enabled
+        width: parent.width
+        wrapMode: Text.WordWrap
+        text: root.devices.length === 0 ? "No devices yet. Press Scan to look for some."
+            : "Click to connect · right-click a disconnected one to forget"
+        color: Theme.base03
+        font.family: Theme.font
+        font.pixelSize: 10
     }
 }

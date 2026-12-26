@@ -87,6 +87,7 @@ DetailPanel {
     }
 
     component SectionTitle: Text {
+        textFormat: Text.PlainText
         color: Theme.base03
         font.family: Theme.font
         font.pixelSize: 10
@@ -118,6 +119,7 @@ DetailPanel {
         height: 32
 
         Text {
+            textFormat: Text.PlainText
             id: bLabel
             anchors.left: parent.left
             anchors.top: parent.top
@@ -128,6 +130,7 @@ DetailPanel {
             font.bold: true
         }
         Text {
+            textFormat: Text.PlainText
             anchors.left: bLabel.right
             anchors.leftMargin: 10
             anchors.right: bPct.left
@@ -154,6 +157,7 @@ DetailPanel {
                 font.pixelSize: 11
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 text: batteryRow.level < 0 ? "—" : batteryRow.level + "%"
                 color: batteryRow.low ? Theme.base08 : Theme.base05
@@ -198,6 +202,7 @@ DetailPanel {
             spacing: 1
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 text: toggleRow.label
@@ -206,6 +211,7 @@ DetailPanel {
                 font.pixelSize: 12
             }
             Text {
+                textFormat: Text.PlainText
                 visible: toggleRow.caption !== ""
                 width: parent.width
                 elide: Text.ElideRight
@@ -261,6 +267,7 @@ DetailPanel {
             spacing: 1
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 text: PodsState.displayName
@@ -270,6 +277,7 @@ DetailPanel {
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
                 text: root.subtitle
@@ -281,6 +289,7 @@ DetailPanel {
     }
 
     Text {
+        textFormat: Text.PlainText
         visible: PodsState.actionStatus !== "" || (PodsState.lastError !== "" && PodsState.daemonReachable)
         width: parent.width
         wrapMode: Text.WordWrap
@@ -386,6 +395,7 @@ DetailPanel {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.modeLabel(modeButton.modelData)
                             color: modeButton.selected ? Theme.base00 : Theme.base05
@@ -421,6 +431,7 @@ DetailPanel {
             font.pixelSize: 12
         }
         Text {
+            textFormat: Text.PlainText
             anchors.right: parent.right
             anchors.top: parent.top
             text: PodsState.adaptiveNoiseLevel + "%"
@@ -547,6 +558,7 @@ DetailPanel {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             text: earRow.modelData.label
                             color: earRow.selected ? Theme.base05 : Theme.base04

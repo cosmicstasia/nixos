@@ -246,6 +246,7 @@ FocusScope {
         browserRoot.listError = "";
         browserRoot.currentSnapshot = String(snapshotId);
         browserRoot.currentPath = targetPath;
+        browserRoot.pendingList = null;
 
         var key = String(snapshotId) + "\n" + targetPath;
         if (browserRoot.listCache[key] !== undefined) {
@@ -281,7 +282,9 @@ FocusScope {
             var requestedKey = (request ? request.snapshot + "\n" + request.path : "");
             var record = { entries: payload.entries, truncated: payload.truncated };
             if (requestedKey !== "") browserRoot.listCache[requestedKey] = record;
-            browserRoot.listCache[payload.path ? (String(browserRoot.currentSnapshot) + "\n" + payload.path) : requestedKey] = record;
+            // Under the snapshot that was asked for; the user may have moved on.
+            if (request && payload.path)
+                browserRoot.listCache[request.snapshot + "\n" + payload.path] = record;
             if (requestedKey === String(browserRoot.currentSnapshot) + "\n" + browserRoot.currentPath) {
                 browserRoot.entries = payload.entries;
                 browserRoot.listTruncated = payload.truncated;
@@ -379,6 +382,9 @@ FocusScope {
             ]);
         } else {
             browserRoot.restoreError = payload.error || "restore failed";
+            // The panel may be closed by now.
+            Quickshell.execDetached(["notify-send", "-a", "Time Machine", "-u", "critical",
+                "--", "Restore failed", browserRoot.restoreError]);
         }
         browserRoot.takeFocus();
     }

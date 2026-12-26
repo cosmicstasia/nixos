@@ -96,6 +96,7 @@ DetailPanel {
         color: mbtn.active ? Theme.base0D : (mMouse.containsMouse ? Theme.base02 : "transparent")
 
         Text {
+            textFormat: Text.PlainText
             id: mLabel
             anchors.centerIn: parent
             text: mbtn.label
@@ -131,8 +132,14 @@ DetailPanel {
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDateTime(new Date(), "ddd MMM d")
+                text: {
+                    // Re-read on open and as time is counted, or it would stay
+                    // on the day the shell started.
+                    const _ = [root.opened, ScreenTimeState.revision];
+                    return Qt.formatDateTime(new Date(), "ddd MMM d");
+                }
                 color: Theme.base03
                 font.family: Theme.font
                 font.pixelSize: 11
@@ -157,6 +164,7 @@ DetailPanel {
                 spacing: 4
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: ScreenTimeState.paused ? "\u{f040a}" : "\u{f03e4}"
                     color: ScreenTimeState.paused ? Theme.base0A : Theme.base04
@@ -164,6 +172,7 @@ DetailPanel {
                     font.pixelSize: 11
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: ScreenTimeState.paused ? "Paused" : "Tracking"
                     color: ScreenTimeState.paused ? Theme.base0A : Theme.base04
@@ -191,6 +200,7 @@ DetailPanel {
             height: 36
 
             Text {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: ScreenTimeState.formatFull(root.totalSec)
@@ -206,6 +216,7 @@ DetailPanel {
                 spacing: 1
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.avgSec > 0
                     anchors.right: parent.right
                     text: "7d avg " + ScreenTimeState.formatShort(root.avgSec)
@@ -214,6 +225,7 @@ DetailPanel {
                     font.pixelSize: 11
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.goalSec > 0
                     anchors.right: parent.right
                     text: root.overGoal
@@ -279,6 +291,7 @@ DetailPanel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: {
@@ -469,7 +482,7 @@ DetailPanel {
             spacing: 7
 
             Repeater {
-                model: ScreenTimeState.topApps
+                model: root.opened ? ScreenTimeState.topApps : []
 
                 Item {
                     id: appRow
@@ -509,6 +522,7 @@ DetailPanel {
                                 0.24
                             )
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: String(appRow.modelData.name || "?").charAt(0).toUpperCase()
                                 color: root.appBadgeColor(appRow.modelData.id)
@@ -531,6 +545,7 @@ DetailPanel {
                             height: 14
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.right: appDur.left
                                 anchors.rightMargin: 8
@@ -541,6 +556,7 @@ DetailPanel {
                                 font.pixelSize: 11
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 id: appDur
                                 anchors.right: parent.right
                                 text: ScreenTimeState.formatShort(appRow.modelData.seconds) + "  ·  " + appRow.modelData.pct + "%"
@@ -609,6 +625,7 @@ DetailPanel {
                     border.color: Theme.base0D
 
                     Text {
+                        textFormat: Text.PlainText
                         id: gText
                         anchors.centerIn: parent
                         text: modelData.label
@@ -640,6 +657,7 @@ DetailPanel {
             border.color: root.confirmReset ? Theme.base08 : Theme.base02
 
             Text {
+                textFormat: Text.PlainText
                 id: resetLbl
                 anchors.centerIn: parent
                 text: root.confirmReset ? "Confirm?" : "Reset"

@@ -45,8 +45,8 @@ Rectangle {
     Column {
         anchors.left: parent.left
         anchors.leftMargin: 12
-        anchors.right: controls.left
-        anchors.rightMargin: 8
+        anchors.right: timeColumn.left
+        anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4
 
@@ -55,6 +55,7 @@ Rectangle {
             spacing: 8
 
             Text {
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 width: Math.min(implicitWidth, parent.width - dateText.implicitWidth - 10)
                 text: row.city.name || (row.rowData && row.rowData.label) || ""
@@ -64,6 +65,7 @@ Rectangle {
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 id: dateText
                 text: row.ready
                     ? row.rowData.date + (row.rowData.dayLabel.length > 0 ? " · " + row.rowData.dayLabel : "")
@@ -88,17 +90,22 @@ Rectangle {
     }
 
     Column {
+        id: timeColumn
+        // Fixed, so the strips line up from row to row.
+        width: 112
         anchors.right: controls.left
         anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
 
-        Row {
+        Item {
             anchors.right: parent.right
-            spacing: 3
+            width: timeText.width + (meridiemText.visible ? meridiemText.width + 5 : 0)
+            height: timeText.height
 
             Text {
-                anchors.baseline: parent.bottom
+                id: timeText
+                textFormat: Text.PlainText
                 text: row.ready ? row.rowData.time : "—"
                 color: row.ready ? Theme.base05 : Theme.base03
                 font.family: Theme.font
@@ -106,16 +113,20 @@ Rectangle {
                 font.bold: true
             }
             Text {
-                anchors.baseline: parent.bottom
-                anchors.baselineOffset: 2
+                id: meridiemText
+                textFormat: Text.PlainText
+                anchors.left: timeText.right
+                anchors.leftMargin: 5
+                anchors.baseline: timeText.baseline
                 visible: row.ready && row.rowData.meridiem.length > 0
                 text: row.ready ? row.rowData.meridiem : ""
                 color: Theme.base04
                 font.family: Theme.font
-                font.pixelSize: 10
+                font.pixelSize: 11
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.right: parent.right
             text: row.offsetText
             color: Theme.base04
@@ -143,6 +154,7 @@ Rectangle {
             radius: 4
             color: area.containsMouse && btn.active ? Theme.base02 : "transparent"
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: btn.glyph
                 color: btn.active ? Theme.base05 : Theme.base03

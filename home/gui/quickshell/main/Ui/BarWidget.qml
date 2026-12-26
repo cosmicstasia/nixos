@@ -53,10 +53,6 @@ Item {
     function openPanel() {
         if (!root.pluginHost)
             return;
-        Ui.detail = "";
-        Ui.calendarOpen = false;
-        Ui.quickOpen = false;
-        Ui.closeTrayMenu();
         Ui.setPopoverAnchor(root.pluginId, root);
         root.pluginHost.openPlugin(root.pluginId, "");
     }

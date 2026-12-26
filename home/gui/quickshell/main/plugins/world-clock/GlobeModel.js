@@ -101,6 +101,8 @@ function terminator(sub, steps) {
 // small refraction allowance), used for a subtle shading pass. Returns [] when
 // the whole visible disc is in daylight and a full-disc polygon when it is all
 // night.
+//
+// viewBasis: the axes of the view, for projecting onto the screen.
 function viewBasis(spin, viewLat) {
   var lat = viewLat * DEG
   var lon = spin * DEG
@@ -111,69 +113,35 @@ function viewBasis(spin, viewLat) {
   }
 }
 
+// Walks the limb, then back along the terminator.
 function nightPolygon(sub, spin, viewLat, r, horizon) {
-  var h = horizon === undefined ? -0.833 : horizon
-  var c = Math.sin(h * DEG)
+  var c = Math.sin((horizon === undefined ? -0.833 : horizon) * DEG)
   var s = xyz(sub.lat, sub.lon)
   var basis = viewBasis(spin, viewLat)
-  var sv = dot(s, basis.v)
-  var edge = Math.sqrt(Math.max(0, 1 - sv * sv))
-  var maxs = sv >= 0 ? 1 : edge
-  var mins = sv <= 0 ? -1 : -edge
-  if (maxs <= c) {
-    var full = []
-    for (var f = 0; f < 64; f++) {
-      var fa = f / 64 * 2 * Math.PI
-      full.push({ x: r * Math.cos(fa), y: r * Math.sin(fa) })
+  var sx = dot(s, basis.right), sy = dot(s, basis.up), sz = dot(s, basis.v)
+  var q = Math.hypot(sx, sy)
+  var ux = q > 1e-6 ? sx / q : 1, uy = q > 1e-6 ? sy / q : 0
+  var limb = [], term = []
+  function at(u, v) { return { x: r * (u * ux - v * uy), y: -r * (u * uy + v * ux) } }
+  for (var i = 0; i <= 90; i++) {
+    var v = -Math.cos(i / 90 * Math.PI)
+    var w = Math.sqrt(Math.max(0, 1 - v * v))
+    var lit = function(u) { return q * u + sz * Math.sqrt(Math.max(0, w * w - u * u)) > c }
+    if (lit(-w)) continue
+    var end = w, prev = -w
+    for (var k = 1; k <= 48; k++) {
+      var u = -w + 2 * w * k / 48
+      if (lit(u)) {
+        for (var t = 0; t < 12; t++) { var mid = (prev + u) / 2; if (lit(mid)) u = mid; else prev = mid }
+        end = prev
+        break
+      }
+      prev = u
     }
-    return full
+    limb.push(at(-w, v))
+    term.push(at(end, v))
   }
-  if (mins >= c) return []
-
-  var tmp = Math.abs(s[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]
-  var a = norm(cross(tmp, s))
-  var b = norm(cross(s, a))
-  var k = Math.sqrt(Math.max(0, 1 - c * c))
-  var pts = []
-  var steps = 240
-  for (var i = 0; i < steps; i++) {
-    var t = i / steps * 2 * Math.PI
-    var p = [
-      c * s[0] + k * (a[0] * Math.cos(t) + b[0] * Math.sin(t)),
-      c * s[1] + k * (a[1] * Math.cos(t) + b[1] * Math.sin(t)),
-      c * s[2] + k * (a[2] * Math.cos(t) + b[2] * Math.sin(t))
-    ]
-    if (dot(p, basis.v) > 1e-6) {
-      pts.push({
-        x: dot(p, basis.right) * r,
-        y: -dot(p, basis.up) * r
-      })
-    }
-  }
-  for (var j = 0; j < steps; j++) {
-    var th = j / steps * 2 * Math.PI
-    var px = Math.cos(th)
-    var py = Math.sin(th)
-    var pl = [
-      basis.right[0] * px + basis.up[0] * py,
-      basis.right[1] * px + basis.up[1] * py,
-      basis.right[2] * px + basis.up[2] * py
-    ]
-    if (dot(pl, s) <= c)
-      pts.push({ x: r * px, y: -r * py })
-  }
-  if (pts.length < 3) return []
-  var cx = 0, cy = 0
-  for (var q = 0; q < pts.length; q++) {
-    cx += pts[q].x
-    cy += pts[q].y
-  }
-  cx /= pts.length
-  cy /= pts.length
-  pts.sort(function(A, B) {
-    return Math.atan2(A.y - cy, A.x - cx) - Math.atan2(B.y - cy, B.x - cx)
-  })
-  return pts
+  return limb.length < 2 ? [] : limb.concat(term.reverse())
 }
 
 function declutter(points, minDist) {

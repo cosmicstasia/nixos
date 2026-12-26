@@ -42,6 +42,7 @@ Rectangle {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: titleText
         visible: root.title.length > 0
         anchors.top: parent.top

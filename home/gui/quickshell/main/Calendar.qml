@@ -130,10 +130,10 @@ Scope {
             anchors.topMargin: 8
             width: 632
             height: 368
-            radius: 12
+            radius: 14
             color: Theme.base00
-            border.width: 2
-            border.color: Theme.base0D
+            border.width: 1
+            border.color: Qt.rgba(Theme.base0D.r, Theme.base0D.g, Theme.base0D.b, 0.38)
             opacity: win.amount
             transform: Translate {
                 y: (1 - win.amount) * -12
@@ -211,6 +211,7 @@ Scope {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: Qt.formatDate(new Date(root.year, root.month, 1), "MMMM yyyy")
                                 color: Theme.base05
@@ -251,7 +252,14 @@ Scope {
 
                             MouseArea {
                                 anchors.fill: parent
-                                onWheel: wheel => root.shiftMonth(wheel.angleDelta.y > 0 ? -1 : 1)
+                                property real turned: 0
+                                onWheel: wheel => {
+                                    turned += wheel.angleDelta.y;
+                                    if (Math.abs(turned) >= 120) {
+                                        root.shiftMonth(turned > 0 ? -1 : 1);
+                                        turned = 0;
+                                    }
+                                }
                             }
 
                             Grid {
@@ -262,6 +270,7 @@ Scope {
                                 Repeater {
                                     model: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
                                     Text {
+                                        textFormat: Text.PlainText
                                         required property string modelData
                                         required property int index
                                         width: 38
@@ -293,6 +302,7 @@ Scope {
                                         border.color: Theme.base0D
 
                                         Text {
+                                            textFormat: Text.PlainText
                                             anchors.centerIn: parent
                                             anchors.verticalCenterOffset: cell.modelData.eventCount > 0 ? -3 : 0
                                             text: cell.modelData.day
@@ -393,6 +403,7 @@ Scope {
                                 spacing: 0
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     width: parent.width
                                     elide: Text.ElideRight
                                     text: Qt.formatDate(root.selectedDate, "dddd, MMMM d")
@@ -402,6 +413,7 @@ Scope {
                                     font.bold: true
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: CalendarState.configured
                                     text: CalendarState.loading ? "Syncing…"
                                         : CalendarState.lastSync.length > 0 ? "Google Calendar · synced " + CalendarState.lastSync
@@ -443,9 +455,10 @@ Scope {
 
                         // Error / status line.
                         Text {
+                            textFormat: Text.PlainText
                             visible: CalendarState.error.length > 0 || CalendarState.actionStatus.length > 0
                             width: parent.width
-                            wrapMode: Text.Wrap
+                            elide: Text.ElideRight
                             text: CalendarState.error.length > 0 ? CalendarState.error : CalendarState.actionStatus
                             color: CalendarState.error.length > 0 ? Theme.base08 : Theme.base0B
                             font.family: Theme.font
@@ -518,13 +531,14 @@ Scope {
 
                         // Connected: empty state.
                         Item {
-                            visible: CalendarState.configured && !CalendarState.loading && root.selectedEvents.length === 0
+                            visible: CalendarState.configured && root.selectedEvents.length === 0
                             width: parent.width
                             height: parent.height - 86 - (CalendarState.error.length > 0 || CalendarState.actionStatus.length > 0 ? 22 : 0)
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
-                                text: "No events scheduled"
+                                text: CalendarState.loading ? "Syncing…" : "No events scheduled"
                                 color: Theme.base03
                                 font.family: Theme.font
                                 font.pixelSize: 12
@@ -571,6 +585,7 @@ Scope {
                                     spacing: 2
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         width: parent.width
                                         elide: Text.ElideRight
                                         text: evRow.modelData.title
@@ -580,6 +595,7 @@ Scope {
                                         font.bold: true
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         width: parent.width
                                         elide: Text.ElideRight
                                         text: {
@@ -593,6 +609,7 @@ Scope {
                                         font.pixelSize: 10
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         visible: evRow.modelData.location.length > 0
                                         width: parent.width
                                         elide: Text.ElideRight
@@ -609,12 +626,13 @@ Scope {
                                     anchors.right: parent.right
                                     anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: evRow.modelData.joinUrl ? 44 : 44
+                                    width: 44
                                     height: 22
                                     radius: 4
                                     color: joinArea.containsMouse ? Theme.base0D : Theme.base02
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
                                         text: evRow.modelData.joinUrl ? "Join" : "Open"
                                         color: joinArea.containsMouse ? Theme.base00 : Theme.base05
@@ -656,11 +674,18 @@ Scope {
                                 font.pixelSize: 11
                                 enabled: !CalendarState.adding
                                 onAccepted: {
-                                    if (text.trim().length > 0) {
+                                    if (text.trim().length > 0)
                                         CalendarState.quickAdd(text);
-                                        text = "";
+                                    else
+                                        box.forceActiveFocus();
+                                }
+                                // Keep the text until it is really in the calendar.
+                                Connections {
+                                    target: CalendarState
+                                    function onAdded() {
+                                        quickInput.text = "";
+                                        box.forceActiveFocus();
                                     }
-                                    box.forceActiveFocus();
                                 }
                                 Keys.onEscapePressed: {
                                     text = "";

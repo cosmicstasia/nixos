@@ -38,6 +38,7 @@ Scope {
         }
         function onMutedChanged() {
             root.muted = root.sink.audio.muted;
+            root.value = root.sink.audio.volume;
             if (root.armed)
                 root.flash("volume");
         }
@@ -107,6 +108,7 @@ Scope {
                 spacing: 14
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     color: Theme.base05
                     font.family: Theme.font
@@ -131,6 +133,7 @@ Scope {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     width: 40
                     color: Theme.base05

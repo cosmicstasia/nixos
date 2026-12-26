@@ -32,9 +32,6 @@ Scope {
     IpcHandler {
         target: "quicksettings"
         function toggle(): void {
-            Ui.closeTrayMenu();
-            if (!Ui.quickOpen)
-                Ui.detail = "";
             Ui.quickOpen = !Ui.quickOpen;
         }
     }
@@ -48,6 +45,20 @@ Scope {
                 NightLightState.refresh();
             }
         }
+    }
+    // One writer that always ends on the latest value; separate processes per
+    // drag step could finish out of order.
+    Process {
+        id: brightWrite
+        property int next: -1
+        function flush() {
+            if (running || next < 0)
+                return;
+            command = ["brightnessctl", "-q", "-c", "backlight", "set", next + "%"];
+            next = -1;
+            running = true;
+        }
+        onExited: flush()
     }
     Process {
         id: brightRead
@@ -72,6 +83,7 @@ Scope {
         signal iconClicked
         implicitHeight: 34
         Text {
+            textFormat: Text.PlainText
             id: sIcon
             anchors.verticalCenter: parent.verticalCenter
             width: 28
@@ -120,6 +132,7 @@ Scope {
             }
         }
         Text {
+            textFormat: Text.PlainText
             id: sPct
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
@@ -150,12 +163,14 @@ Scope {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Text {
+                textFormat: Text.PlainText
                 text: tile.icon
                 color: tile.on ? Theme.base00 : Theme.base05
                 font.family: Theme.font
                 font.pixelSize: 18
             }
             Text {
+                textFormat: Text.PlainText
                 width: tile.width - 20
                 elide: Text.ElideRight
                 text: tile.label
@@ -165,6 +180,7 @@ Scope {
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 visible: text.length > 0
                 width: tile.width - 20
                 elide: Text.ElideRight
@@ -222,10 +238,10 @@ Scope {
             anchors.margins: 10
             width: 360
             height: col.implicitHeight + 32
-            radius: 8
+            radius: 14
             color: Theme.base00
-            border.width: 2
-            border.color: Theme.base0D
+            border.width: 1
+            border.color: Qt.rgba(Theme.base0D.r, Theme.base0D.g, Theme.base0D.b, 0.38)
             opacity: win.amount
             transform: Translate {
                 y: (1 - win.amount) * -14
@@ -269,7 +285,8 @@ Scope {
                     value: Math.max(0, root.brightness)
                     onMoved: v => {
                         root.brightness = Math.max(0.01, v);
-                        root.run(["brightnessctl", "-q", "set", Math.max(1, Math.round(v * 100)) + "%"]);
+                        brightWrite.next = Math.max(1, Math.round(v * 100));
+                        brightWrite.flush();
                     }
                 }
 
@@ -363,6 +380,7 @@ Scope {
                             radius: 18
                             color: fArea.containsMouse ? Theme.base02 : Theme.base01
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: modelData.icon
                                 color: Theme.base05

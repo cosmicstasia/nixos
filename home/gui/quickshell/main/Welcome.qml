@@ -1,6 +1,6 @@
 // First-login welcome: the handful of keys worth knowing, shown once.
 // Dismissing it writes ~/.local/state/dotfiles/welcome-seen.
-// Show it again: qs -c main ipc call welcome show
+// Show it again: qs -c main ipc call welcome open
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -38,7 +38,8 @@ Scope {
 
     IpcHandler {
         target: "welcome"
-        function show(): void {
+        // Not "show": `ipc call welcome show` lists the functions instead.
+        function open(): void {
             root.open = true;
         }
     }
@@ -95,7 +96,8 @@ Scope {
                 spacing: 14
 
                 Text {
-                    text: "Welcome back, " + (Quickshell.env("USER") || "friend")
+                    textFormat: Text.PlainText
+                    text: "Welcome, " + (Quickshell.env("USER") || "friend")
                     color: Theme.base0D
                     font.family: Theme.font
                     font.pixelSize: 22
@@ -117,6 +119,7 @@ Scope {
                     Repeater {
                         model: root.keys.length * 2
                         Text {
+                            textFormat: Text.PlainText
                             required property int index
                             readonly property var pair: root.keys[Math.floor(index / 2)]
                             text: pair[index % 2]

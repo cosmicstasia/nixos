@@ -8,7 +8,6 @@ DetailPanel {
 
     detailName: "nixos"
     panelWidth: 300
-    alignLeft: true
 
     function run(cmd) {
         Ui.detail = "";
@@ -27,6 +26,7 @@ DetailPanel {
         color: rowArea.containsMouse ? Theme.base01 : "transparent"
 
         Text {
+            textFormat: Text.PlainText
             id: rowIcon
             anchors.left: parent.left
             anchors.leftMargin: 8
@@ -39,6 +39,7 @@ DetailPanel {
             font.pixelSize: 14
         }
         Text {
+            textFormat: Text.PlainText
             anchors.left: rowIcon.right
             anchors.leftMargin: 8
             anchors.right: rowHint.left
@@ -51,6 +52,7 @@ DetailPanel {
             font.pixelSize: 12
         }
         Text {
+            textFormat: Text.PlainText
             id: rowHint
             anchors.right: parent.right
             anchors.rightMargin: 8
@@ -112,13 +114,13 @@ DetailPanel {
         MenuRow {
             icon: "\u{f002}"
             label: "App launcher"
-            hint: "Space"
+            hint: "Super+Space"
             onClicked: root.run(["qs", "-c", "main", "ipc", "call", "launcher", "toggle"])
         }
         MenuRow {
             icon: "\u{f120}"
             label: "Terminal"
-            hint: "Return"
+            hint: "Super+Return"
             onClicked: root.run(["ghostty"])
         }
         MenuRow {
@@ -182,13 +184,7 @@ DetailPanel {
             icon: "\u{f313}"
             label: "Rebuild NixOS"
             hint: "update"
-            onClicked: root.run([
-                "ghostty",
-                "-e",
-                "bash",
-                "-lc",
-                "nh os switch /home/anastasia/nixos"
-            ])
+            onClicked: root.run(AppLaunch.rebuild)
         }
     }
 

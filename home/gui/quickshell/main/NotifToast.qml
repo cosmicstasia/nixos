@@ -49,12 +49,13 @@ Item {
     if (!t) return ""
     var s = Math.max(0, (now - t) / 1000)
     if (s < 300) return ""
-    if (s < 3600) return Math.round(s / 60) + "m ago"
+    if (s < 3600) return Math.floor(s / 60) + "m ago"
     var then = new Date(t)
     var locale = Qt.locale()
     var sameDay = new Date(now).toDateString() === then.toDateString()
     if (sameDay) return locale.toString(then, "h:mm AP")
-    var yest = new Date(now - 86400000).toDateString() === then.toDateString()
+    var today = new Date(now)
+    var yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1).toDateString() === then.toDateString()
     if (yest) return "Yesterday"
     return locale.toString(then, "ddd")
   }

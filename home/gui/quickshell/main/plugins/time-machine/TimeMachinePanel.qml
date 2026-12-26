@@ -60,6 +60,9 @@ Panel {
     }
 
     function startRestore() {
+        // Assume mounted from here on, so closing the panel while it is still
+        // mounting does not leave the snapshots mounted for good.
+        root.mountActive = true;
         root.actionError = "";
         root.browsing = true;
     }
@@ -293,8 +296,14 @@ Panel {
                 confirmText: "Stop"
                 cancelText: "Keep running"
                 destructive: true
-                onConfirmed: root.stopBackup()
-                onCanceled: root.confirmStop = false
+                onConfirmed: {
+                    root.stopBackup();
+                    Qt.callLater(overlay.refocus);
+                }
+                onCanceled: {
+                    root.confirmStop = false;
+                    Qt.callLater(overlay.refocus);
+                }
             }
 
             Rectangle {
@@ -352,7 +361,10 @@ Panel {
             RestoreBrowser {
                 id: browser
                 visible: root.browsing
-                onBack: root.browsing = false
+                onBack: {
+                    root.browsing = false;
+                    Qt.callLater(overlay.refocus);
+                }
                 onMountActiveChanged: function(active) {
                     root.mountActive = active;
                     root.refresh();

@@ -32,6 +32,8 @@ Singleton {
         }
     }
 
-    onCenterOpenChanged: if (centerOpen)
-        unread = 0
+    onCenterOpenChanged: if (centerOpen) {
+        unread = 0;
+        Ui.closePopups("center");
+    }
 }

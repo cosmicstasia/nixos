@@ -25,10 +25,29 @@ Scope {
         return out;
     }
 
+    // Whole sections, split into columns of about the same height.
+    function columns(count) {
+        const size = s => s.rows.length + 2;
+        const target = root.sections.reduce((n, s) => n + size(s), 0) / count;
+        const out = [[]];
+        let filled = 0;
+        for (const section of root.sections) {
+            if (out.length < count && filled > 0 && filled + size(section) / 2 > target) {
+                out.push([]);
+                filled = 0;
+            }
+            out[out.length - 1].push(section);
+            filled += size(section);
+        }
+        return out;
+    }
+
     IpcHandler {
         target: "cheatsheet"
         function toggle(): void {
             root.open = !root.open;
+            if (root.open)
+                Ui.closePopups("cheatsheet");
         }
     }
 
@@ -57,7 +76,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "cheatsheet"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onVisibleChanged: if (visible)
             sheet.forceActiveFocus()
@@ -71,12 +90,19 @@ Scope {
             id: sheet
             opacity: win.amount
             scale: 0.96 + 0.04 * win.amount
-            anchors.fill: parent
-            anchors.margins: 40
-            radius: 6
+            readonly property int columnCount: Math.max(1, Math.min(3, Math.floor((win.width - 120) / 480)))
+            anchors.centerIn: parent
+            width: Math.min(win.width - 80, columnCount * 500 + (columnCount - 1) * 28 + 40)
+            height: Math.min(win.height - 80, body.implicitHeight + 92)
+            radius: 14
             color: Theme.base00
-            border.width: 2
-            border.color: Theme.base0D
+            border.width: 1
+            border.color: Qt.rgba(Theme.base0D.r, Theme.base0D.g, Theme.base0D.b, 0.38)
+
+            MouseArea {
+                anchors.fill: parent
+            }
+
             focus: true
             Keys.onEscapePressed: root.open = false
 
@@ -106,8 +132,7 @@ Scope {
                 text: "Esc to close"
             }
 
-            // Columns fill top to bottom, then wrap to the right.
-            Flow {
+            Flickable {
                 anchors {
                     top: heading.bottom
                     left: parent.left
@@ -115,47 +140,70 @@ Scope {
                     bottom: parent.bottom
                     margins: 20
                 }
-                flow: Flow.TopToBottom
-                spacing: 18
+                contentHeight: body.implicitHeight
+                interactive: contentHeight > height + 1
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
 
-                Repeater {
-                    model: root.sections
+                Row {
+                    id: body
+                    spacing: 28
 
-                    Column {
-                        required property var modelData
-                        width: 380
-                        spacing: 3
+                    Repeater {
+                        model: root.columns(sheet.columnCount)
 
-                        Text {
-                            color: Theme.base0D
-                            font.family: Theme.font
-                            font.pixelSize: 13
-                            font.bold: true
-                            text: modelData.title
-                        }
+                        Column {
+                            id: sheetColumn
+                            required property var modelData
+                            width: (sheet.width - 40 - (sheet.columnCount - 1) * body.spacing) / sheet.columnCount
+                            spacing: 18
 
-                        Repeater {
-                            model: modelData.rows
+                            Repeater {
+                                model: sheetColumn.modelData
 
-                            Row {
-                                required property var modelData
-                                spacing: 10
+                                Column {
+                                    id: section
+                                    required property var modelData
+                                    width: sheetColumn.width
+                                    spacing: 3
 
-                                Text {
-                                    width: 170
-                                    elide: Text.ElideRight
-                                    color: Theme.base0E
-                                    font.family: Theme.font
-                                    font.pixelSize: 12
-                                    text: modelData.key
-                                }
-                                Text {
-                                    width: 200
-                                    elide: Text.ElideRight
-                                    color: Theme.base05
-                                    font.family: Theme.font
-                                    font.pixelSize: 12
-                                    text: modelData.action
+                                    Text {
+                                        textFormat: Text.PlainText
+                                        color: Theme.base0D
+                                        font.family: Theme.font
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                        text: section.modelData.title
+                                    }
+
+                                    Repeater {
+                                        model: section.modelData.rows
+
+                                        Row {
+                                            id: bind
+                                            required property var modelData
+                                            spacing: 10
+
+                                            Text {
+                                                textFormat: Text.PlainText
+                                                width: 186
+                                                wrapMode: Text.WordWrap
+                                                color: Theme.base0E
+                                                font.family: Theme.font
+                                                font.pixelSize: 12
+                                                text: bind.modelData.key
+                                            }
+                                            Text {
+                                                textFormat: Text.PlainText
+                                                width: section.width - 196
+                                                wrapMode: Text.WordWrap
+                                                color: Theme.base05
+                                                font.family: Theme.font
+                                                font.pixelSize: 12
+                                                text: bind.modelData.action
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -56,10 +56,11 @@ function unescapeAllowed(text) {
   // Anchors keep only their href, and only when Security allows it: a click
   // goes straight to the desktop URL handler, and the sender writes the label.
   // A refused link keeps its text and loses its click.
-  out = out.replace(/&lt;a\s+href=(?:&quot;|")([^"&]+)(?:&quot;|")[^&]*&gt;([\s\S]*?)&lt;\/a&gt;/gi,
+  // The text is escaped by now, so "&" in the address reads "&amp;".
+  out = out.replace(/&lt;a\s+(?:(?!&gt;)[\s\S])*?href="([^"]+)"(?:(?!&gt;)[\s\S])*&gt;([\s\S]*?)&lt;\/a&gt;/gi,
                     function (whole, href, label) {
-                      var safe = Security.safeExternalUrl(href)
-                      return safe ? '<a href="' + safe + '">' + label + '</a>' : label
+                      var safe = Security.safeExternalUrl(decodeOnce(href))
+                      return safe ? '<a href="' + safe.replace(/&/g, "&amp;") + '">' + label + '</a>' : label
                     })
   return out
 }
@@ -85,9 +86,12 @@ function liftSource(body) {
 }
 
 function linkify(escaped) {
-  return escaped.replace(/(https?:\/\/[^\s<]+)/g, function(url) {
+  return escaped.replace(/(https?:\/\/[^\s<]+)/g, function(match) {
+    // Trailing punctuation belongs to the sentence, not the URL.
+    var tail = (match.match(/[.,:!?)\]}'"]+$/) || [""])[0]
+    var url = match.slice(0, match.length - tail.length)
     var safe = Security.safeHttpUrl(decodeEntities(url))
-    return safe ? '<a href="' + safe.replace(/&/g, '&amp;') + '">' + url + '</a>' : url
+    return safe ? '<a href="' + safe.replace(/&/g, '&amp;') + '">' + url + '</a>' + tail : match
   })
 }
 

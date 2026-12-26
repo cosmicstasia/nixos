@@ -160,6 +160,7 @@ Item {
         opacity: root.intro
 
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clock.date, "h:mm AP")
             color: Theme.base05
@@ -168,6 +169,7 @@ Item {
             font.weight: Font.Light
         }
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clock.date, "dddd, MMMM d").toUpperCase()
             color: root.tint(Theme.base05, 0.72)
@@ -213,6 +215,7 @@ Item {
             spacing: 14
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.greetingFor(clock.date.getHours()) + ", " + root.cap(Quickshell.env("USER"))
@@ -363,6 +366,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: {
@@ -492,6 +496,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.context.passwordBusy ? "Verifying password…"
