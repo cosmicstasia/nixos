@@ -24,6 +24,10 @@ pkgs.writeShellApplication {
     state_file="''${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/monitors/settings"
     pending_file="$state_file.pending"
     trying=0
+    # Where a tried change puts the display itself, and the rules that move the
+    # others out of its way.
+    try_position=""
+    beside=""
 
     usage() {
       cat <<'EOF'
@@ -37,7 +41,8 @@ pkgs.writeShellApplication {
       monitor-ctl position <output> <XxY>
       monitor-ctl layout <name=XxY>...
       monitor-ctl mirror <output> <source|off>
-      monitor-ctl try <scale|mode|rotate> <output> <value>   apply without saving
+      monitor-ctl try <scale|mode|rotate> <output> <value> [name=XxY]...
+                                                             apply without saving
       monitor-ctl keep                                       save the tried change
       monitor-ctl revert                                     go back to saved settings
     EOF
@@ -146,7 +151,8 @@ pkgs.writeShellApplication {
       local output=$1 mode=$2 position=$3 scale=$4 transform=$5 mirror=$6 expr
       safe_output "$output"
       expr=$(lua_rule "$output" "$mode" "$position" "$scale" "$transform" "$mirror")
-      hyprctl eval "$expr" >/dev/null
+      # In one go: Hyprland warns when displays overlap even for a moment.
+      hyprctl eval "$expr $beside" >/dev/null
     }
 
     cmd_brightness() {
@@ -230,7 +236,7 @@ pkgs.writeShellApplication {
       width=$(jq -r '.width' <<<"$info")
       height=$(jq -r '.height' <<<"$info")
       refresh=$(jq -r '.refreshRate | tonumber | . * 100 | round / 100' <<<"$info")
-      position=$(jq -r '"\(.x)x\(.y)"' <<<"$info")
+      position="''${try_position:-$(jq -r '"\(.x)x\(.y)"' <<<"$info")}"
       transform=$(jq -r '.transform // 0' <<<"$info")
       mirror=$(jq -r 'if (.mirrorOf // "none") != "none" then .mirrorOf else "" end' <<<"$info")
       new_scale=$(clean_scale "$requested" "$width" "$height")
@@ -265,7 +271,7 @@ pkgs.writeShellApplication {
       new_height="''${new_width#*x}"
       new_width="''${new_width%x*}"
       current_scale=$(jq -r '.scale' <<<"$info")
-      position=$(jq -r '"\(.x)x\(.y)"' <<<"$info")
+      position="''${try_position:-$(jq -r '"\(.x)x\(.y)"' <<<"$info")}"
       transform=$(jq -r '.transform // 0' <<<"$info")
       mirror=$(jq -r 'if (.mirrorOf // "none") != "none" then .mirrorOf else "" end' <<<"$info")
       new_scale=$(clean_scale "$current_scale" "$new_width" "$new_height")
@@ -285,7 +291,7 @@ pkgs.writeShellApplication {
       esac
       info=$(monitor_json "$output") || { echo "No such monitor: $output" >&2; exit 1; }
       mode=$(jq -r '"\(.width)x\(.height)@\(.refreshRate | tonumber | . * 100 | round / 100)"' <<<"$info")
-      position=$(jq -r '"\(.x)x\(.y)"' <<<"$info")
+      position="''${try_position:-$(jq -r '"\(.x)x\(.y)"' <<<"$info")}"
       scale=$(jq -r '.scale | tonumber | . * 100 | round / 100' <<<"$info")
       mirror=$(jq -r 'if (.mirrorOf // "none") != "none" then .mirrorOf else "" end' <<<"$info")
       apply_fields "$output" "$mode" "$position" "$scale" "$new_transform" "$mirror"
@@ -394,6 +400,18 @@ pkgs.writeShellApplication {
         scale|mode|rotate) trying=1 ;;
         *) usage >&2; exit 2 ;;
       esac
+      for arg in "''${@:4}"; do
+        if [[ ! $arg =~ ^([A-Za-z0-9._-]+)=(-?[0-9]+x-?[0-9]+)$ ]]; then
+          echo "Invalid layout entry: $arg" >&2
+          exit 2
+        fi
+        if [[ ''${BASH_REMATCH[1]} == "$2" ]]; then
+          try_position="''${BASH_REMATCH[2]}"
+        else
+          beside+="hl.monitor({ output = \"''${BASH_REMATCH[1]}\", position = \"''${BASH_REMATCH[2]}\" }) "
+        fi
+      done
+      set -- "''${@:1:3}"
     fi
     case "$command" in
       keep) cmd_keep ;;

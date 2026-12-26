@@ -211,16 +211,8 @@ function alignAlong(pos, size, start, length, snap) {
   return best
 }
 
-function dropDisplay(rects, name, x, y, snap) {
-  var all = copyRects(rects)
-  var moving = null
-  var others = []
-  for (var i = 0; i < all.length; i++) {
-    if (all[i].name === name) moving = all[i]
-    else others.push(all[i])
-  }
-  if (!moving || others.length === 0) return null
-
+// The free spot against one of the others that is nearest to x, y.
+function spotBeside(others, moving, x, y, snap) {
   var best = null
   var bestDistance = Infinity
   for (var j = 0; j < others.length; j++) {
@@ -234,7 +226,7 @@ function dropDisplay(rects, name, x, y, snap) {
       { x: alongX, y: other.y + other.h }
     ]
     for (var c = 0; c < candidates.length; c++) {
-      var placed = { name: name, x: candidates[c].x, y: candidates[c].y, w: moving.w, h: moving.h }
+      var placed = { name: moving.name, x: candidates[c].x, y: candidates[c].y, w: moving.w, h: moving.h }
       if (others.some(function(rect) { return overlaps(placed, rect) })) continue
       var distance = Math.hypot(placed.x - x, placed.y - y)
       if (distance < bestDistance) {
@@ -243,9 +235,51 @@ function dropDisplay(rects, name, x, y, snap) {
       }
     }
   }
+  return best
+}
+
+function dropDisplay(rects, name, x, y, snap) {
+  var all = copyRects(rects)
+  var moving = null
+  var others = []
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].name === name) moving = all[i]
+    else others.push(all[i])
+  }
+  if (!moving || others.length === 0) return null
+
+  var best = spotBeside(others, moving, x, y, snap)
   if (!best) return null
 
   return normalizeLayout(all.map(function(rect) { return rect.name === name ? best : rect }))
+}
+
+// The layout once a display has changed size: the others close up against it,
+// nearest first, so none overlap and no gap stops the pointer. Null when
+// everything already fits.
+function closeUp(rects, name) {
+  var all = copyRects(rects)
+  var anchor = null
+  for (var i = 0; i < all.length; i++)
+    if (all[i].name === name) anchor = all[i]
+  if (!anchor || all.length < 2) return null
+
+  function distance(rect) {
+    return Math.hypot(rect.x + rect.w / 2 - anchor.x - anchor.w / 2, rect.y + rect.h / 2 - anchor.y - anchor.h / 2)
+  }
+  var placed = [anchor]
+  var rest = all.filter(function(rect) { return rect !== anchor })
+    .sort(function(a, b) { return distance(a) - distance(b) })
+  for (var j = 0; j < rest.length; j++) {
+    var spot = spotBeside(placed, rest[j], rest[j].x, rest[j].y, 0)
+    if (!spot) return null
+    placed.push(spot)
+  }
+
+  var next = normalizeLayout(all.map(function(rect) {
+    return placed.filter(function(other) { return other.name === rect.name })[0]
+  }))
+  return JSON.stringify(next) === JSON.stringify(normalizeLayout(all)) ? null : next
 }
 
 function placeDisplay(rects, name, side) {
@@ -293,7 +327,9 @@ function parseDisplays(raw) {
     displays = []
   }
   if (!Array.isArray(displays)) displays = []
-  return displays
+  // Hyprland still lists a display that is switched off. It has no place in the
+  // arrangement, and a layout naming it is refused as a whole.
+  return displays.filter(function(display) { return display && display.disabled !== true })
 }
 
 if (typeof module !== "undefined") {
@@ -310,6 +346,7 @@ if (typeof module !== "undefined") {
     copyRects: copyRects,
     normalizeLayout: normalizeLayout,
     dropDisplay: dropDisplay,
+    closeUp: closeUp,
     placeDisplay: placeDisplay,
     sameLayout: sameLayout,
     displayTitle: displayTitle,

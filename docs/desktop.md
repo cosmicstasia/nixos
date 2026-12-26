@@ -202,6 +202,7 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 ## Display & Speed Test
 
 - The **display icon** in the bar or **`SUPER+Shift+M`** opens the per-display panel under that icon: brightness (internal backlight or external DDC/CI when available), scale presets, resolution/refresh rate, rotation, mirror/extend and drag/button positioning. Scale, resolution, refresh and rotation changes ask to be kept and revert after 15 seconds, or when the panel closes. Changes apply with `hyprctl` and persist by EDID identity in `~/.local/state/dotfiles/monitors/settings`, which Hyprland reapplies on config reload and hotplug. The Quick Settings brightness slider is unchanged.
+- Changing the scale, resolution or rotation of one display moves the others with it, so they never overlap or leave a gap. Displays that are switched off are left out of the arrangement.
 - **`SUPER+Alt+S`** or **Speed test** in the Wi-Fi menu opens the speed-test overlay (LibreSpeed via `speedtest-stream`). Dismissing it stops the transfers.
 
 ## Hyprspace Overview & Touchpad Gestures

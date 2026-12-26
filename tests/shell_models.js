@@ -17,6 +17,14 @@ eq('no limit case',L.compute(rows.slice(0,3),{room:1118,heightOf:()=>80,deckGap:
 const W=load('plugins/weather/Model.js');eq('snow != rain',W.iconForOpenMeteoCode(73,false)!==W.iconForOpenMeteoCode(63,false),true);
 const Mo=load('plugins/monitor/Model.js');eq('dropDisplay fixes overlap',(()=>{const a=[{name:'A',x:0,y:0,w:2880,h:1920},{name:'B',x:1440,y:0,w:1920,h:1200}];const n=Mo.dropDisplay(a,'A',0,0,0);return !Mo.overlaps(n[0],n[1])})(),true);
 
+const box=(name,x,y,w,h)=>({name,x,y,w,h}),at=n=>n&&n.map(r=>r.name+r.x+','+r.y).join(' ');
+eq('grown display pushes its neighbour',at(Mo.closeUp([box('A',0,0,1920,1200),box('B',1280,0,1920,1080)],'A')),'A0,0 B1920,0');
+eq('shrunk display leaves no gap',at(Mo.closeUp([box('A',0,0,1280,800),box('B',1920,0,1920,1080)],'A')),'A0,0 B1280,0');
+eq('shrunk middle display',at(Mo.closeUp([box('A',0,0,1920,1080),box('B',1920,0,1280,720),box('C',3840,0,1920,1080)],'B')),'A0,0 B1920,0 C3200,0');
+eq('shrunk display above another',at(Mo.closeUp([box('A',0,0,1280,720),box('B',0,1080,1920,1080)],'A')),'A0,0 B0,720');
+eq('a layout that fits is left alone',Mo.closeUp([box('A',0,0,1280,800),box('B',1280,0,1920,1080)],'A'),null);
+eq('a display that is off is left out',Mo.parseDisplays('[{"name":"A","disabled":false},{"name":"B","disabled":true}]').map(d=>d.name),['A']);
+
 // Night shading on the globe, compared point by point with the real terminator.
 const Gl=load('plugins/world-clock/GlobeModel.js');
 const inside=(poly,x,y)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c}return c};

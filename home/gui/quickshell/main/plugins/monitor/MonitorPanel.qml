@@ -30,7 +30,7 @@ Panel {
         const out = [];
         for (let i = 0; i < root.displays.length; i++) {
             const d = root.displays[i];
-            if (!d || !d.name || d.enabled === false || !(Number(d.width) > 0))
+            if (!d || !d.name || !(Number(d.width) > 0))
                 continue;
             out.push(d);
         }
@@ -146,29 +146,45 @@ Panel {
         actionProc.running = true;
     }
 
+    // Tries a change on the selected display. The others make room, or close
+    // up, in the same step.
+    function tryChange(kind, value, changes) {
+        const name = root.current.name;
+        const after = Model.logicalRect(Object.assign({}, root.current, changes));
+        const next = Model.closeUp(root.layoutRects.map(r => r.name === name ? after : r), name);
+        root.runAction(["try", kind, name, String(value)]
+            .concat((next || []).map(r => r.name + "=" + r.x + "x" + r.y)));
+    }
+
     function setScale(scale) {
         if (!root.current || !scale)
             return;
-        root.runAction(["try", "scale", root.current.name, String(scale)]);
+        root.tryChange("scale", scale, {
+            scale: Model.cleanScale(scale, root.current.width, root.current.height)
+        });
     }
 
     function setResolution(resolution) {
         if (!root.current || !resolution)
             return;
-        root.runAction(["try", "mode", root.current.name, String(resolution)]);
+        const size = String(resolution).split("@")[0].split("x").map(Number);
+        root.tryChange("mode", resolution, {
+            width: size[0],
+            height: size[1],
+            scale: Model.cleanScale(root.current.scale, size[0], size[1])
+        });
     }
 
     function setRefresh(rate) {
         if (!root.current || !rate)
             return;
-        root.runAction(["try", "mode", root.current.name,
-            root.current.width + "x" + root.current.height + "@" + String(rate)]);
+        root.tryChange("mode", root.current.width + "x" + root.current.height + "@" + String(rate), {});
     }
 
     function setRotation(degrees) {
         if (!root.current)
             return;
-        root.runAction(["try", "rotate", root.current.name, String(degrees)]);
+        root.tryChange("rotate", degrees, { transform: Number(degrees) / 90 });
     }
 
     function setMirror(mirror) {
@@ -195,22 +211,17 @@ Panel {
             root.applyLayout(rects);
     }
 
-    // A display that grew may now cover its neighbour; put it back beside it.
+    // Keeping saves the tried display only; save where the others went too.
     property string resized: ""
     onLayoutRectsChanged: if (root.resized !== "")
-        Qt.callLater(root.fixOverlap)
-    function fixOverlap() {
+        Qt.callLater(root.saveLayout)
+    function saveLayout() {
         if (root.busy || root.confirming || root.resized === "")
             return;
         const name = root.resized;
         root.resized = "";
-        const rects = root.layoutRects;
-        const own = rects.find(r => r.name === name);
-        if (!own || !rects.some(r => r.name !== name && Model.overlaps(own, r)))
-            return;
-        const next = Model.dropDisplay(rects, name, own.x, own.y, 0);
-        if (next)
-            root.applyLayout(next);
+        if (root.layoutRects.length > 1)
+            root.applyLayout(Model.closeUp(root.layoutRects, name) || root.layoutRects);
     }
 
     function keepChange() {
@@ -344,7 +355,7 @@ Panel {
             onStreamFinished: {
                 const parsed = Model.parseDisplays(text);
                 root.displays = parsed;
-                const list = parsed.filter(d => d && d.name && d.enabled !== false && Number(d.width) > 0);
+                const list = parsed.filter(d => d && d.name && Number(d.width) > 0);
                 if (!root.selectedName || !list.some(d => d.name === root.selectedName)) {
                     let pick = "";
                     for (let i = 0; i < list.length; i++) {
