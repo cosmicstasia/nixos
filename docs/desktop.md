@@ -36,6 +36,9 @@ The shell discovers plugins from `home/gui/quickshell/main/plugins/*/manifest.js
 - Panels and overlays are lazy: a plugin's QML is only instantiated on first summon; services mount while enabled. Bar widgets inherit `Ui/BarWidget.qml` and participate in **`SUPER`+drag** reordering like built-ins.
 - User overrides live in `~/.config/quickshell/shell.json` (watched live): per-plugin `disabledPlugins[]` / `plugins[]`, explicit `bar.layout.{left,center,right}` placements, and per-widget settings objects. The persisted drag layout in `~/.local/state/dotfiles/bar.json` keeps priority for existing widget order.
 - The shell also exposes the existing IPC targets (`launcher`, `calendar`, `quicksettings`, `notifications`, `power`, `cheatsheet`, `clock`, `osd`) alongside the shared plugin target.
+- Bar popups open under their own icon, also when opened by a shortcut, and opening one closes the others. `Ui.qml` keeps track of this; new popups should use `DetailPanel`, or `Ui/BarPopover` in a plugin.
+- The first-login card can be opened again with `qs -c main ipc call welcome open`.
+- `tests/shell_models.js` checks the shell's plain JavaScript (part of the unit tests). `nix build --impure -L -f tests/shell-vm.nix` runs the whole shell in a VM: admin prompts, launcher, and every popup by keyboard.
 - Bundled plugins added in Phases 1–4: **reminders**, **clipboard**, **weather**, **monitor**, **speedtest**, **wifi-qr**, **indicators**, **world-clock**, **agents**, **time-machine**, and **dock**.
 
 ## Reminders (`SUPER+Alt+R`)
@@ -159,6 +162,7 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 ## Authentication & Lock Screen
 
 - **`sudo`** is routed through systemd's **`run0`** (`run0-sudo-shim`), so privilege prompts open the themed **Quickshell Polkit dialog** with a pulsing fingerprint scanner and password fallback. Auth is cached per session (`persistentAuth.enable = true`).
+- Quickshell is built with a one-line patch (`flake.nix`) so that two admin prompts at the same time are both answered. If a later version changes that line, the build log warns and the patch can be reviewed or dropped.
 - **`SUPER+Escape`** (or idle timeout: 5m lock / 6m display off / 30m suspend) opens the Quickshell lock screen with 12-hour US clock, animated wallpaper wash, pulsing fingerprint scanner, and password fallback. Locking is requested before suspend (including lid close) and waits until the ext-session-lock covers every output; on wake the lock screen refreshes its clock and restarts auth before the display is turned back on. It runs as `lock-screen.service`, which restarts it after a crash and leaves it alone during `update`. If it cannot start, `lock-screen` locks with swaylock instead and says so; if that fails too, a critical notification warns that the screen is not locked. A typed password is cleared after 30 seconds, animations rest after a few seconds, and four fingerprints that do not match turn the sensor off until the next unlock or wake. Check `journalctl --user -u lock-screen` for problems; `tests/lock-screen-vm.nix` tests all of this.
 - **Greeter** (`modules/nixos/greeter/shell.qml`) skips clunky dropdowns: defaults to `anastasia` + `Hyprland` with the password box immediately focused. Click the username below the input to switch users; Reboot / Power Off pills sit at the bottom.
 
