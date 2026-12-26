@@ -136,7 +136,7 @@ in
       system.preSwitchChecks.eac = lib.mkIf (!cfg.active) ''
         case "''${2-}" in
           switch|test)
-            if [[ "$(uname -r)" == *-cachyos-eac ]]; then
+            if [[ "$(${pkgs.coreutils}/bin/uname -r)" == *-cachyos-eac ]]; then
               echo "This is the EAC boot entry. Restart into the normal one, then update." >&2
               exit 1
             fi

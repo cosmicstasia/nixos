@@ -114,6 +114,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("switching is blocked here"):
         print(machine.fail("$(readlink -f /nix/var/nix/profiles/system)/bin/switch-to-configuration test 2>&1"))
+        # nh runs the checks with almost nothing in PATH.
+        assert "EAC boot entry" in machine.fail("system=$(readlink -f /nix/var/nix/profiles/system); PATH= $system/bin/switch-to-configuration test 2>&1")
 
     with subtest("the next boot is normal again"):
         restart()
