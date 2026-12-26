@@ -15,6 +15,7 @@ The bar is organized into **left**, **centre**, and **right** sections. Hold **`
 | System tray chevron | Toggle collapsible drawer | **Manage tray** (pin beside chevron / hide) | — |
 | Tray icons | App default action | Themed DBusMenu popup | Middle: secondary activate |
 | Volume | Rich Audio popup (output/input pickers, mic, per-app sliders) | Mute | Scroll: output volume |
+| Display | Display settings panel (brightness, scale, mode, rotation, arrangement) | — | — |
 | Network | Rich Wi-Fi menu (signal, IP, link speed/band, captive portal, band pinning, DNS pills, connect/forget/share/speed test, password form) | `nmtui` | — |
 | Weather | Forecast panel (hourly/daily, search location, unit toggle) | Notification with current conditions | Refresh |
 | Status indicators | Active-only icons (DND, night light, keep awake, reminders, recording with mic glow, remote session); hover reveals inactive toggles inline; click acts on the icon | — | — |
@@ -196,7 +197,7 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 
 ## Display & Speed Test
 
-- **`SUPER+Shift+M`** opens the per-display panel: brightness (internal backlight or external DDC/CI when available), scale presets, resolution/refresh rate, rotation, mirror/extend and drag/button positioning. Scale, resolution, refresh and rotation changes ask to be kept and revert after 15 seconds, or when the panel closes. Changes apply with `hyprctl` and persist by EDID identity in `~/.local/state/dotfiles/monitors/settings`, which Hyprland reapplies on config reload and hotplug. The Quick Settings brightness slider is unchanged.
+- The **display icon** in the bar or **`SUPER+Shift+M`** opens the per-display panel under that icon: brightness (internal backlight or external DDC/CI when available), scale presets, resolution/refresh rate, rotation, mirror/extend and drag/button positioning. Scale, resolution, refresh and rotation changes ask to be kept and revert after 15 seconds, or when the panel closes. Changes apply with `hyprctl` and persist by EDID identity in `~/.local/state/dotfiles/monitors/settings`, which Hyprland reapplies on config reload and hotplug. The Quick Settings brightness slider is unchanged.
 - **`SUPER+Alt+S`** or **Speed test** in the Wi-Fi menu opens the speed-test overlay (LibreSpeed via `speedtest-stream`). Dismissing it stops the transfers.
 
 ## Hyprspace Overview & Touchpad Gestures

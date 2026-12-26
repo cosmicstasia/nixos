@@ -33,6 +33,12 @@ Item {
     // pluginId -> live service item.
     property var serviceItems: ({})
 
+    // A plugin's icons, one per bar, for panels that open under them.
+    // Plugins are loaded by URL and cannot import the registry themselves.
+    function barWidgets(id) {
+        return PluginRegistry.barWidgetInstances[String(id)] || [];
+    }
+
     Component.onCompleted: PluginRegistry.host = root
     Component.onDestruction: {
         if (PluginRegistry.host === root)

@@ -5,6 +5,7 @@
 // ~/.local/state/dotfiles/monitors/settings.
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import "../../Ui"
 import "../.."
@@ -385,17 +386,32 @@ Panel {
         }
     }
 
-    OverlayWindow {
+    // The icon this panel hangs from. The keyboard shortcut does not go
+    // through the icon, so then use the one on the focused screen.
+    readonly property var barIcon: {
+        if (Ui.popoverOwner === root.pluginId && Ui.popoverAnchor)
+            return Ui.popoverAnchor;
+        const icons = root.pluginHost ? root.pluginHost.barWidgets(root.pluginId) : [];
+        const focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "";
+        for (let i = 0; i < icons.length; i++)
+            if (icons[i] && icons[i].bar && icons[i].bar.screen && icons[i].bar.screen.name === focused)
+                return icons[i];
+        return icons.length > 0 ? icons[0] : null;
+    }
+
+    BarPopover {
         id: overlay
         shown: root.opened
-        title: "Display & monitor"
-        cardWidth: 720
+        title: "Display"
+        cardWidth: 560
+        popoverName: "monitor-popover"
+        anchorItem: root.barIcon
         onDismissed: root.close()
 
         Flickable {
             id: monitorFlick
             width: parent.width
-            implicitHeight: Math.min(monitorColumn.implicitHeight, 600)
+            implicitHeight: Math.min(monitorColumn.implicitHeight, 600, Math.max(200, overlay.height - 130))
             height: implicitHeight
             contentWidth: width
             contentHeight: monitorColumn.implicitHeight

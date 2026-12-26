@@ -6,8 +6,18 @@
   "author": "nixos-config",
   "description": "Per-display brightness, scale, resolution, refresh rate, rotation, mirroring and positioning",
   "kinds": [
-    "panel"
+    "panel",
+    "bar-widget"
   ],
   "keepLoaded": false,
-  "entryPoint": "MonitorPanel.qml"
+  "entryPoints": {
+    "panel": "MonitorPanel.qml",
+    "barWidget": "MonitorBar.qml"
+  },
+  "barWidget": {
+    "displayName": "Display",
+    "defaultSection": "right",
+    "defaultAfter": "volume",
+    "defaultVisible": true
+  }
 }

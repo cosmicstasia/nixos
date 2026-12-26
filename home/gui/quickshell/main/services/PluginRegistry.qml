@@ -335,7 +335,12 @@ Singleton {
                 continue;
             if (root.entryPointFor(manifest, "bar-widget").length === 0)
                 continue;
-            out.push({ id: id, section: root.barWidgetSection(id) });
+            out.push({
+                id: id,
+                section: root.barWidgetSection(id),
+                after: root.isPlainObject(manifest.barWidget)
+                    ? String(manifest.barWidget.defaultAfter || "") : ""
+            });
         }
         out.sort(function(a, b) { return a.id.localeCompare(b.id); });
         return out;

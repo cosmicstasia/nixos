@@ -42,7 +42,7 @@ host never re-instantiates built-ins (their code stays exactly where it is).
 | `entryPoint` | QML file relative to the plugin directory (a single file can also be named per kind with `entryPoints: { "barWidget": "...", "panel": "...", "service": "..." }`). |
 | `builtin` | `true` for manifests describing existing shell files. Built-in `entryPoint`s are relative to the shell root (`home/gui/quickshell/main`). |
 | `keepLoaded` | Keep a panel/overlay instance alive after its first summon (and keep services across a rescan). |
-| `barWidget` | Optional bar metadata: `defaultSection` is `left`, `center` or `right`; `defaultVisible` defaults to `true`, and setting it to `false` keeps the widget off the bar until `shell.json` places it in `bar.layout`. |
+| `barWidget` | Optional bar metadata: `defaultSection` is `left`, `center` or `right`; `defaultAfter` names a widget to start next to instead; `defaultVisible` defaults to `true`, and setting it to `false` keeps the widget off the bar until `shell.json` places it in `bar.layout`. |
 | `panel` | Optional panel metadata (title, size, etc.). |
 
 Every discovered plugin is enabled by default, including the plugins shipped
@@ -153,7 +153,7 @@ registry, so `call` can reach a bar-widget-only plugin after it is on the bar.
 | `reminders` | overlay | Timeline reminder setup (`reminder` helper) |
 | `clipboard` | overlay | `cliphist` history with images, previews and password filtering |
 | `weather` | panel, bar-widget | Open-Meteo forecast panel and compact bar chip |
-| `monitor` | panel | Displays, scale, mode, rotation, mirroring and arrangement |
+| `monitor` | panel, bar-widget | Display icon for the bar; displays, scale, mode, rotation, mirroring and arrangement |
 | `speedtest` | panel | LibreSpeed download/upload dials |
 | `wifi-qr` | panel | Wi-Fi share QR overlay |
 | `indicators` | bar-widget | Active-only status strip and microphone-reactive recording glow |

@@ -144,6 +144,13 @@ Singleton {
             if (id === "" || used[id])
                 continue;
             used[id] = true;
+            // Next to the widget it names, wherever that has been moved to.
+            const host = entry.after
+                ? names.find(name => out[name].indexOf(entry.after) !== -1) : undefined;
+            if (host) {
+                out[host].splice(out[host].indexOf(entry.after) + 1, 0, id);
+                continue;
+            }
             const section = names.indexOf(entry.section) !== -1 ? entry.section : "right";
             out[section].push(id);
         }
