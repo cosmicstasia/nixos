@@ -71,6 +71,38 @@ let
   };
   eac = eacSystem.config;
 
+  loaderConf = pkgs.writeText "loader.conf" ''
+    default nixos-eac.conf
+    timeout 0
+    editor no
+  '';
+  entryConf = pkgs.writeText "nixos-eac.conf" ''
+    title ${label}
+    linux /limine/eac/vmlinuz.efi
+    initrd /limine/eac/initrd
+    options init=${eac.system.build.toplevel}/init ${toString eac.boot.kernelParams}
+  '';
+  # Limine's installer clears unknown files under limine/ first, so the large
+  # ones also disappear by themselves when this module is disabled. The kernel
+  # comes straight from its package: NixOS may rebuild the image it boots, which
+  # would lose the signature.
+  installFiles = pkgs.writeShellScript "install-eac-files" ''
+    set -euo pipefail
+    PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.diffutils ]}
+    put() {
+      cmp -s "$1" "${esp}/$2" && return
+      mkdir -p "$(dirname "${esp}/$2")"
+      cp "$1" "${esp}/$2.tmp"
+      mv "${esp}/$2.tmp" "${esp}/$2"
+    }
+    put ${packages.kernel}/bzImage limine/eac/vmlinuz.efi
+    put ${eac.system.build.toplevel}/initrd limine/eac/initrd
+    put ${packages.systemdBoot}/systemd-bootx64.efi efi/nixos-eac/systemd-bootx64.efi
+    put ${loaderConf} loader/loader.conf
+    put ${entryConf} loader/entries/nixos-eac.conf
+    sync -f ${esp}
+  '';
+
   command = pkgs.callPackage ../../pkgs/eac/command.nix {
     inherit label esp;
     caName = "CachyOS EAC CA";
@@ -130,38 +162,17 @@ in
       ];
 
       boot.loader.limine = {
-        # Files under limine/ are removed again when this module is disabled.
-        # The kernel comes straight from its package: NixOS may rebuild the
-        # image it boots, which would lose the signature.
-        additionalFiles = {
-          "limine/eac/vmlinuz.efi" = "${packages.kernel}/bzImage";
-          "limine/eac/initrd" = "${eac.system.build.toplevel}/initrd";
-          "efi/nixos-eac/systemd-bootx64.efi" = "${packages.systemdBoot}/systemd-bootx64.efi";
-          "loader/loader.conf" = pkgs.writeText "loader.conf" ''
-            default nixos-eac.conf
-            timeout 0
-            editor no
-          '';
-          "loader/entries/nixos-eac.conf" = pkgs.writeText "nixos-eac.conf" ''
-            title ${label}
-            linux /limine/eac/vmlinuz.efi
-            initrd /limine/eac/initrd
-            options init=${eac.system.build.toplevel}/init ${toString eac.boot.kernelParams}
-          '';
-        };
-        # A second signature would make the game reject them.
-        secureBoot.signAdditionalFiles.skip = [
-          "limine/eac/vmlinuz.efi"
-          "efi/nixos-eac/systemd-bootx64.efi"
-        ];
         extraEntries = ''
           /${label}
           comment: Restart once into the entry for Easy Anti-Cheat games
           protocol: efi_boot_entry
           entry: ${label}
         '';
+        # Copied here rather than through additionalFiles: an assertion in
+        # nixpkgs evaluates every entry of that, which would make even a plain
+        # `nix flake check` evaluate this whole second system.
         extraInstallCommands = ''
-          ${lib.getExe command} install || echo "warning: could not add the ${label} boot entry" >&2
+          { ${installFiles} && ${lib.getExe command} install; } || echo "warning: could not update the ${label} boot entry" >&2
         '';
       };
     })
