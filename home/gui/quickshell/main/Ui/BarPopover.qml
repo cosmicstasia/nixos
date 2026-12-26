@@ -19,7 +19,9 @@ PanelWindow {
     property int barOffset: 40
     property int margin: 10
     property real appear: 0
-    property real anchorCenterX: -1
+    // Follows the widget, so a bar that shifts while open keeps them lined up.
+    readonly property real anchorCenterX: root.anchorItem && root.anchorItem.visible
+        && root.anchorItem.width > 0 ? root.anchorItem.centerX : -1
     default property alias content: card.content
     signal dismissed()
 
@@ -32,16 +34,6 @@ PanelWindow {
                 return Quickshell.screens[i];
         }
         return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
-
-    function refreshAnchor() {
-        const item = root.anchorItem;
-        if (!item || !item.visible || item.width <= 0) {
-            root.anchorCenterX = -1;
-            return;
-        }
-        const p = item.mapToItem(null, 0, 0);
-        root.anchorCenterX = p.x + item.width / 2;
     }
 
     visible: shown
@@ -60,15 +52,12 @@ PanelWindow {
 
     onShownChanged: {
         if (shown) {
-            root.refreshAnchor();
             root.appear = 1;
             card.forceActiveFocus();
         } else {
             root.appear = 0;
         }
     }
-    onAnchorItemChanged: if (root.shown) root.refreshAnchor()
-    onWidthChanged: if (root.shown) root.refreshAnchor()
 
     Behavior on appear {
         NumberAnimation { duration: 130; easing.type: Easing.OutCubic }

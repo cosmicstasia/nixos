@@ -26,6 +26,15 @@ Item {
     // hover position to an individual icon.
     property real pointerX: -1
 
+    // Middle of the widget on the bar, for popups. mapToItem() is not tracked
+    // by bindings, so add up the positions, which are: this follows every move.
+    readonly property real centerX: {
+        let x = root.width / 2;
+        for (let item = root; item; item = item.parent)
+            x += item.x;
+        return x;
+    }
+
     signal clicked(var mouse)
     signal scrolled(var wheel)
 

@@ -403,15 +403,11 @@ BarWidget {
             left: true
         }
         // Under the widget, wherever it sits on the bar.
-        readonly property real anchorX: {
-            root.hoveredId;
-            return root.mapToItem(null, root.width / 2, 0).x;
-        }
         margins {
             top: 38
             left: Math.max(8, Math.min(
                 (root.bar && root.bar.screen ? root.bar.screen.width : 1920) - tooltipCard.implicitWidth - 8,
-                tooltip.anchorX - tooltipCard.implicitWidth / 2))
+                root.centerX - tooltipCard.implicitWidth / 2))
         }
         implicitWidth: tooltipCard.implicitWidth
         implicitHeight: tooltipCard.implicitHeight

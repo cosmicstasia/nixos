@@ -152,18 +152,13 @@ BarWidget {
             top: true
             left: true
         }
-        readonly property real anchorX: {
-            if (!root.bar) return root.width / 2;
-            var p = root.mapToItem(null, root.width / 2, 0);
-            return p.x;
-        }
         readonly property real screenWidth: root.bar && root.bar.screen
             ? root.bar.screen.width : 1920
         margins {
             top: 38
             left: Math.max(8, Math.min(
                 tooltip.screenWidth - tooltipCard.implicitWidth - 8,
-                tooltip.anchorX - tooltipCard.implicitWidth / 2))
+                root.centerX - tooltipCard.implicitWidth / 2))
         }
         implicitWidth: tooltipCard.implicitWidth
         implicitHeight: tooltipCard.implicitHeight
