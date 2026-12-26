@@ -16,8 +16,14 @@ Scope {
 
     property bool showPassword: false
     readonly property bool needPassword: agent.flow !== null && agent.flow.isResponseRequired
-    readonly property bool isError: agent.flow !== null
-        && (agent.flow.supplementaryIsError || agent.flow.failed)
+    // The flow keeps its "failed" flag and PAM's last words for good, so track
+    // what the last attempt came to here.
+    property string lastError: ""
+    // Between sending a password and hearing back.
+    property bool checking: false
+    readonly property bool passwordMode: root.needPassword || root.checking
+    readonly property bool isError: root.lastError.length > 0
+        || (agent.flow !== null && agent.flow.supplementaryIsError && !root.checking)
     readonly property string promptMessage: {
         if (!agent.flow)
             return "";
@@ -29,11 +35,13 @@ Scope {
     readonly property string statusMessage: {
         if (!agent.flow)
             return "";
+        if (root.checking)
+            return "Checking…";
+        if (root.lastError.length > 0)
+            return root.lastError;
         const m = String(agent.flow.supplementaryMessage || "").trim();
         if (m.length > 0)
             return m;
-        if (root.isError && !root.needPassword)
-            return "Authentication failed — touch the fingerprint sensor or try again";
         return root.needPassword ? "" : "Touch the fingerprint sensor";
     }
 
@@ -49,6 +57,8 @@ Scope {
     function submit() {
         if (!agent.flow || !root.needPassword)
             return;
+        root.lastError = "";
+        root.checking = true;
         agent.flow.submit(password.text);
         password.text = "";
     }
@@ -63,6 +73,8 @@ Scope {
 
         function onAuthenticationRequestStarted() {
             root.showPassword = false;
+            root.lastError = "";
+            root.checking = false;
             password.text = "";
             if (!root.needPassword)
                 card.forceActiveFocus();
@@ -73,6 +85,9 @@ Scope {
         target: agent.flow
 
         function onAuthenticationFailed() {
+            root.lastError = root.checking ? "Incorrect password. Try again."
+                : "Fingerprint not recognized. Try again.";
+            root.checking = false;
             password.text = "";
             root.showPassword = false;
             shakeAnim.restart();
@@ -87,6 +102,7 @@ Scope {
 
         function onIsResponseRequiredChanged() {
             if (agent.flow && agent.flow.isResponseRequired) {
+                root.checking = false;
                 password.text = "";
                 root.showPassword = false;
                 password.forceActiveFocus();
@@ -114,7 +130,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "polkit"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: agent.isActive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onVisibleChanged: if (visible) {
             root.showPassword = false;
@@ -193,6 +209,7 @@ Scope {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.promptMessage.length > 0
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
@@ -205,7 +222,7 @@ Scope {
 
                 // ---- Fingerprint mode (PAM waiting on fprintd) -----------
                 Item {
-                    visible: !root.needPassword
+                    visible: !root.passwordMode
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 112
                     height: 112
@@ -227,7 +244,7 @@ Scope {
                             opacity: 0
 
                             SequentialAnimation {
-                                running: win.visible && !root.needPassword
+                                running: win.visible && !root.passwordMode
                                 loops: Animation.Infinite
                                 PauseAnimation { duration: pulseRing.index * 800 }
                                 ParallelAnimation {
@@ -272,7 +289,7 @@ Scope {
                             Behavior on color { ColorAnimation { duration: 200 } }
 
                             SequentialAnimation on scale {
-                                running: win.visible && !root.needPassword
+                                running: win.visible && !root.passwordMode
                                 loops: Animation.Infinite
                                 NumberAnimation { from: 1.0; to: 1.07; duration: 1000; easing.type: Easing.InOutSine }
                                 NumberAnimation { from: 1.07; to: 1.0; duration: 1000; easing.type: Easing.InOutSine }
@@ -283,7 +300,7 @@ Scope {
 
                 // ---- Password fallback mode ------------------------------
                 Rectangle {
-                    visible: root.needPassword
+                    visible: root.passwordMode
                     width: parent.width
                     height: 46
                     radius: 23
@@ -310,11 +327,13 @@ Scope {
                         selectedTextColor: Theme.base05
                         font.family: Theme.font
                         font.pixelSize: 14
+                        readOnly: root.checking
                         onAccepted: root.submit()
                         Keys.onEscapePressed: root.cancel()
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: password.text.length === 0
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
@@ -343,6 +362,7 @@ Scope {
                             color: eyeArea.containsMouse ? root.tint(Theme.base05, 0.10) : "transparent"
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: root.showPassword ? "\u{f0209}" : "\u{f0208}"
                                 color: Theme.base04
@@ -393,6 +413,7 @@ Scope {
 
                 // Live status / error line.
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.statusMessage.length > 0
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter

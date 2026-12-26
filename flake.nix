@@ -103,7 +103,18 @@
               # useGlobalPkgs).
               nixpkgs.overlays = [
                 claude-code.overlays.default
-                (final: _prev: {
+                (final: prev: {
+                  # A second admin prompt replaced the first, which then never
+                  # got an answer: only an empty queue was checked, not whether
+                  # a prompt was already open. A warning, not an error, once
+                  # upstream changes this line.
+                  quickshell = prev.quickshell.overrideAttrs (old: {
+                    postPatch = (old.postPatch or "") + ''
+                      substituteInPlace src/services/polkit/agentimpl.cpp --replace-warn \
+                        'if (this->queuedRequests.size() == 1) {' \
+                        'if (!this->bActiveFlow.value()) {'
+                    '';
+                  });
                   strata = final.callPackage "${strata}/package.nix" {
                     rarSupport = true;
                     buildCommit = strata.shortRev;
