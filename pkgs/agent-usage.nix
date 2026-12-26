@@ -11,7 +11,7 @@ pkgs.writeShellApplication {
   ];
   text = ''
     export LC_ALL=C
-    export SSL_CERT_FILE="${pkgs.cacert}/etc/ssl/certs/ca-certificates.crt"
+    export SSL_CERT_FILE="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
     exec python3 ${./agent_usage.py} "$@"
   '';
 }

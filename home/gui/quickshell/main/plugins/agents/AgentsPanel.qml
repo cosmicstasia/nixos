@@ -131,6 +131,7 @@ Panel {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     id: updatedLabelText
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.updatedLabel
@@ -151,6 +152,7 @@ Panel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.errorText.length > 0
                 width: parent.width
                 wrapMode: Text.WordWrap
@@ -211,6 +213,7 @@ Panel {
         border.color: Theme.base02
 
         Text {
+            textFormat: Text.PlainText
             id: buttonLabel
             anchors.centerIn: parent
             text: button.label
@@ -232,6 +235,7 @@ Panel {
         property string value: ""
         spacing: 1
         Text {
+            textFormat: Text.PlainText
             text: label.toUpperCase()
             color: Theme.base03
             font.family: Theme.font
@@ -240,6 +244,7 @@ Panel {
             font.letterSpacing: 1
         }
         Text {
+            textFormat: Text.PlainText
             text: value
             color: Theme.base05
             font.family: Theme.font
@@ -256,7 +261,8 @@ Panel {
         property var limitColorFn: null
 
         readonly property bool ok: card.provider !== null && card.provider.status === "ok"
-        readonly property var limits: card.provider && Array.isArray(card.provider.limits)
+        // Not Array.isArray: that is false for lists that came through a model.
+        readonly property var limits: card.provider && card.provider.limits
             ? card.provider.limits : []
         readonly property var usage: card.provider && card.provider.usage
             ? card.provider.usage : ({ todayTokens: 0, weekTokens: 0, monthTokens: 0, totalTokens: 0 })
@@ -295,6 +301,7 @@ Panel {
                     spacing: 8
 
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: card.provider ? card.provider.name : ""
                         color: Theme.base05
@@ -310,6 +317,7 @@ Panel {
                         radius: 4
                         color: Theme.base02
                         Text {
+                            textFormat: Text.PlainText
                             id: planText
                             anchors.centerIn: parent
                             text: card.provider ? card.provider.plan : ""
@@ -322,6 +330,7 @@ Panel {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: card.provider ? Model.statusText(card.provider) : ""
@@ -333,6 +342,7 @@ Panel {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: card.provider !== null && card.provider.message.length > 0
                 width: parent.width
                 wrapMode: Text.WordWrap
@@ -361,6 +371,7 @@ Panel {
                             height: 16
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.label
@@ -373,6 +384,7 @@ Panel {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 6
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: Math.round(modelData.percent) + "%"
                                     color: card.limitColorFn ? card.limitColorFn(modelData.percent) : Theme.base0D
@@ -381,6 +393,7 @@ Panel {
                                     font.bold: true
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: Model.formatReset(modelData.resetsAt, card.nowMs).length > 0
                                     text: Model.formatReset(modelData.resetsAt, card.nowMs)

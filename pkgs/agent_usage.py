@@ -24,7 +24,9 @@ import math
 import os
 import shutil
 import sqlite3
+import ssl
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -309,7 +311,10 @@ def http_get_json(url: str, headers: dict[str, str], timeout: float) -> tuple[An
             return json.loads(body.decode("utf-8", errors="replace")), ""
     except urllib.error.HTTPError as error:
         return None, f"HTTP {error.code}"
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        # A broken certificate setup is ours to fix, not a network problem.
+        if isinstance(getattr(error, "reason", error), ssl.SSLError):
+            return None, "certificate check failed"
         return None, "network unavailable"
     except Exception:
         return None, "invalid response"
@@ -500,10 +505,11 @@ def codex_window_limits(rate_limits: Any) -> list[dict[str, Any]]:
     def window_entry(window: Any) -> dict[str, Any] | None:
         if not isinstance(window, dict):
             return None
-        used = parse_number(window.get("usedPercent"))
+        # Session files use snake_case, the app server camelCase.
+        used = parse_number(window.get("used_percent", window.get("usedPercent")))
         if used is None or used < 0:
             return None
-        minutes = parse_number(window.get("windowDurationMins")) or 0
+        minutes = parse_number(window.get("window_minutes", window.get("windowDurationMins"))) or 0
         if minutes >= 28 * 24 * 60:
             label = "Monthly"
         elif minutes >= 24 * 60:
@@ -514,7 +520,11 @@ def codex_window_limits(rate_limits: Any) -> list[dict[str, Any]]:
             label = f"{int(minutes)}m window"
         else:
             label = "Limit"
-        resets = window.get("resetsAt")
+        resets = window.get("resets_at", window.get("resetsAt"))
+        # A window that has already reset says nothing about now.
+        reset_epoch = parse_number(resets)
+        if reset_epoch and reset_epoch < 1e11 and reset_epoch < time.time():
+            return None
         reset_iso = iso_from_epoch_seconds(resets)
         if not reset_iso:
             reset_ms = parse_ms(resets)
@@ -624,8 +634,8 @@ def collect_codex(offline: bool, timeout: float) -> dict[str, Any]:
                                     cache_read = token_count(usage.get("cached_input_tokens") or usage.get("cache_read_input_tokens"))
                                     cache_write = token_count(usage.get("cache_write_input_tokens") or usage.get("cache_write_tokens"))
                                     input_tokens = max(0, raw_input - cache_read - cache_write)
-                                    output_tokens = token_count(usage.get("output_tokens") or usage.get("outputTokens")) \
-                                        + token_count(usage.get("reasoning_output_tokens") or usage.get("reasoning_tokens"))
+                                    # Reasoning tokens are already part of the output count.
+                                    output_tokens = token_count(usage.get("output_tokens") or usage.get("outputTokens"))
                                     if input_tokens + output_tokens + cache_read + cache_write > 0:
                                         day = local_day(stamp)
                                         add_bucket(daily, day, input_tokens, output_tokens, cache_read, cache_write)

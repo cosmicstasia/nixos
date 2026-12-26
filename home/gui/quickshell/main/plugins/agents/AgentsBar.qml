@@ -87,6 +87,7 @@ BarWidget {
                 verticalAlignment: Text.AlignVCenter
             }
             Text {
+                textFormat: Text.PlainText
                 text: root.summary
                 color: Theme.base05
                 font.family: Theme.font
