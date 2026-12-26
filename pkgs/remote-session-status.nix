@@ -18,7 +18,7 @@ pkgs.writeShellApplication {
     {
       if command -v ss >/dev/null 2>&1; then
         LC_ALL=C ss -Htn state established '( sport = :22 or sport = :2222 )' 2>/dev/null |
-          awk 'NF >= 5 { print $5 }' || true
+          awk 'NF >= 4 { print $4 }' || true
       fi
 
       # Remote hosts from login sessions (e.g. "user pts/1 ... (10.0.0.5)").

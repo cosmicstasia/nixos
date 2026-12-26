@@ -340,7 +340,7 @@ pkgs.writeShellApplication {
     resolve_audio
 
     if [[ $webcam == true ]]; then
-      start_webcam_overlay || exit 1
+      start_webcam_overlay || { cleanup_audio; exit 1; }
     fi
 
     file="$output_dir/screenrecording-$(date +%Y-%m-%d_%H-%M-%S).mp4"

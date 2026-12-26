@@ -131,7 +131,7 @@ pkgs.writeShellApplication {
     show_reminders() {
       local body
       body=$(show_list)
-      notify-send -a Reminders -u low "Upcoming reminders" "$body"
+      notify-send -a Reminders -u low -- "Upcoming reminders" "$body"
     }
 
     set_reminder() {
@@ -171,15 +171,15 @@ pkgs.writeShellApplication {
         --timer-property=AccuracySec=1s --unit="$unit" \
         --description="Reminder: $message" "$self" fire "$unit" "$message_file"; then
         rm -f -- "$message_file"
-        notify-send -a Reminders -u critical "Reminder not set" "Could not schedule the reminder timer"
+        notify-send -a Reminders -u critical -- "Reminder not set" "Could not schedule the reminder timer"
         exit 1
       fi
 
       remind_at=$(date -d "@$due_at" +"%-I:%M %p")
       if ((custom == 1)); then
-        notify-send -a Reminders -u low "Reminder set" "$message — in $minutes min at $remind_at"
+        notify-send -a Reminders -u low -- "Reminder set" "$message — in $minutes min at $remind_at"
       else
-        notify-send -a Reminders -u low "Reminder set" "Will remind in $minutes min at $remind_at"
+        notify-send -a Reminders -u low -- "Reminder set" "Will remind in $minutes min at $remind_at"
       fi
     }
 
@@ -192,7 +192,7 @@ pkgs.writeShellApplication {
       done < <(active_timers "$(date +%s)")
       rm -f -- "$reminder_dir/$unit_prefix"*.message 2>/dev/null || true
       if ((cleared > 0)); then
-        notify-send -a Reminders -u low "Reminders cleared" "Cancelled $cleared pending reminder(s)"
+        notify-send -a Reminders -u low -- "Reminders cleared" "Cancelled $cleared pending reminder(s)"
       fi
     }
 
@@ -206,7 +206,7 @@ pkgs.writeShellApplication {
       elif [[ -n $unit ]]; then
         message=$(message_for_unit "$unit")
       fi
-      notify-send -a Reminders -u normal "Reminder" "$message"
+      notify-send -a Reminders -u normal -- "Reminder" "$message"
     }
 
     command="''${1:-}"
@@ -228,7 +228,7 @@ pkgs.writeShellApplication {
       show) show_reminders ;;
       clear) clear_reminders ;;
       now)
-        notify-send -a Reminders -u low "It's $(date '+%A %-I:%M %p')" \
+        notify-send -a Reminders -u low -- "It's $(date '+%A %-I:%M %p')" \
           "$(date '+%d %B %Y') · week $(date '+%V')"
         ;;
       fire)

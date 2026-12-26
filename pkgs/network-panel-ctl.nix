@@ -37,6 +37,12 @@ pkgs.writeShellApplication {
       nmcli -e no -g "$@" 2>/dev/null || true
     }
 
+    # From the profile: iw prints anything outside ASCII as \\xNN, which never
+    # matches the names in the scan list.
+    profile_ssid() {
+      nm_get 802-11-wireless.ssid connection show uuid "$1" | head -n 1
+    }
+
     route_device() {
       ip -4 route get 1.1.1.1 2>/dev/null |
         awk '{ for (i = 1; i <= NF; i++) if ($i == "dev") { print $(i + 1); exit } }' || true
@@ -164,7 +170,7 @@ pkgs.writeShellApplication {
 
       if [[ $type == wifi ]]; then
         link=$(iw dev "$dev" link 2>/dev/null || true)
-        ssid=$(awk '/SSID:/ { sub(/.*SSID: /, ""); print; exit }' <<<"$link")
+        ssid=$(profile_ssid "$uuid")
         freq=$(awk '/freq:/ { print $2; exit }' <<<"$link")
         bitrate=$(awk '/tx bitrate:/ { print $3 " " $4; exit }' <<<"$link")
         band=$(band_for_freq "$freq" || true)
@@ -192,7 +198,7 @@ pkgs.writeShellApplication {
       [[ -n $dev ]] || return 0
       uuid=$(active_uuid "$dev")
       link=$(iw dev "$dev" link 2>/dev/null || true)
-      ssid=$(awk '/SSID:/ { sub(/.*SSID: /, ""); print; exit }' <<<"$link")
+      ssid=$(profile_ssid "$uuid")
       freq=$(awk '/freq:/ { print $2; exit }' <<<"$link")
       [[ -n $ssid ]] || return 0
       current=$(band_for_freq "$freq" || true)
@@ -246,7 +252,7 @@ pkgs.writeShellApplication {
         desired=""
       else
         link=$(iw dev "$dev" link 2>/dev/null || true)
-        ssid=$(awk '/SSID:/ { sub(/.*SSID: /, ""); print; exit }' <<<"$link")
+        ssid=$(profile_ssid "$uuid")
         freq=$(awk '/freq:/ { print $2; exit }' <<<"$link")
         current=$(band_for_freq "$freq" || true)
         available=""
@@ -344,7 +350,7 @@ pkgs.writeShellApplication {
     }
 
     set_dns() {
-      local provider=$1 dev uuid servers="" server raw
+      local provider=$1 dev uuid servers="" servers6="" server raw
       shift || true
       case "$provider" in
         DHCP|Cloudflare|Google|Quad9|Custom) ;;
@@ -367,12 +373,15 @@ pkgs.writeShellApplication {
           ;;
         Cloudflare)
           servers="1.1.1.1 1.0.0.1"
+          servers6="2606:4700:4700::1111 2606:4700:4700::1001"
           ;;
         Google)
           servers="8.8.8.8 8.8.4.4"
+          servers6="2001:4860:4860::8888 2001:4860:4860::8844"
           ;;
         Quad9)
           servers="9.9.9.9 149.112.112.112"
+          servers6="2620:fe::fe 2620:fe::9"
           ;;
         Custom)
           raw="$*"
@@ -392,12 +401,14 @@ pkgs.writeShellApplication {
       esac
 
       if [[ $provider == DHCP ]]; then
-        if ! nmcli connection modify "$uuid" ipv4.ignore-auto-dns no ipv4.dns "" >/dev/null; then
+        if ! nmcli connection modify "$uuid" ipv4.ignore-auto-dns no ipv4.dns "" \
+          ipv6.ignore-auto-dns no ipv6.dns "" >/dev/null; then
           echo "Could not restore automatic DNS" >&2
           exit 1
         fi
       else
-        if ! nmcli connection modify "$uuid" ipv4.ignore-auto-dns yes ipv4.dns "$servers" >/dev/null; then
+        if ! nmcli connection modify "$uuid" ipv4.ignore-auto-dns yes ipv4.dns "$servers" \
+          ipv6.ignore-auto-dns yes ipv6.dns "$servers6" >/dev/null; then
           echo "Could not apply DNS settings" >&2
           exit 1
         fi

@@ -150,32 +150,22 @@ pkgs.writeShellApplication {
       ensure_tmp
       local hidden_file="$tmp_dir/hidden"
       local lines_file="$tmp_dir/list"
-      local id preview format mime
       cliphist list 2>/dev/null > "$lines_file" || true
-      {
-        while IFS=$'\t' read -r id preview; do
-          [[ -n $id ]] || continue
-          if [[ -f $hidden_file ]] && grep -qx "$id" "$hidden_file"; then
-            continue
-          fi
-          if [[ $preview =~ ^\[\[[[:space:]]binary[[:space:]]data[[:space:]]+.*[[:space:]]([A-Za-z0-9]+)[[:space:]]+[0-9]+x[0-9]+[[:space:]]\]\]$ ]]; then
-            format="''${BASH_REMATCH[1]}"
-            mime=$(format_mime "$format")
-            jq -cn \
-              --arg id "$id" \
-              --arg kind "image" \
-              --arg preview "$preview" \
-              --arg mime "$mime" \
-              '{id:$id,kind:$kind,preview:$preview,mime:$mime}'
-          else
-            jq -cn \
-              --arg id "$id" \
-              --arg kind "text" \
-              --arg preview "$preview" \
-              '{id:$id,kind:$kind,preview:$preview}'
-          fi
-        done < "$lines_file"
-      } | jq -s '.'
+      [[ -f $hidden_file ]] || : > "$hidden_file"
+      # One jq for the whole history; one per entry took about a second.
+      jq -Rn --rawfile hidden "$hidden_file" '
+        {png:"image/png", jpeg:"image/jpeg", jpg:"image/jpeg", gif:"image/gif",
+         bmp:"image/bmp", tiff:"image/tiff", tif:"image/tiff"} as $mimes
+        | ($hidden | split("\n") | map({(.): true}) | add) as $skip
+        | [inputs
+          | index("\t") as $tab
+          | select($tab != null and $tab > 0)
+          | {id: .[:$tab], preview: .[$tab + 1:]}
+          | select($skip[.id] | not)
+          | (.preview | capture("^\\[\\[\\s*binary\\s+data\\s+.*\\s(?<format>[A-Za-z0-9]+)\\s+[0-9]+x[0-9]+\\s\\]\\]$") // null) as $image
+          | if $image then . + {kind: "image", mime: ($mimes[$image.format] // "application/octet-stream")}
+            else . + {kind: "text"} end]
+      ' < "$lines_file"
     }
 
     preview_entry() {
