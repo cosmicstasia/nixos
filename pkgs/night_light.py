@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
 """Control the desktop night light.
 
-The automatic wlsunset service follows sunrise/sunset. During the day it sits
-at the cool temperature, so using "service is active" as the indicator state
-made the toggle look stuck and did not warm the display when clicked. This
-helper keeps those two ideas separate:
+wlsunset.service follows sunrise/sunset. During the day it sits at the cool
+temperature, so "service is active" does not mean the screen is warm:
 
   status  reports whether the screen is warm right now, plus the mode
-  toggle  turns warm immediately (manual override) or turns it off
+  toggle  flips warm/cool until the next sunrise or sunset
   on/off  explicit versions of the same controls
   auto    restore the automatic sunrise/sunset schedule
 
-A manual override stops the scheduled service while on and starts a second
-warm wlsunset unit. If the scheduled service had been running, turning the
-manual override off on a daytime screen restores the automatic schedule.
+Overrides are temporary: night-light-auto.timer runs `night-light auto` at
+sunrise and sunset. wlsunset-warm.service conflicts with wlsunset.service, so
+starting either one stops the other.
 """
 
 import json
@@ -34,34 +32,6 @@ def run(cmd, timeout=15):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except Exception:
         return None
-
-
-def state_path():
-    base = os.environ.get("XDG_STATE_HOME") or os.path.join(
-        os.environ.get("HOME", ""), ".local", "state"
-    )
-    return os.path.join(base, "dotfiles", "night-light-auto")
-
-
-def read_flag():
-    try:
-        with open(state_path(), "r", encoding="utf-8") as handle:
-            return handle.read().strip() == "1"
-    except OSError:
-        return False
-
-
-def write_flag(value):
-    path = state_path()
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        temporary = path + ".tmp"
-        with open(temporary, "w", encoding="utf-8") as handle:
-            handle.write("1" if value else "0")
-        os.replace(temporary, path)
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
 
 
 def parse_hm(value):
@@ -126,26 +96,16 @@ def collect_status():
 
 
 def turn_on():
-    auto = is_active(AUTO_UNIT)
-    if auto:
-        write_flag(True)
-        control("stop", AUTO_UNIT)
-    else:
-        write_flag(False)
-    control("start", WARM_UNIT)
+    # After sunset the schedule itself is warm; by day use the fixed override.
+    control("start", AUTO_UNIT if is_night() else WARM_UNIT)
 
 
 def turn_off():
-    warm = is_active(WARM_UNIT)
-    if warm:
+    if is_night():
         control("stop", WARM_UNIT)
-        if read_flag() and not is_night():
-            control("start", AUTO_UNIT)
-        else:
-            control("stop", AUTO_UNIT)
-    else:
         control("stop", AUTO_UNIT)
-    write_flag(False)
+    else:
+        control("start", AUTO_UNIT)
 
 
 def toggle():
@@ -158,8 +118,6 @@ def toggle():
 
 
 def restore_auto():
-    control("stop", WARM_UNIT)
-    write_flag(False)
     control("start", AUTO_UNIT)
     return collect_status()
 

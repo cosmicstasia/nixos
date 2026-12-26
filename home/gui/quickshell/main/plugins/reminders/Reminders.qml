@@ -60,10 +60,7 @@ Panel {
         if (minutes.length === 0)
             return;
         const message = root.messageText.trim();
-        if (message.length > 0)
-            Quickshell.execDetached(["reminder", "set", minutes, message]);
-        else
-            Quickshell.execDetached(["reminder", "set", minutes]);
+        ReminderState.set(minutes, message);
         root.close();
     }
 

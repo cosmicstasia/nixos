@@ -82,7 +82,10 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     Unit = {
       Description = "Warm night light override";
       PartOf = [ "hyprland-session.target" ];
-      After = [ "hyprland-session.target" ];
+      # Only one client may own the gamma ramps; starting either unit stops
+      # the other.
+      Conflicts = [ "wlsunset.service" ];
+      After = [ "hyprland-session.target" "wlsunset.service" ];
     };
     Service = {
       # wlsunset requires the high temperature to be strictly above the low
@@ -92,6 +95,25 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       Restart = "on-failure";
       RestartSec = "2";
     };
+  };
+  # Manual overrides last until the next sunrise or sunset.
+  systemd.user.services.night-light-auto = {
+    Unit.Description = "Return the night light to its schedule";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${nightLight}/bin/night-light auto";
+    };
+  };
+  systemd.user.timers.night-light-auto = {
+    Unit = {
+      Description = "End night light overrides at sunrise and sunset";
+      PartOf = [ "hyprland-session.target" ];
+    };
+    Timer = {
+      OnCalendar = [ nightLightSunrise nightLightSunset ];
+      AccuracySec = "5s";
+    };
+    Install.WantedBy = [ "hyprland-session.target" ];
   };
 
   # Plugged-in USB drives mount themselves.

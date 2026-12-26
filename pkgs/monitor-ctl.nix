@@ -22,6 +22,8 @@ pkgs.writeShellApplication {
     export LC_ALL=C
 
     state_file="''${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/monitors/settings"
+    pending_file="$state_file.pending"
+    trying=0
 
     usage() {
       cat <<'EOF'
@@ -35,6 +37,9 @@ pkgs.writeShellApplication {
       monitor-ctl position <output> <XxY>
       monitor-ctl layout <name=XxY>...
       monitor-ctl mirror <output> <source|off>
+      monitor-ctl try <scale|mode|rotate> <output> <value>   apply without saving
+      monitor-ctl keep                                       save the tried change
+      monitor-ctl revert                                     go back to saved settings
     EOF
     }
 
@@ -92,6 +97,10 @@ pkgs.writeShellApplication {
         return 1
       fi
       mkdir -p "''${state_file%/*}"
+      if ((trying)); then
+        printf '%s\n' "$output" "$mode" "$position" "$scale" "$transform" "$mirror" >"$pending_file"
+        return 0
+      fi
       touch "$state_file"
       tmp=$(mktemp "$state_file.XXXXXX")
       awk -F'\t' -v OFS='\t' -v identity="$identity" -v mode="$mode" \
@@ -363,8 +372,32 @@ pkgs.writeShellApplication {
       hyprctl reload >/dev/null
     }
 
+    cmd_keep() {
+      local -a fields=()
+      [[ -f $pending_file ]] || { echo "No display change to keep" >&2; exit 1; }
+      mapfile -t fields <"$pending_file"
+      persist "''${fields[0]}" "''${fields[1]}" "''${fields[2]}" "''${fields[3]}" "''${fields[4]}" "''${fields[5]:-}"
+      rm -f "$pending_file"
+    }
+
+    cmd_revert() {
+      rm -f "$pending_file"
+      # Reloading rebuilds the monitor rules from the saved settings.
+      hyprctl reload >/dev/null
+    }
+
     command="''${1:-}"
+    if [[ $command == try ]]; then
+      shift
+      command="''${1:-}"
+      case "$command" in
+        scale|mode|rotate) trying=1 ;;
+        *) usage >&2; exit 2 ;;
+      esac
+    fi
     case "$command" in
+      keep) cmd_keep ;;
+      revert) cmd_revert ;;
       list)
         all_monitors
         ;;

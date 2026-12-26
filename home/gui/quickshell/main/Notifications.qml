@@ -1230,7 +1230,7 @@ Scope {
     var command = ["bash", "-lc", 'exec "$@"', "bash"]
     for (var i = 0; i < argv.length; i++)
       command.push(String(argv[i]))
-    Quickshell.execDetached(command)
+    AppLaunch.run(command)
   }
 
   // A click: Desktop's own --exec command first, then the sender's default
@@ -1396,7 +1396,7 @@ Scope {
         summary: String(entry.summary || ""),
         body: String(entry.bodyLine || entry.body || ""),
         critical: Number(entry.urgency) === 2,
-        time: Qt.formatTime(new Date((Number(entry.closed_ts || entry.ts) || 0) * 1000), "HH:mm")
+        time: Qt.formatTime(new Date((Number(entry.closed_ts || entry.ts) || 0) * 1000), "h:mm AP")
       })
     }
   }

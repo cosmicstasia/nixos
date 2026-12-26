@@ -752,7 +752,7 @@ DetailPanel {
                         }
 
                         // Horizontal grid lines + right-aligned axis labels
-                        ctx.font = "9px " + Theme.font;
+                        ctx.font = '9px \"' + Theme.font + '\"';
                         ctx.textAlign = "left";
                         ctx.textBaseline = "middle";
                         const ticks = [0, 0.5, 1];
@@ -803,7 +803,7 @@ DetailPanel {
                             if (!root.historyLoading && pts.length === 0) {
                                 ctx.fillStyle = root.rgba(Theme.base03, 0.9);
                                 ctx.textAlign = "center";
-                                ctx.font = "11px " + Theme.font;
+                                ctx.font = '11px \"' + Theme.font + '\"';
                                 ctx.fillText(root.historyError || "No history yet", padLeft + plotW / 2, padTop + plotH / 2);
                             }
                             return;

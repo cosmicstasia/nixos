@@ -56,6 +56,21 @@ Scope {
     }
 
     // ---- small helpers ----------------------------------------------------
+    // Whole notches scrolled since the last call. A touchpad sends many small
+    // deltas, so they are saved up per widget; sideways scrolling is ignored.
+    property var _wheel: ({})
+    function wheelSteps(id, wheel) {
+        const dy = wheel.angleDelta.y;
+        if (dy === 0 || Math.abs(wheel.angleDelta.x) > Math.abs(dy))
+            return 0;
+        const now = Date.now();
+        const last = root._wheel[id];
+        const fresh = !last || now - last.at > 400 || (last.sum > 0) !== (dy > 0);
+        const sum = (fresh ? 0 : last.sum) + dy;
+        const steps = Math.trunc(sum / 120);
+        root._wheel[id] = { at: now, sum: sum - steps * 120 };
+        return steps;
+    }
     function tint(color, alpha) {
         return Qt.rgba(color.r, color.g, color.b, alpha);
     }
@@ -837,6 +852,7 @@ Scope {
                 WidgetChip {
                     id: media
                     widgetKey: "media"
+                    Timer { id: mediaCooldown; interval: 600 }
                     visible: root.player !== null && root.player.trackTitle !== ""
                     color: Ui.detail === "media" ? Theme.base01 : hovered ? Theme.base01 : "transparent"
 
@@ -884,9 +900,14 @@ Scope {
                     onScrolled: wheel => {
                         if (!root.player)
                             return;
-                        if (wheel.angleDelta.y > 0 && root.player.canGoPrevious)
+                        // One track per flick, however long it is.
+                        const steps = root.wheelSteps("media", wheel);
+                        if (steps === 0 || mediaCooldown.running)
+                            return;
+                        mediaCooldown.restart();
+                        if (steps > 0 && root.player.canGoPrevious)
                             root.player.previous();
-                        else if (wheel.angleDelta.y < 0 && root.player.canGoNext)
+                        else if (steps < 0 && root.player.canGoNext)
                             root.player.next();
                     }
                 }
@@ -921,8 +942,11 @@ Scope {
                     onScrolled: wheel => {
                         if (!root.sink || !root.sink.audio)
                             return;
-                        const v = root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05);
-                        root.sink.audio.volume = Math.max(0, Math.min(1, v));
+                        const steps = root.wheelSteps("volume", wheel);
+                        if (steps === 0)
+                            return;
+                        const now = root.sink.audio.volume;
+                        root.sink.audio.volume = Math.max(0, Math.min(Math.max(1, now), now + steps * 0.05));
                     }
                 }
             }
@@ -939,7 +963,7 @@ Scope {
                         text: !net.device ? "\u{f092e}" : net.device.type === DeviceType.Wired ? "\u{f0200}" : !net.wifi ? "\u{f092f}" : ["\u{f091f}", "\u{f0922}", "\u{f0925}", "\u{f0928}"][Math.min(3, Math.floor(net.wifi.signalStrength * 4))]
                         color: net.device ? Theme.base05 : Theme.base03
                     }
-                    onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "nmtui"]) : Ui.toggleDetail("network")
+                    onClicked: mouse => mouse.button === Qt.RightButton ? AppLaunch.run(["ghostty", "-e", "nmtui"]) : Ui.toggleDetail("network")
                 }
             }
 
@@ -959,7 +983,7 @@ Scope {
                         visible: bt.connected > 0
                         text: bt.connected
                     }
-                    onClicked: mouse => mouse.button === Qt.RightButton ? root.run(["ghostty", "-e", "bluetui"]) : Ui.toggleDetail("bluetooth")
+                    onClicked: mouse => mouse.button === Qt.RightButton ? AppLaunch.run(["ghostty", "-e", "bluetui"]) : Ui.toggleDetail("bluetooth")
                 }
             }
 

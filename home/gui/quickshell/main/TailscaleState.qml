@@ -166,7 +166,7 @@ Singleton {
             return;
         root._urlOpened = true;
         root.actionStatus = "Finish signing in in your browser…";
-        Quickshell.execDetached(["xdg-open", match[0]]);
+        AppLaunch.run(["xdg-open", match[0]]);
     }
 
     function handleActionOutput(data) {
@@ -200,7 +200,7 @@ Singleton {
         if (root.needsLogin && root.authUrl.length > 0) {
             root.notice = "Opening sign-in page…";
             noticeTimer.restart();
-            Quickshell.execDetached(["xdg-open", root.authUrl]);
+            AppLaunch.run(["xdg-open", root.authUrl]);
             return;
         }
         root._desired = 1;
@@ -244,7 +244,7 @@ Singleton {
     }
 
     Timer {
-        interval: 5000
+        interval: root.wantPeers ? 5000 : 15000
         repeat: true
         running: true
         triggeredOnStart: true

@@ -11,89 +11,14 @@ import "../.."
 BarWidget {
     id: root
 
-    property var reminders: []
-    property int reminderCount: 0
-    property string tooltipText: ""
+    readonly property var reminders: ReminderState.reminders
+    readonly property int reminderCount: ReminderState.count
 
     readonly property bool hasReminders: root.reminderCount > 0
 
     visible: root.hasReminders
     implicitWidth: root.hasReminders ? 26 : 0
     implicitHeight: 22
-
-    function refresh() {
-        if (!listProc.running)
-            listProc.running = true;
-    }
-
-    function update(raw) {
-        let data = null;
-        try { data = JSON.parse(String(raw || "")); } catch (e) { data = null; }
-        if (!data || typeof data !== "object") {
-            root.reminderCount = 0;
-            root.reminders = [];
-            root.tooltipText = "";
-            return;
-        }
-        root.reminderCount = Number(data.count || 0);
-        root.reminders = Array.isArray(data.reminders) ? data.reminders : [];
-        root.tooltipText = String(data.tooltip || "");
-    }
-
-    function showReminders() {
-        if (!showProc.running)
-            showProc.running = true;
-    }
-
-    function clearReminders() {
-        if (!clearProc.running)
-            clearProc.running = true;
-    }
-
-    Component.onCompleted: refresh()
-
-    Timer {
-        interval: 3000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refresh()
-    }
-
-    Process {
-        id: listProc
-        command: ["reminder", "list", "--json"]
-        stdout: StdioCollector {
-            waitForEnd: true
-            onStreamFinished: root.update(text)
-        }
-        onExited: function(exitCode) {
-            if (exitCode !== 0) {
-                root.reminderCount = 0;
-                root.reminders = [];
-                root.tooltipText = "";
-            }
-        }
-    }
-
-    Process {
-        id: showProc
-        command: ["reminder", "show"]
-        onExited: refreshTimer.restart()
-    }
-
-    Process {
-        id: clearProc
-        command: ["reminder", "clear"]
-        onExited: refreshTimer.restart()
-    }
-
-    Timer {
-        id: refreshTimer
-        interval: 150
-        repeat: false
-        onTriggered: root.refresh()
-    }
 
     onClicked: function(mouse) {
         if (!root.hasReminders) {
@@ -102,9 +27,9 @@ BarWidget {
             return;
         }
         if (mouse.button === Qt.RightButton)
-            root.clearReminders();
+            ReminderState.clear();
         else
-            root.showReminders();
+            ReminderState.show();
     }
 
     Rectangle {
@@ -140,11 +65,18 @@ BarWidget {
         color: "transparent"
         anchors {
             top: true
-            right: true
+            left: true
+        }
+        // Under the widget, wherever it sits on the bar.
+        readonly property real anchorX: {
+            root.hovered;
+            return root.mapToItem(null, root.width / 2, 0).x;
         }
         margins {
             top: 38
-            right: 12
+            left: Math.max(8, Math.min(
+                (root.bar && root.bar.screen ? root.bar.screen.width : 1920) - tooltipCard.implicitWidth - 8,
+                tooltip.anchorX - tooltipCard.implicitWidth / 2))
         }
         implicitWidth: tooltipCard.implicitWidth
         implicitHeight: tooltipCard.implicitHeight

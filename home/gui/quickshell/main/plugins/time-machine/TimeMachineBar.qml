@@ -54,7 +54,7 @@ BarWidget {
 
     Timer {
         id: pollTimer
-        interval: root.running ? 500 : 30000
+        interval: root.running ? 3000 : 60000
         running: true
         repeat: true
         triggeredOnStart: true

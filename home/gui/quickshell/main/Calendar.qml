@@ -626,7 +626,7 @@ Scope {
                                         id: joinArea
                                         anchors.fill: parent
                                         hoverEnabled: true
-                                        onClicked: Quickshell.execDetached(["xdg-open", evRow.link])
+                                        onClicked: AppLaunch.run(["xdg-open", evRow.link])
                                     }
                                 }
                             }

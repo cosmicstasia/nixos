@@ -181,6 +181,11 @@ function destinationFailed(destination) {
     && destination.last_run.result === "failed");
 }
 
+function destinationStopped(destination) {
+  return !!(destination && destination.last_run
+    && destination.last_run.result === "stopped");
+}
+
 function parseTime(value) {
   if (!value) return null;
   var date = new Date(String(value));
@@ -255,6 +260,10 @@ function destinationState(destination) {
     return "Failed " + menuDate(destination.last_run.finished_at)
       .replace(/^Today/, "today").replace(/^Yesterday/, "yesterday");
   }
+  if (destinationStopped(destination)) {
+    return "Stopped " + menuDate(destination.last_run.finished_at)
+      .replace(/^Today/, "today").replace(/^Yesterday/, "yesterday");
+  }
   return menuDate(destination.last_run.finished_at);
 }
 
@@ -268,7 +277,7 @@ function destinationDetail(destination) {
     return "Backing up\u2026 " + humanBytes(progress.bytes_done)
       + " of " + humanBytes(progress.total_bytes);
   }
-  if (destinationFailed(destination)) {
+  if (destinationFailed(destination) || destinationStopped(destination)) {
     if (destination.last_success_at)
       return "Last good backup: " + menuDate(destination.last_success_at);
     return "No successful backup yet";
@@ -300,5 +309,8 @@ function tooltip(status) {
     return "Backup failed " + when.charAt(0).toLowerCase() + when.slice(1) + since;
   }
   if (!destination.last_run) return "Time Machine \u2014 no backup yet";
+  if (destinationStopped(destination))
+    return "Last backup was stopped" + (destination.last_success_at
+      ? ", last good one " + relativeTime(destination.last_success_at) : "");
   return "Last backup: " + relativeTime(destination.last_run.finished_at);
 }

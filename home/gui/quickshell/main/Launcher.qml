@@ -1010,7 +1010,7 @@ Scope {
     function copyText(text) {
         if (text === undefined || text === null || String(text).length === 0)
             return;
-        Quickshell.execDetached(["wl-copy", String(text)]);
+        Quickshell.execDetached(["wl-copy", "--", String(text)]);
     }
 
     function closeLauncher() {
@@ -1081,7 +1081,7 @@ Scope {
             return;
         }
         if (item.action === "exec") {
-            Quickshell.execDetached(item.exec);
+            AppLaunch.run(item.exec);
             root.closeAndReset();
             return;
         }
@@ -1097,14 +1097,14 @@ Scope {
         } else if (item.kind === "file") {
             root.bump(item.id, root.query);
             // gio, unlike xdg-open, opens terminal apps such as Neovim in a terminal.
-            Quickshell.execDetached(["gio", "open", item.path]);
+            AppLaunch.run(["gio", "open", item.path]);
             root.closeAndReset();
         } else if (item.kind === "web") {
-            Quickshell.execDetached(["xdg-open", item.url]);
+            AppLaunch.run(["xdg-open", item.url]);
             root.closeAndReset();
         } else if (item.kind === "app") {
             root.bump(item.id, root.query);
-            item.app.execute();
+            AppLaunch.entry(item.app);
             root.closeAndReset();
         } else if (item.kind === "command") {
             root.bump(item.id, root.query);
@@ -1114,7 +1114,7 @@ Scope {
             root.closeAndReset();
         } else if (item.kind === "theme") {
             root.bump(item.id, root.query);
-            Quickshell.execDetached(["theme", item.theme.name]);
+            AppLaunch.run(["theme", item.theme.name]);
             root.closeAndReset();
         } else if (item.kind === "emoji") {
             root.bump(item.id, root.query);
@@ -1172,7 +1172,7 @@ Scope {
         } else if (run === "reveal") {
             root.revealFile(t);
         } else if (run === "terminal") {
-            Quickshell.execDetached(["ghostty", "--working-directory=" + (t.folder ? t.path : t.path.replace(/\/[^/]*$/, ""))]);
+            AppLaunch.run(["ghostty", "--working-directory=" + (t.folder ? t.path : t.path.replace(/\/[^/]*$/, ""))]);
             root.closeAndReset();
         } else if (run === "copy-path") {
             root.copyText(t.path);
@@ -1184,7 +1184,7 @@ Scope {
             root.copyText(t.theme ? t.theme.name : t.name);
             root.closeAndReset();
         } else if (run === "next-wallpaper") {
-            Quickshell.execDetached(["theme", "--next-wallpaper", t.theme ? t.theme.name : ""]);
+            AppLaunch.run(["theme", "--next-wallpaper", t.theme ? t.theme.name : ""]);
             root.closeAndReset();
         } else if (run === "delete-clip") {
             root.deleteClip(t);

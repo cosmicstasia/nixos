@@ -654,7 +654,7 @@ Panel {
                 StatBlock {
                     label: "Updated"
                     value: root.loading ? "Refreshing…" : (root.forecast !== null && root.forecast.time
-                        ? String(root.forecast.time).slice(11, 16) : "")
+                        ? Model.clockTime(root.forecast.time) : "")
                 }
             }
 
@@ -709,7 +709,7 @@ Panel {
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: Model.iconForOpenMeteoCode(modelData.code, !root.forecast.current.isDay)
+                                text: Model.iconForOpenMeteoCode(modelData.code, !modelData.isDay)
                                 color: Theme.base0A
                                 font.family: Theme.font
                                 font.pixelSize: 18

@@ -19,6 +19,11 @@ Panel {
     property int pendingBrightness: -1
     property bool busy: false
     property string errorText: ""
+    // Scale, mode and rotation can leave a screen unreadable, so they are not
+    // saved until confirmed, and go back by themselves otherwise.
+    property bool trying: false
+    property int confirmLeft: 0
+    readonly property bool confirming: root.confirmLeft > 0
 
     readonly property var scalePresets: ["1", "1.25", "1.5", "2", "3", "4"]
     readonly property var activeDisplays: {
@@ -130,10 +135,11 @@ Panel {
     }
 
     function runAction(args) {
-        if (actionProc.running || root.busy)
+        if (actionProc.running || root.busy || root.confirming)
             return;
         root.errorText = "";
         root.busy = true;
+        root.trying = args[0] === "try";
         actionProc.command = ["monitor-ctl"].concat(args);
         actionProc.running = true;
     }
@@ -141,26 +147,26 @@ Panel {
     function setScale(scale) {
         if (!root.current || !scale)
             return;
-        root.runAction(["scale", root.current.name, String(scale)]);
+        root.runAction(["try", "scale", root.current.name, String(scale)]);
     }
 
     function setResolution(resolution) {
         if (!root.current || !resolution)
             return;
-        root.runAction(["mode", root.current.name, String(resolution)]);
+        root.runAction(["try", "mode", root.current.name, String(resolution)]);
     }
 
     function setRefresh(rate) {
         if (!root.current || !rate)
             return;
-        root.runAction(["mode", root.current.name,
+        root.runAction(["try", "mode", root.current.name,
             root.current.width + "x" + root.current.height + "@" + String(rate)]);
     }
 
     function setRotation(degrees) {
         if (!root.current)
             return;
-        root.runAction(["rotate", root.current.name, String(degrees)]);
+        root.runAction(["try", "rotate", root.current.name, String(degrees)]);
     }
 
     function setMirror(mirror) {
@@ -187,9 +193,42 @@ Panel {
             root.applyLayout(rects);
     }
 
+    function keepChange() {
+        root.confirmLeft = 0;
+        root.runAction(["keep"]);
+    }
+
+    function revertChange() {
+        root.confirmLeft = 0;
+        root.trying = false;
+        // Detached: closing the panel destroys it, and this must still happen.
+        Quickshell.execDetached(["monitor-ctl", "revert"]);
+        revertRefresh.restart();
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.confirming
+        onTriggered: {
+            if (root.confirmLeft <= 1)
+                root.revertChange();
+            else
+                root.confirmLeft--;
+        }
+    }
+
+    Timer {
+        id: revertRefresh
+        interval: 900
+        onTriggered: root.refresh()
+    }
+
     Component.onCompleted: refresh()
 
     onOpenedChanged: {
+        if (!root.opened && (root.confirming || (root.busy && root.trying)))
+            root.revertChange();
         if (root.opened) {
             root.errorText = "";
             root.refresh();
@@ -335,6 +374,9 @@ Panel {
         }
         onExited: function(code) {
             root.busy = false;
+            if (code === 0 && root.trying && root.opened)
+                root.confirmLeft = 15;
+            root.trying = false;
             if (code !== 0) {
                 const message = String(actionErr.text || "").trim();
                 root.errorText = message.length > 0 ? message : "Display change failed";
@@ -404,6 +446,34 @@ Panel {
                             hoverEnabled: true
                             onClicked: root.refresh()
                         }
+                    }
+                }
+
+                Rectangle {
+                    visible: root.confirming
+                    width: parent.width
+                    height: 44
+                    radius: 6
+                    color: Theme.base01
+                    border.width: 1
+                    border.color: Theme.base0D
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Keep these display settings? Reverting in " + root.confirmLeft + "s"
+                        color: Theme.base05
+                        font.family: Theme.font
+                        font.pixelSize: 12
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 6
+                        OptionPill { label: "Revert"; onClicked: root.revertChange() }
+                        OptionPill { label: "Keep"; active: true; onClicked: root.keepChange() }
                     }
                 }
 
@@ -843,7 +913,7 @@ Panel {
                 Text {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Changes apply immediately with hyprctl and are saved for this monitor by its EDID identity, then re-applied on config reload, hotplug and re-login. External brightness uses DDC/CI when available and is hidden otherwise."
+                    text: "Changes apply immediately. Scale, resolution, refresh and rotation ask to be kept and revert after 15 seconds; everything is saved for this monitor by its EDID identity, then re-applied on config reload, hotplug and re-login. External brightness uses DDC/CI when available and is hidden otherwise."
                     color: Theme.base03
                     font.family: Theme.font
                     font.pixelSize: 9

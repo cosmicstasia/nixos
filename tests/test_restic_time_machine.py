@@ -1,3 +1,6 @@
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -5,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HELPER = Path(__file__).resolve().parents[1] / "pkgs" / "restic_time_machine.py"
 
@@ -91,6 +95,59 @@ class ResticTimeMachineTests(unittest.TestCase):
         self.assertTrue(second["ok"])
         self.assertNotEqual(first["target"], second["target"])
         self.assertEqual(Path(second["restored"]).read_text(), "hello\n")
+
+    def test_ls_sorts_before_truncating(self):
+        base = self.mount / "snapshots" / "2026-12-24T21:40:46-05:00" / "big"
+        base.mkdir()
+        for index in range(5001):
+            (base / f"f{index:05}").touch()
+        (base / "zdir").mkdir()
+        payload = self.run_helper(
+            "ls", "--snapshot", "2026-12-24T21:40:46-05:00", "--path", "/big"
+        )
+        self.assertTrue(payload["truncated"])
+        names = [entry["name"] for entry in payload["entries"]]
+        self.assertEqual(names[:2], ["zdir", "f00000"])
+        self.assertEqual(names[-1], "f04998")
+
+    def last_run(self, unit, start, end, summary=None):
+        spec = importlib.util.spec_from_file_location("restic_tm", HELPER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        out = io.StringIO()
+        with (
+            mock.patch.multiple(
+                module,
+                show_unit=lambda name: {"LoadState": "loaded", **unit},
+                latest_run_start=lambda: start,
+                latest_run_end=lambda: end,
+                latest_summary=lambda: {"backup_end": "2026-12-20T02:00:00-05:00"},
+                summary_since=lambda epoch: summary,
+                last_error=lambda epoch: "",
+            ),
+            contextlib.redirect_stdout(out),
+        ):
+            module.cmd_status()
+        return json.loads(out.getvalue())["destinations"][0]["last_run"]
+
+    def test_status_survives_reboot(self):
+        # After a reboot systemd has no timestamps and says Result=success.
+        clean = {"ActiveState": "inactive", "Result": "success"}
+        good = self.last_run(clean, 1000, (2000, "Finished"), {"data_added": 5})
+        self.assertEqual((good["result"], good["data_added_bytes"]), ("ok", 5))
+        self.assertTrue(good["finished_at"])
+        failed = self.last_run(clean, 1000, (2000, "Failed"))
+        self.assertEqual(failed["result"], "failed")
+        cut_off = self.last_run(clean, 3000, (2000, "Finished"))
+        self.assertEqual(cut_off["result"], "failed")
+        self.assertIn("interrupted", cut_off["error"])
+
+    def test_stopped_backup_is_not_a_failure(self):
+        run = self.last_run(
+            {"ActiveState": "failed", "Result": "signal"}, 1000, (2000, "Stopped")
+        )
+        self.assertEqual(run["result"], "stopped")
+        self.assertIsNone(run["data_added_bytes"])
 
     def test_restore_rejects_traversal_and_missing_snapshot(self):
         bad = self.run_helper(

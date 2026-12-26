@@ -204,6 +204,11 @@ in
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${pkgs.writeShellScript "restic-backup-notify" ''
+        # Stopping a backup on purpose ends it with SIGTERM; that is not a
+        # failure worth an alert.
+        if [ "''${MONITOR_SERVICE_RESULT:-}" = signal ] && [ "''${MONITOR_EXIT_STATUS:-}" = TERM ]; then
+          exit 0
+        fi
         if [ -S /run/user/1000/bus ]; then
           ${pkgs.util-linux}/bin/runuser -u anastasia -- \
             ${pkgs.coreutils}/bin/env \

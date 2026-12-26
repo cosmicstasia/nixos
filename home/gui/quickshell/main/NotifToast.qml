@@ -53,7 +53,7 @@ Item {
     var then = new Date(t)
     var locale = Qt.locale()
     var sameDay = new Date(now).toDateString() === then.toDateString()
-    if (sameDay) return locale.toString(then, "HH:mm")
+    if (sameDay) return locale.toString(then, "h:mm AP")
     var yest = new Date(now - 86400000).toDateString() === then.toDateString()
     if (yest) return "Yesterday"
     return locale.toString(then, "ddd")

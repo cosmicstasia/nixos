@@ -176,9 +176,9 @@ Singleton {
             } else {
                 root.sections = root.normalizeSections(root.defaultSections);
             }
-            root.trayOrder = root.normalizeIdList(raw.trayOrder);
-            root.trayPinned = root.normalizeIdList(raw.trayPinned);
-            root.trayHidden = root.normalizeIdList(raw.trayHidden);
+            root.trayOrder = root.trayKeys(raw.trayOrder);
+            root.trayPinned = root.trayKeys(raw.trayPinned);
+            root.trayHidden = root.trayKeys(raw.trayHidden);
             root.trayExpanded = raw.trayExpanded === true;
         } catch (e) {
             // Keep the defaults if the state file is missing or malformed.
@@ -228,20 +228,30 @@ Singleton {
     }
 
     function setTrayOrder(order) {
-        root.trayOrder = root.normalizeIdList(order);
+        root.trayOrder = root.trayKeys(order);
         root.save();
     }
 
+    // Electron numbers its tray ids afresh ("Notion_status_icon_16"), so drop
+    // the number or a pin is forgotten the next time the icon appears.
+    function trayKey(id) {
+        return String(id || "").replace(/_status_icon_\d+$/, "_status_icon");
+    }
+
+    function trayKeys(list) {
+        return root.normalizeIdList(Array.isArray(list) ? list.map(root.trayKey) : list);
+    }
+
     function isTrayPinned(id) {
-        return root.trayPinned.indexOf(String(id || "")) !== -1;
+        return root.trayPinned.indexOf(root.trayKey(id)) !== -1;
     }
 
     function isTrayHidden(id) {
-        return root.trayHidden.indexOf(String(id || "")) !== -1;
+        return root.trayHidden.indexOf(root.trayKey(id)) !== -1;
     }
 
     function toggleTrayPinned(id) {
-        const key = String(id || "");
+        const key = root.trayKey(id);
         if (!key)
             return;
         const p = root.trayPinned.slice();
@@ -261,7 +271,7 @@ Singleton {
     }
 
     function toggleTrayHidden(id) {
-        const key = String(id || "");
+        const key = root.trayKey(id);
         if (!key)
             return;
         const p = root.trayPinned.slice();
@@ -301,8 +311,8 @@ Singleton {
             return {
                 item: item,
                 index: index,
-                rank: Object.prototype.hasOwnProperty.call(rank, item.id)
-                    ? rank[item.id] : order.length + index
+                rank: Object.prototype.hasOwnProperty.call(rank, root.trayKey(item.id))
+                    ? rank[root.trayKey(item.id)] : order.length + index
             };
         });
         ranked.sort(function (a, b) {

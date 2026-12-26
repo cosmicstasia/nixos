@@ -1,3 +1,4 @@
+singleton AppLaunch 1.0 AppLaunch.qml
 AudioMenu 1.0 AudioMenu.qml
 Bar 1.0 Bar.qml
 singleton BarState 1.0 BarState.qml
@@ -11,6 +12,7 @@ DetailPanel 1.0 DetailPanel.qml
 Launcher 1.0 Launcher.qml
 MediaMenu 1.0 MediaMenu.qml
 NetworkMenu 1.0 NetworkMenu.qml
+singleton NightLightState 1.0 NightLightState.qml
 NixosMenu 1.0 NixosMenu.qml
 NotifDeedButton 1.0 NotifDeedButton.qml
 singleton NotifState 1.0 NotifState.qml
@@ -25,6 +27,7 @@ singleton PodsState 1.0 PodsState.qml
 PolkitDialog 1.0 PolkitDialog.qml
 PowerMenu 1.0 PowerMenu.qml
 QuickSettings 1.0 QuickSettings.qml
+singleton ReminderState 1.0 ReminderState.qml
 ScreenTimeMenu 1.0 ScreenTimeMenu.qml
 singleton ScreenTimeState 1.0 ScreenTimeState.qml
 singleton ShellConfig 1.0 ShellConfig.qml

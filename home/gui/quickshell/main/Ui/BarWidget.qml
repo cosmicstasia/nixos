@@ -142,6 +142,11 @@ Item {
             pressTracking = false;
             dragCheckPending = false;
         }
+        // Entering, or the widget resizing under a still pointer, moves mouseX
+        // without a position event.
+        onEntered: root.pointerX = mouseX
+        onMouseXChanged: if (containsMouse)
+            root.pointerX = mouseX
         onExited: root.pointerX = -1
         onClicked: mouse => {
             if (suppressClick) {

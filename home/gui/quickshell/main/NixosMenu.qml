@@ -12,7 +12,7 @@ DetailPanel {
 
     function run(cmd) {
         Ui.detail = "";
-        Quickshell.execDetached(cmd);
+        AppLaunch.run(cmd);
     }
 
     component MenuRow: Rectangle {

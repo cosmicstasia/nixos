@@ -108,14 +108,23 @@ function buildForecastUrl(location) {
     + "?latitude=" + encodeURIComponent(String(location.latitude))
     + "&longitude=" + encodeURIComponent(String(location.longitude))
     + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day"
-    + "&hourly=temperature_2m,weather_code,precipitation_probability"
+    + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
     + "&daily=weather_code,temperature_2m_max,temperature_2m_min"
     + "&forecast_days=4&hourly_forecast_days=2&timezone=auto"
 }
 
 function hourLabel(isoTime) {
   var match = /T(\d{2}):/.exec(String(isoTime || ""))
-  return match ? match[1] + ":00" : String(isoTime || "")
+  if (!match) return String(isoTime || "")
+  var hour = Number(match[1])
+  return (hour % 12 || 12) + (hour < 12 ? " AM" : " PM")
+}
+
+function clockTime(isoTime) {
+  var match = /T(\d{2}):(\d{2})/.exec(String(isoTime || ""))
+  if (!match) return ""
+  var hour = Number(match[1])
+  return (hour % 12 || 12) + ":" + match[2] + (hour < 12 ? " AM" : " PM")
 }
 
 function parseForecast(raw) {
@@ -146,6 +155,7 @@ function parseForecast(raw) {
         label: hourLabel(rawHourly.time[j]),
         tempC: Number(rawHourly.temperature_2m ? rawHourly.temperature_2m[j] : 0),
         code: Number(rawHourly.weather_code ? rawHourly.weather_code[j] : 0),
+        isDay: rawHourly.is_day ? Number(rawHourly.is_day[j]) === 1 : Number(current.is_day) === 1,
         precip: Number(rawHourly.precipitation_probability ? rawHourly.precipitation_probability[j] : 0)
       })
     }

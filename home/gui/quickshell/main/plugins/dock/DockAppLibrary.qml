@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../.."
 import "AppSearch.js" as AppSearch
 
 // Thin adapter over Quickshell's DesktopEntries for the dock and app grid.
@@ -47,12 +48,7 @@ QtObject {
         const entry = DesktopEntries.byId(key) || DesktopEntries.byId(key + ".desktop");
         if (!entry)
             return;
-        if (typeof entry.execute === "function") {
-            entry.execute();
-            return;
-        }
-        if (typeof entry.command === "function")
-            Quickshell.execDetached(entry.command);
+        AppLaunch.entry(entry);
     }
 
     function entrySubtext(entry) {

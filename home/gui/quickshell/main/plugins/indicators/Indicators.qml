@@ -14,12 +14,11 @@ BarWidget {
     id: root
 
     property bool dndOn: NotifState.dnd
-    property bool nightLightOn: false
-    property string nightLightMode: ""
-    property bool nightToggling: false
+    readonly property bool nightLightOn: NightLightState.on
+    readonly property string nightLightMode: NightLightState.mode
     property bool keepAwake: Ui.caffeine
-    property int reminderCount: 0
-    property string reminderTooltip: ""
+    readonly property int reminderCount: ReminderState.count
+    readonly property string reminderTooltip: ReminderState.tooltip
     property bool recording: false
     property bool remoteActive: false
     property string remotePeers: ""
@@ -60,7 +59,12 @@ BarWidget {
         }
         return out;
     }
-    readonly property var orderedIds: root.reveal ? root.activeIds.concat(root.inactiveIds) : root.activeIds
+    // Fixed while the strip is open: toggling an icon must not move it, or its
+    // neighbours, out from under the pointer.
+    property var revealOrder: []
+    onRevealChanged: root.revealOrder = root.reveal ? root.activeIds.concat(root.inactiveIds) : []
+    readonly property var orderedIds: root.reveal && root.revealOrder.length > 0
+        ? root.revealOrder : root.activeIds
     readonly property int slotSize: 22
     readonly property string hoveredId: {
         if (root.hoveredIndex < 0 || root.hoveredIndex >= root.orderedIds.length)
@@ -158,69 +162,22 @@ BarWidget {
         Quickshell.execDetached(cmd);
     }
 
-    function refreshReminders() {
-        if (!reminderProc.running)
-            reminderProc.running = true;
-    }
-
     function refreshRecording() {
         if (!recCheck.running)
             recCheck.running = true;
-    }
-
-    function refreshNightLight() {
-        if (root.nightToggling || nightCheck.running)
-            return;
-        nightCheck.running = true;
-    }
-
-    function applyNightLight(raw, code) {
-        if (code !== 0) {
-            root.nightLightOn = false;
-            root.nightLightMode = "";
-            return;
-        }
-        try {
-            const data = JSON.parse(String(raw || "{}"));
-            root.nightLightOn = data.on === true;
-            root.nightLightMode = String(data.mode || "");
-        } catch (e) {
-            root.nightLightOn = false;
-            root.nightLightMode = "";
-        }
-    }
-
-    function toggleNightLight() {
-        if (nightToggleProc.running)
-            return;
-        root.nightToggling = true;
-        root.nightLightOn = !root.nightLightOn;
-        nightToggleProc.running = false;
-        nightToggleProc.command = ["night-light", "toggle"];
-        nightToggleProc.running = true;
     }
 
     function nightLightSummary() {
         return JSON.stringify({
             on: root.nightLightOn,
             mode: root.nightLightMode,
-            toggling: root.nightToggling
+            toggling: NightLightState.toggling
         });
     }
 
     function refreshRemote() {
         if (!remoteProc.running)
             remoteProc.running = true;
-    }
-
-    function showReminders() {
-        if (!reminderShowProc.running)
-            reminderShowProc.running = true;
-    }
-
-    function clearReminders() {
-        if (!reminderClearProc.running)
-            reminderClearProc.running = true;
     }
 
     function openRemindersPanel() {
@@ -236,16 +193,16 @@ BarWidget {
             NotifState.dnd = !NotifState.dnd;
             break;
         case "nightlight":
-            root.toggleNightLight();
+            NightLightState.toggle();
             break;
         case "awake":
             Ui.caffeine = !Ui.caffeine;
             break;
         case "reminders":
             if (mouse && mouse.button === Qt.RightButton && root.reminderCount > 0) {
-                root.clearReminders();
+                ReminderState.clear();
             } else if (root.reminderCount > 0) {
-                root.showReminders();
+                ReminderState.show();
             } else {
                 root.openRemindersPanel();
             }
@@ -254,7 +211,7 @@ BarWidget {
             // `screenrec` sends SIGINT to wf-recorder when one is running and
             // starts a region recording otherwise, preserving the old REC
             // chip's stop-recording click.
-            root.run(["screenrec"]);
+            AppLaunch.run(["screenrec"]);
             recKick.restart();
             break;
         case "remote":
@@ -281,9 +238,7 @@ BarWidget {
         root.micLevel = 0;
 
     Component.onCompleted: {
-        root.refreshReminders();
         root.refreshRecording();
-        root.refreshNightLight();
         root.refreshRemote();
     }
 
@@ -297,26 +252,17 @@ BarWidget {
 
     Timer {
         id: statePoll
-        interval: 2000
+        interval: 3000
         running: true
         repeat: true
         onTriggered: {
-            root.refreshNightLight();
             root.refreshRecording();
         }
     }
 
     Timer {
-        id: reminderPoll
-        interval: 3000
-        running: true
-        repeat: true
-        onTriggered: root.refreshReminders()
-    }
-
-    Timer {
         id: remotePoll
-        interval: 4500
+        interval: 30000
         running: true
         repeat: true
         onTriggered: root.refreshRemote()
@@ -329,81 +275,14 @@ BarWidget {
         onTriggered: root.refreshRecording()
     }
 
-    Timer {
-        id: reminderKick
-        interval: 180
-        repeat: false
-        onTriggered: root.refreshReminders()
-    }
-
-    Process {
-        id: reminderProc
-        command: ["reminder", "list", "--json"]
-        stdout: StdioCollector {
-            waitForEnd: true
-            onStreamFinished: {
-                let data = null;
-                try { data = JSON.parse(String(text || "")); } catch (e) { data = null; }
-                if (!data || typeof data !== "object") {
-                    root.reminderCount = 0;
-                    root.reminderTooltip = "";
-                    return;
-                }
-                root.reminderCount = Number(data.count || 0);
-                root.reminderTooltip = String(data.tooltip || "");
-            }
-        }
-        onExited: function(exitCode) {
-            if (exitCode !== 0) {
-                root.reminderCount = 0;
-                root.reminderTooltip = "";
-            }
-        }
-    }
-
-    Process {
-        id: reminderShowProc
-        command: ["reminder", "show"]
-        onExited: reminderKick.restart()
-    }
-
-    Process {
-        id: reminderClearProc
-        command: ["reminder", "clear"]
-        onExited: reminderKick.restart()
-    }
-
     Process {
         id: recCheck
-        command: ["pgrep", "-x", "wf-recorder"]
+        // screenrec's pid file; scanning every process with pgrep is far dearer.
+        command: ["sh", "-c",
+            "read -r p <\"$1\" && read -r c <\"/proc/$p/comm\" && [ \"$c\" = wf-recorder ]", "sh",
+            (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/screenrec/recorder.pid"]
         onExited: function(code) {
             root.recording = code === 0;
-        }
-    }
-
-    Process {
-        id: nightCheck
-        command: ["night-light", "status", "--json"]
-        stdout: StdioCollector {
-            id: nightOut
-            waitForEnd: true
-        }
-        onExited: function(code) {
-            root.applyNightLight(String(nightOut.text || ""), code);
-        }
-    }
-
-    Process {
-        id: nightToggleProc
-        stdout: StdioCollector {
-            id: nightToggleOut
-            waitForEnd: true
-        }
-        onExited: function(code) {
-            root.nightToggling = false;
-            root.applyNightLight(String(nightToggleOut.text || ""), code);
-            if (code !== 0)
-                root.refreshNightLight();
         }
     }
 
@@ -521,11 +400,18 @@ BarWidget {
         color: "transparent"
         anchors {
             top: true
-            right: true
+            left: true
+        }
+        // Under the widget, wherever it sits on the bar.
+        readonly property real anchorX: {
+            root.hoveredId;
+            return root.mapToItem(null, root.width / 2, 0).x;
         }
         margins {
             top: 38
-            right: 12
+            left: Math.max(8, Math.min(
+                (root.bar && root.bar.screen ? root.bar.screen.width : 1920) - tooltipCard.implicitWidth - 8,
+                tooltip.anchorX - tooltipCard.implicitWidth / 2))
         }
         implicitWidth: tooltipCard.implicitWidth
         implicitHeight: tooltipCard.implicitHeight

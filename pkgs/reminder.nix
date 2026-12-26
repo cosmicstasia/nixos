@@ -88,7 +88,7 @@ pkgs.writeShellApplication {
             --arg label "$message" \
             --arg message "$message" \
             --arg remaining "$(format_duration "$remaining")" \
-            --arg atTime "$(date -d "@$next" +%-H:%M)" \
+            --arg atTime "$(date -d "@$next" +"%-I:%M %p")" \
             --argjson minutes "$minutes" \
             --argjson at "$next" \
             --argjson remainingSeconds "$remaining" \
@@ -121,7 +121,7 @@ pkgs.writeShellApplication {
         remaining=$((next - now))
         minutes=$(unit_minutes "$unit")
         message=$(message_for_unit "$unit")
-        printf '%s — in %s (at %s)\n' "$message" "$(format_duration "$remaining")" "$(date -d "@$next" +%-H:%M)"
+        printf '%s — in %s (at %s)\n' "$message" "$(format_duration "$remaining")" "$(date -d "@$next" +"%-I:%M %p")"
       done < <(active_timers "$now")
       if ((found == 0)); then
         printf 'No pending reminders\n'
@@ -152,8 +152,9 @@ pkgs.writeShellApplication {
       fi
 
       mkdir -p "$reminder_dir"
-      local set_at unit message_file self remind_at
+      local set_at due_at unit message_file self remind_at
       set_at=$(date +%s)
+      due_at=$((set_at + minutes * 60))
       unit="''${unit_prefix}''${minutes}m-''${set_at}-$$"
       message_file="$reminder_dir/$unit.message"
       printf '%s' "$message" > "$message_file"
@@ -164,14 +165,17 @@ pkgs.writeShellApplication {
       fi
       self=$(readlink -f -- "$self")
 
-      if ! systemd-run --user --quiet --collect --on-active="''${minutes}m" --unit="$unit" \
+      # A wall-clock timer: monotonic ones (--on-active) pause during suspend
+      # and would fire late.
+      if ! systemd-run --user --quiet --collect --on-calendar="@$due_at" \
+        --timer-property=AccuracySec=1s --unit="$unit" \
         --description="Reminder: $message" "$self" fire "$unit" "$message_file"; then
         rm -f -- "$message_file"
         notify-send -a Reminders -u critical "Reminder not set" "Could not schedule the reminder timer"
         exit 1
       fi
 
-      remind_at=$(date -d "+''${minutes} minutes" +%H:%M)
+      remind_at=$(date -d "@$due_at" +"%-I:%M %p")
       if ((custom == 1)); then
         notify-send -a Reminders -u low "Reminder set" "$message — in $minutes min at $remind_at"
       else
@@ -224,7 +228,7 @@ pkgs.writeShellApplication {
       show) show_reminders ;;
       clear) clear_reminders ;;
       now)
-        notify-send -a Reminders -u low "It's $(date '+%A %H:%M')" \
+        notify-send -a Reminders -u low "It's $(date '+%A %-I:%M %p')" \
           "$(date '+%d %B %Y') · week $(date '+%V')"
         ;;
       fire)

@@ -78,10 +78,17 @@ Panel {
 
     Timer {
         id: pollTimer
-        interval: root.anyRunning ? 500 : 30000
+        interval: root.anyRunning ? 2000 : 30000
         running: root.opened
         repeat: true
         onTriggered: root.refresh()
+    }
+
+    // Nothing browses the snapshots once the panel has been closed a while.
+    Timer {
+        interval: 5 * 60 * 1000
+        running: !root.opened && root.mountActive && !browser.restoreBusy
+        onTriggered: root.unmountSnapshots()
     }
 
     Timer {

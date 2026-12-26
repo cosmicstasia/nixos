@@ -398,7 +398,7 @@ DetailPanel {
 
                     // X labels
                     ctx.fillStyle = root.rgba(Theme.base03, 0.95);
-                    ctx.font = "9px " + Theme.font;
+                    ctx.font = '9px \"' + Theme.font + '\"';
                     ctx.textAlign = "center";
                     ctx.textBaseline = "top";
                     if (isToday) {

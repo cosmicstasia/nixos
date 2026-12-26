@@ -22,9 +22,8 @@ Scope {
         return dev ? dev.networks.values.find(n => n.connected) || null : null;
     }
     property real brightness: -1 // -1: no backlight
-    property bool nightLight: false
-    property string nightLightMode: ""
-    property bool nightLightBusy: false
+    readonly property bool nightLight: NightLightState.on
+    readonly property string nightLightMode: NightLightState.mode
 
     PwObjectTracker {
         objects: [root.sink, root.source]
@@ -46,7 +45,7 @@ Scope {
         function onQuickOpenChanged() {
             if (Ui.quickOpen) {
                 brightRead.running = true;
-                root.refreshNightLight();
+                NightLightState.refresh();
             }
         }
     }
@@ -60,62 +59,6 @@ Scope {
             }
         }
     }
-    function applyNightLight(raw, code) {
-        if (code !== 0) {
-            root.nightLight = false;
-            root.nightLightMode = "";
-            return;
-        }
-        try {
-            const data = JSON.parse(String(raw || "{}"));
-            root.nightLight = data.on === true;
-            root.nightLightMode = String(data.mode || "");
-        } catch (e) {
-            root.nightLight = false;
-            root.nightLightMode = "";
-        }
-    }
-
-    function refreshNightLight() {
-        if (root.nightLightBusy || nightRead.running)
-            return;
-        nightRead.running = true;
-    }
-
-    function toggleNightLight() {
-        if (root.nightLightBusy || nightToggleProc.running)
-            return;
-        root.nightLightBusy = true;
-        root.nightLight = !root.nightLight;
-        nightToggleProc.running = false;
-        nightToggleProc.command = ["night-light", "toggle"];
-        nightToggleProc.running = true;
-    }
-
-    Process {
-        id: nightRead
-        command: ["night-light", "status", "--json"]
-        stdout: StdioCollector {
-            id: nightReadOut
-            waitForEnd: true
-        }
-        onExited: code => root.applyNightLight(String(nightReadOut.text || ""), code)
-    }
-
-    Process {
-        id: nightToggleProc
-        stdout: StdioCollector {
-            id: nightToggleOut
-            waitForEnd: true
-        }
-        onExited: function(code) {
-            root.nightLightBusy = false;
-            root.applyNightLight(String(nightToggleOut.text || ""), code);
-            if (code !== 0)
-                root.refreshNightLight();
-        }
-    }
-
     function run(cmd) {
         Quickshell.execDetached(cmd);
     }
@@ -342,7 +285,7 @@ Scope {
                         onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
                         onRightClicked: {
                             Ui.quickOpen = false;
-                            root.run(["ghostty", "-e", "nmtui"]);
+                            AppLaunch.run(["ghostty", "-e", "nmtui"]);
                         }
                     }
                     Tile {
@@ -355,7 +298,7 @@ Scope {
                             root.adapter.enabled = !root.adapter.enabled
                         onRightClicked: {
                             Ui.quickOpen = false;
-                            root.run(["ghostty", "-e", "bluetui"]);
+                            AppLaunch.run(["ghostty", "-e", "bluetui"]);
                         }
                     }
                     Tile {
@@ -381,7 +324,7 @@ Scope {
                             ? "On"
                             : (root.nightLightMode === "auto-waiting" ? "Auto" : "Off")
                         on: root.nightLight
-                        onClicked: root.toggleNightLight()
+                        onClicked: NightLightState.toggle()
                     }
                     Tile {
                         icon: "\u{f0176}"

@@ -39,7 +39,7 @@ The shell discovers plugins from `home/gui/quickshell/main/plugins/*/manifest.js
 
 ## Reminders (`SUPER+Alt+R`)
 
-Opens the two-step reminder overlay (minutes, then optional message). The `reminder` helper schedules a transient systemd user timer; when it fires it sends a desktop notification. Pending reminders are also shown in the indicator strip; `reminder now` (bound to **`SUPER+Ctrl+Alt+T`**) shows the current time and week, and `qs -c main ipc call plugins toggle reminders` toggles the same overlay.
+Opens the two-step reminder overlay (minutes, then optional message). The `reminder` helper schedules a transient wall-clock systemd user timer (a reminder due during suspend fires on wake); when it fires it sends a desktop notification. Pending reminders are also shown in the indicator strip; `reminder now` (bound to **`SUPER+Ctrl+Alt+T`**) shows the current time and week, and `qs -c main ipc call plugins toggle reminders` toggles the same overlay.
 
 ## Screenshots, Screen Recording, OCR & Color Picker
 
@@ -70,9 +70,9 @@ The Wi-Fi menu adds link speed, band, IP, captive portal, band pinning, DNS pill
 
 ## Bar Indicator Strip & Recording Glow
 
-The `indicators` bar widget shows only active indicators (Do Not Disturb, night light, keep awake, reminders, recording, remote session); hovering reveals the inactive toggles inline on the strip so they can still be clicked. Screen recording is folded in: while `wf-recorder` is running the REC indicator glows with the live PipeWire microphone peak level.
+The `indicators` bar widget shows only active indicators (Do Not Disturb, night light, keep awake, reminders, recording, remote session); hovering reveals the inactive toggles inline on the strip so they can still be clicked, and the order stays fixed until the pointer leaves. Screen recording is folded in: while `wf-recorder` is running the REC indicator glows with the live PipeWire microphone peak level.
 
-Night light uses the `night-light` helper shared by the indicator strip and the Quick Settings tile. The automatic `wlsunset` service cools at sunrise (`07:00`) and warms at sunset (`19:30`); during the day the indicator is off, and clicking it starts a warm 4000 K override immediately (`wlsunset-warm.service`). Turning that manual override off during the day restores the automatic schedule; turning the automatic night light off at night leaves it off until the next login. `night-light status --json`, `night-light toggle`, `night-light auto` expose the same control from the CLI.
+Night light uses the `night-light` helper shared by the indicator strip and the Quick Settings tile. The automatic `wlsunset` service cools at sunrise (`07:00`) and warms at sunset (`19:30`); during the day the indicator is off, and clicking it starts a warm 4000 K override immediately (`wlsunset-warm.service`). Either override (warm by day, off at night) lasts until the next sunrise or sunset, when `night-light-auto.timer` returns to the schedule; `update` or a new login does the same. `night-light status --json`, `night-light toggle`, `night-light auto` expose the same control from the CLI.
 
 ## Weather Widget & Forecast Panel
 
@@ -103,7 +103,7 @@ The **time-machine** plugin replaces the old system-tray backup indicator with a
 
 - The bar icon stays quiet normally, pulses accent while a backup runs, and turns red with an exclamation badge after a failure. Hover shows when the last backup finished; clicking opens the panel and right-clicking refreshes status.
 - The panel shows the destination's last run, failure reason, live progress (bytes, files and the prune/check phase), the next scheduled run, **Back Up Now** / **Stop This Backup** (with confirmation), and **Restore Files…**.
-- The restore browser mounts snapshots read-only on demand (`restic-mount`), lists snapshots and source roots, lets you walk folders and filter with the keyboard (`↑`/`↓`, `Enter`, `Backspace`, typing), and restores the selected file or current folder into a fresh directory under `~/Restored` after confirmation. It never overwrites files in place; **Unmount Snapshots** releases the mount.
+- The restore browser mounts snapshots read-only on demand (`restic-mount`), lists snapshots and source roots, lets you walk folders and filter with the keyboard (`↑`/`↓`, `Enter`, `Backspace`, typing), and restores the selected file or current folder into a fresh directory under `~/Restored` after confirmation. It never overwrites files in place; **Unmount Snapshots** releases the mount, as does leaving the panel closed for five minutes. A backup you stop yourself is shown as stopped, not failed.
 - `restic-time-machine` reads status from systemd/journal and snapshots/restores from `/run/restic-mount/repository`; the panel/bar UI lives in `home/gui/quickshell/main/plugins/time-machine/`.
 - IPC: `qs -c main ipc call plugins toggle time-machine` and `qs -c main ipc call plugins call time-machine refresh`.
 
@@ -196,7 +196,7 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 
 ## Display & Speed Test
 
-- **`SUPER+Shift+M`** opens the per-display panel: brightness (internal backlight or external DDC/CI when available), scale presets, resolution/refresh rate, rotation, mirror/extend and drag/button positioning. Changes apply with `hyprctl` and persist by EDID identity in `~/.local/state/dotfiles/monitors/settings`, which Hyprland reapplies on config reload and hotplug. The Quick Settings brightness slider is unchanged.
+- **`SUPER+Shift+M`** opens the per-display panel: brightness (internal backlight or external DDC/CI when available), scale presets, resolution/refresh rate, rotation, mirror/extend and drag/button positioning. Scale, resolution, refresh and rotation changes ask to be kept and revert after 15 seconds, or when the panel closes. Changes apply with `hyprctl` and persist by EDID identity in `~/.local/state/dotfiles/monitors/settings`, which Hyprland reapplies on config reload and hotplug. The Quick Settings brightness slider is unchanged.
 - **`SUPER+Alt+S`** or **Speed test** in the Wi-Fi menu opens the speed-test overlay (LibreSpeed via `speedtest-stream`). Dismissing it stops the transfers.
 
 ## Hyprspace Overview & Touchpad Gestures

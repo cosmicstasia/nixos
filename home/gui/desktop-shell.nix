@@ -51,6 +51,8 @@ in
       # Restarting Quickshell must not kill apps it launched (browser, terminals).
       # The setsid'd cover is also intentionally outside this kill.
       KillMode = "process";
+      # An app the kernel kills for memory must not take the shell with it.
+      OOMPolicy = "continue";
       # Never let a stuck stop delay logout/shutdown; the helper itself is
       # bounded by its 2s wait for the cover.
       TimeoutStopSec = "5s";

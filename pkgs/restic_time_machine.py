@@ -22,7 +22,7 @@ UNIT = "restic-backups-daily.service"
 TIMER = "restic-backups-daily.timer"
 MOUNT_ROOT = os.environ.get("RESTIC_TIME_MACHINE_MOUNT_ROOT", "/run/restic-mount/repository")
 SNAPSHOT_ROOT = os.path.join(MOUNT_ROOT, "snapshots")
-MAX_ENTRIES = 500
+MAX_ENTRIES = 5000
 
 
 def emit(payload):
@@ -172,6 +172,36 @@ def latest_run_start():
         return 0
 
 
+def latest_run_end():
+    """(epoch, verb) of the last finished run, from systemd's own messages.
+
+    The unit's timestamps and Result are lost at reboot; the journal is not.
+    """
+    res = run(
+        [
+            "journalctl",
+            "-u",
+            UNIT,
+            "-o",
+            "json",
+            "--no-pager",
+            "--grep",
+            "^(Finished|Failed to start|Stopped) restic-backups-daily",
+            "-r",
+            "-n",
+            "1",
+        ]
+    )
+    if not res or res.returncode != 0 or not res.stdout.strip():
+        return 0, ""
+    try:
+        entry = json.loads(res.stdout.splitlines()[0])
+        epoch = int(entry["__REALTIME_TIMESTAMP"]) // 1000000
+        return epoch, str(entry["MESSAGE"]).split(None, 1)[0]
+    except (ValueError, KeyError, IndexError):
+        return 0, ""
+
+
 def last_error(start_epoch):
     if not start_epoch:
         return ""
@@ -276,17 +306,29 @@ def cmd_status():
 
     last_run = None
     if not running and run_start:
-        failed = result not in ("success", "")
+        end_epoch, verb = latest_run_end()
+        if end_epoch >= run_start:
+            run_end = end_epoch
+            outcome = {"Finished": "ok", "Stopped": "stopped"}.get(verb, "failed")
+        elif run_end >= run_start:
+            outcome = "ok" if result in ("success", "") else "failed"
+        else:
+            # Started but never ended: the machine went down mid-run.
+            run_end = run_start
+            outcome = "interrupted"
+        run_summary = summary_since(run_start) or {}
         last_run = {
-            "result": "failed" if failed else "ok",
+            "result": "failed" if outcome == "interrupted" else outcome,
             "started_at": epoch_to_iso(run_start),
             "finished_at": epoch_to_iso(run_end),
-            "snapshot_id": "",
-            "data_added_bytes": None,
-            "total_files": None,
+            "snapshot_id": str(run_summary.get("snapshot_id") or ""),
+            "data_added_bytes": run_summary.get("data_added"),
+            "total_files": run_summary.get("total_files_processed"),
             "error": "",
         }
-        if failed:
+        if outcome == "interrupted":
+            last_run["error"] = "The backup was interrupted before it finished"
+        elif outcome == "failed":
             reason = last_error(run_start)
             if not reason:
                 exit_status = unit.get("ExecMainStatus", "")
@@ -296,10 +338,6 @@ def cmd_status():
                     else "restic-backups-daily.service failed"
                 )
             last_run["error"] = reason
-        if summary:
-            last_run["snapshot_id"] = str(summary.get("snapshot_id") or "")
-            last_run["data_added_bytes"] = summary.get("data_added")
-            last_run["total_files"] = summary.get("total_files_processed")
 
     destination = {
         "name": "s3",
@@ -445,13 +483,9 @@ def cmd_ls(snapshot_id, path):
         emit({"ok": False, "error": "not a folder", "path": norm, "entries": []})
         return
     entries = []
-    truncated = False
     try:
         with os.scandir(source) as iterator:
             for entry in iterator:
-                if len(entries) >= MAX_ENTRIES:
-                    truncated = True
-                    break
                 try:
                     info = entry.stat(follow_symlinks=False)
                 except OSError:
@@ -481,7 +515,10 @@ def cmd_ls(snapshot_id, path):
         )
         return
 
+    # Sort before capping, so what is cut is always the end of the list.
     entries.sort(key=lambda e: (e["type"] != "dir", e["name"].lower()))
+    truncated = len(entries) > MAX_ENTRIES
+    entries = entries[:MAX_ENTRIES]
     emit({"ok": True, "path": norm, "truncated": truncated, "entries": entries})
 
 
@@ -531,13 +568,17 @@ def cmd_restore(snapshot_id, path):
             source,
             destination,
         ],
-        timeout=600,
+        timeout=None,
     )
     if not result or result.returncode != 0:
         detail = ""
         if result and result.stderr:
             detail = result.stderr.strip().splitlines()[0]
-        emit({"ok": False, "error": detail or "copy failed"})
+        # Some files may still have copied; say where rather than hide them.
+        message = detail or "copy failed"
+        if os.path.lexists(destination):
+            message = f"Incomplete restore in {target}: {message}"
+        emit({"ok": False, "error": message, "target": target})
         return
     emit({"ok": True, "target": target, "restored": destination})
 

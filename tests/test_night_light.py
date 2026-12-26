@@ -48,7 +48,8 @@ class NightLightTests(unittest.TestCase):
 
     def control(self, action, unit):
         if action == "start":
-            self.units[unit] = True
+            # The units declare Conflicts=, so systemd stops the other one.
+            self.units = {name: name == unit for name in self.units}
         elif action == "stop":
             self.units[unit] = False
         return True
@@ -100,9 +101,9 @@ class NightLightTests(unittest.TestCase):
 
             status = night_light.toggle()
             self.assertTrue(status["on"])
-            self.assertEqual(status["mode"], "manual")
-            self.assertTrue(self.units[WARM])
-            self.assertFalse(self.units[AUTO])
+            self.assertEqual(status["mode"], "auto")
+            self.assertTrue(self.units[AUTO])
+            self.assertFalse(self.units[WARM])
 
             status = night_light.toggle()
             self.assertFalse(status["on"])
@@ -119,6 +120,21 @@ class NightLightTests(unittest.TestCase):
             self.assertFalse(status["on"])
             self.assertFalse(self.units[AUTO])
             self.assertFalse(self.units[WARM])
+
+    def test_overrides_end_at_the_next_boundary(self):
+        # night-light-auto.timer runs restore_auto at sunrise and sunset.
+        with self.at("21:00"):
+            night_light.toggle()
+        with self.at("07:00"):
+            night_light.restore_auto()
+        with self.at("20:00"):
+            self.assertTrue(night_light.collect_status()["on"])
+        with self.at("15:00"):
+            night_light.toggle()
+        with self.at("19:30"):
+            self.assertEqual(night_light.restore_auto()["mode"], "auto")
+        with self.at("12:00"):
+            self.assertFalse(night_light.collect_status()["on"])
 
     def test_restore_auto(self):
         with self.at("12:00"):

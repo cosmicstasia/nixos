@@ -682,7 +682,7 @@ FocusScope {
         Text {
             width: parent.width
             visible: browserRoot.listTruncated
-            text: "Showing the first entries only — use the filter, or open a subfolder."
+            text: "Showing the first 5,000 entries only — open a subfolder to see the rest."
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
             color: Theme.base04

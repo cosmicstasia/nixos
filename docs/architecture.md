@@ -50,6 +50,10 @@ UEFI → Limine (2s timeout, Tokyo Night theme, /+Snapshots submenu)
           └── superwhisper.service
 ```
 
+### Apps started from the shell
+
+`AppLaunch.qml` starts every app (launcher, dock, menus, notification clicks) in its own `systemd-run --scope`, and opens `Terminal=true` entries in Ghostty. App memory and out-of-memory kills therefore stay out of `quickshell.service`.
+
 ### Why `KillMode = "process"` and `PartOf` matter
 
 - `KillMode = "process"` ensures restarting `quickshell.service` (or `theme-restore.service`) never kills apps launched from the bar/launcher or `swaybg`.

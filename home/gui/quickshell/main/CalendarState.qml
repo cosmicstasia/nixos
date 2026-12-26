@@ -116,7 +116,8 @@ Singleton {
                 continue;
             // Google Calendar all-day end_date is exclusive.
             const last = new Date(ed.getFullYear(), ed.getMonth(), ed.getDate());
-            if (allDay && last > sd)
+            // So is a timed event's when it ends at midnight.
+            if ((allDay || endTime === "00:00") && last > sd)
                 last.setDate(last.getDate() - 1);
             const cur = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate());
             let span = 0;
@@ -189,7 +190,7 @@ Singleton {
     }
 
     function connectGoogleCalendar() {
-        Quickshell.execDetached([
+        AppLaunch.run([
             "ghostty", "-e", "bash", "-lc",
             "echo '=== Connect Google Calendar ==='; echo; gcalcli init; echo; echo 'Done! Press Enter to close.'; read -r _"
         ]);
