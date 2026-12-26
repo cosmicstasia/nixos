@@ -4,6 +4,8 @@ let
   batteryThresholdCtl = pkgs.callPackage ../../pkgs/battery-threshold-ctl.nix { };
   secureBoot = pkgs.callPackage ../../pkgs/secure-boot.nix {
     espMountPoint = config.boot.loader.efi.efiSysMountPoint;
+    extraCa = if config.boot.eac.enable then config.boot.eac.packages.signingKey else null;
+    extraCaName = "CachyOS EAC CA";
   };
   webapp = pkgs.callPackage ../../pkgs/webapp.nix { };
 
@@ -53,6 +55,11 @@ let
   '';
 in
 {
+  imports = [ ./eac.nix ];
+
+  # Separate boot entry for games that need Easy Anti-Cheat Linux v2.
+  boot.eac.enable = true;
+
   boot.loader.limine = {
     enable = true;
     maxGenerations = 10;

@@ -80,9 +80,11 @@ For a full system rollback, prefer choosing an older NixOS generation in Limine 
 
 Limine is always signed with keys generated on the machine (`/var/lib/sbctl`), but the firmware enforces nothing until you add them:
 
-1. `update`, then `sudo secure-boot status`. All three checks should pass.
-2. `systemctl reboot --firmware-setup`. In the Secure Boot settings delete all keys, which puts the firmware in setup mode. On the Dell this is under Expert Key Management / Custom Mode.
-3. Back in NixOS: `sudo secure-boot enroll`. Microsoft's and the vendor's keys stay trusted, because GPU and firmware-update code is signed with them.
+1. `update`, then `sudo secure-boot status`. The keys, bootloader and boot menu lines should pass.
+2. Put the firmware in setup mode. `sudo secure-boot enroll` prints the steps for the machine it runs on:
+   - **Dell:** in the Secure Boot settings (Expert Key Management / Custom Mode), delete the Platform Key (PK), or all keys.
+   - **Framework:** turn Enforce Secure Boot off, restore the factory Secure Boot settings, save and restart, then delete **only the Platform Key (PK)**. Do not use "Erase all Secure Boot Settings": on several Framework models it hides the firmware's settings from Linux and no keys can be added. Restoring the factory settings undoes that. Full steps: [Framework README](../hosts/framework/README.md#secure-boot).
+3. Back in NixOS: `sudo secure-boot enroll`. Microsoft's and the vendor's keys stay trusted, because GPU and firmware-update code is signed with them. The CachyOS key for [anti-cheat games](#easy-anti-cheat-games) is added at the same time.
 4. Reboot, turn Secure Boot on in the firmware if it is still off, and check `sudo secure-boot status` again.
 
 The signed Limine only accepts the exact menu it was signed for, and each kernel and initrd must match its hash. The Snapper sync therefore re-signs Limine whenever the snapshot list changes, and writes the finished menu to `/boot/EFI/limine/limine.conf`; `/boot/limine/limine.conf` is only its input. Never edit either by hand.
@@ -92,6 +94,24 @@ The signed Limine only accepts the exact menu it was signed for, and each kernel
 - **What it does not cover:** the disk is not encrypted. Someone with the laptop in hand can still read or change files on it, including the signing keys.
 
 End-to-end VM test: `nix build --impure -L -f tests/secure-boot-vm.nix`.
+
+## Easy Anti-Cheat Games
+
+Games that use Easy Anti-Cheat Linux v2 (Fortnite so far) only start on a kernel signed by a vendor Epic trusts; one signed with this machine's own key does not count. `modules/nixos/eac.nix` adds a **NixOS EAC** boot entry on both hosts: the same system on CachyOS's signed kernel, with their signed NVIDIA modules on the Dell. Other games do not need it.
+
+```sh
+sudo secure-boot enroll   # once: adds CachyOS's key if it is not there yet
+sudo eac status           # what is missing, if anything
+sudo eac reboot           # restart into the entry once; the next restart is normal
+```
+
+The Limine menu has the same entry; choosing it restarts the machine once more on the way. Run `sudo eac status` again inside it to check everything the game looks at, then start the game from Heroic with a current Proton (GE-Proton or Proton-CachyOS). On the Dell, turn on the dedicated graphics card in the game's Heroic settings.
+
+- `update` is refused inside the entry; restart into the normal one first. Hibernation and unsigned kernel modules do not work there either.
+- `upgrade` also refreshes the signed files (`scripts/update-eac-pins.sh`, `pkgs/eac/sources.json`). Epic only offers its latest service, so if its download fails with a hash mismatch, run that script and update again.
+- The key makes the firmware accept anything CachyOS signs with it. To turn all of this off, set `boot.eac.enable = false` and remove the "CachyOS EAC CA" certificate in the firmware.
+
+End-to-end VM test: `nix build --impure -L -f tests/eac-vm.nix`.
 
 ## Backups (Restic + S3)
 

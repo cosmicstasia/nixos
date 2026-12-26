@@ -1,0 +1,58 @@
+{
+  "kernel": {
+    "version": "7.3.9-1",
+    "sha256": "25a8218e41ae5ce4d1cd1cc3e86bec1e3da61086f111ff2e753341b940718c7b",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-7.3.9-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-7.3.9-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/linux-cachyos-eac-7.3.9-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  "headers": {
+    "version": "7.3.9-1",
+    "sha256": "3b1d0798996a782f729ba701cbe174920218cb5a04e59486f28b83772fd4be8c",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-headers-7.3.9-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-headers-7.3.9-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/linux-cachyos-eac-headers-7.3.9-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  "nvidiaModules": {
+    "version": "7.3.9-1",
+    "sha256": "77191a40249fa4d0441076c9fc9aa922f7fc0daba7f2553ccb65c5f2199e494c",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-nvidia-open-7.3.9-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-nvidia-open-7.3.9-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/linux-cachyos-eac-nvidia-open-7.3.9-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  "nvidiaDriver": {
+    "version": "620.85.02",
+    "sha256": "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ="
+  },
+  "systemdBoot": {
+    "version": "263_1-1",
+    "sha256": "28187ddefc9741d390fc72e471e2d70f3d26bfa97da6fe644fa2b3af588d64b1",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/systemd-boot-cachyos-signed-263_1-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/systemd-boot-cachyos-signed-263_1-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/systemd-boot-cachyos-signed-263_1-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  "signingKey": {
+    "version": "1-2",
+    "sha256": "aa7af8efed0ac20818a0fc423221507242376abab3249bac41524ddf3b4bc48d",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst"
+    ]
+  },
+  "service": {
+    "version": "f7ca164b189b",
+    "sha256": "f7ca164b189b88197ed8a7041bae54310f51d859ed26853c83703e1be8d4580c",
+    "urls": [
+      "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup"
+    ]
+  }
+}

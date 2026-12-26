@@ -3,9 +3,16 @@
 #   nix build --impure -L -f tests/secure-boot-vm.nix
 let
   flake = builtins.getFlake (toString ../.);
-  pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
+  pkgs = flake.nixosConfigurations.nixos.pkgs;
   limine = pkgs.limine;
   secureBoot = pkgs.callPackage ../pkgs/secure-boot.nix { };
+  # The same helper once the EAC entry is enabled on a machine set up before.
+  withEacKey = pkgs.writeShellScriptBin "secure-boot-eac" ''
+    exec ${pkgs.callPackage ../pkgs/secure-boot.nix {
+      extraCa = (pkgs.callPackage ../pkgs/eac { }).signingKey;
+      extraCaName = "CachyOS EAC CA";
+    }}/bin/secure-boot "$@"
+  '';
   # The VM root is not Btrfs, so stand in for snapshot discovery and clones and
   # let the "snapshot" boot the normal root with a recognisable command line.
   sync = pkgs.writers.writePython3Bin "sync-test" { doCheck = false; } ''
@@ -52,6 +59,7 @@ pkgs.testers.runNixOSTest {
     environment.systemPackages = [
       secureBoot
       sync
+      withEacKey
       limine
       pkgs.efibootmgr
       pkgs.sbctl
@@ -125,6 +133,15 @@ pkgs.testers.runNixOSTest {
         machine.succeed("secure-boot status")
         reboot()
         machine.succeed("secure-boot status | grep 'Secure Boot: on'")
+
+    with subtest("the EAC key is added while Secure Boot is on"):
+        assert "EAC key:     not added" in machine.succeed("secure-boot-eac status")
+        print(machine.succeed("secure-boot-eac enroll 2>&1"))
+        reboot()
+        status = machine.succeed("secure-boot-eac status")
+        print(status)
+        assert "Secure Boot: on" in status and "EAC key:     added" in status
+        machine.fail("ls /var/lib/sbctl/keys/custom/db/*.der")
 
     with subtest("a tampered menu is refused"):
         machine.succeed(f"echo '# evil' >> {MENU}")

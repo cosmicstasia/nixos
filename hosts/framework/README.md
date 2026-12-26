@@ -15,6 +15,40 @@ The installer replaces the placeholder with the machine's generated hardware con
 
 `SOPS_AGE_KEY_FILE` is needed on a fresh install because the target cannot decrypt the existing `secrets/attic.yaml` yet; provide your backed-up recovery age key (or run `sops updatekeys --yes secrets/attic.yaml` on the Dell after the installer adds the recipient, then re-run). On an existing host, the installer can use the host's own key.
 
+## Secure Boot
+
+Do this after the first successful boot into the installed system. Until then, leave Secure Boot off in the firmware.
+
+> **Do not use "Erase all Secure Boot Settings".** On several Framework models it hides the firmware's settings from Linux, and no keys can be added. If it has already happened, start at step 2: restoring the factory settings undoes it.
+
+1. Check that the bootloader is signed. The keys, bootloader and boot menu lines should pass; if they do not, run `update` first.
+
+   ```sh
+   sudo secure-boot status
+   ```
+
+2. Open the firmware with `systemctl reboot --firmware-setup`, or press F2 while the laptop starts. Under **Administer Secure Boot**:
+   - turn **Enforce Secure Boot** off;
+   - choose **Restore Secure Boot to Factory Settings**;
+   - save, restart and open the same menu again.
+3. Under **PK Options**, delete the **Platform Key (PK)** and nothing else. Leave KEK, DB and DBX alone. Save and boot into NixOS.
+4. Add the keys. This adds this laptop's own keys and CachyOS's key for anti-cheat games, and keeps Microsoft's and Framework's trusted.
+
+   ```sh
+   sudo secure-boot enroll
+   ```
+
+5. Go back to **Administer Secure Boot**, turn **Enforce Secure Boot** on, and boot into NixOS.
+6. Confirm that it says `Secure Boot: on`:
+
+   ```sh
+   sudo secure-boot status
+   ```
+
+`update` signs everything from then on. Menu names can differ slightly between firmware versions. These steps come from reports by owners of other Framework 13 models and have not been tried on the 13 Pro yet.
+
+If the laptop does not boot, turn **Enforce Secure Boot** off and choose **NixOS recovery** in the boot menu (F12), then run `update`. See [Secure Boot](../../docs/operations.md#secure-boot) for how the signing works, and [Easy Anti-Cheat Games](../../docs/operations.md#easy-anti-cheat-games) for the separate gaming boot entry.
+
 ## Optional post-install setup
 
 - Run `herdr-sync-plugins` to install Herdr plugins on demand.
