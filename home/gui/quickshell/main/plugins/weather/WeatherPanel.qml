@@ -33,6 +33,8 @@ Panel {
     property string geocodePendingQuery: ""
     property string geocodeActiveQuery: ""
     property string geocodeError: ""
+    // Enter was pressed before the results were in.
+    property bool commitWhenReady: false
 
     readonly property bool useImperial: root.unit === "imperial"
     readonly property var effectiveLocation: root.configuredLocation || root.detectedLocation
@@ -162,6 +164,7 @@ Panel {
 
     function startEditingLocation() {
         root.editingLocation = true;
+        root.commitWhenReady = false;
         root.geocodeError = "";
         root.suggestions = [];
         root.suggestionIndex = 0;
@@ -198,6 +201,7 @@ Panel {
     function commitSuggestion(suggestion) {
         if (!suggestion)
             return;
+        geocodeDebounce.stop();
         root.configuredLocation = {
             name: suggestion.name,
             latitude: suggestion.latitude,
@@ -218,8 +222,12 @@ Panel {
             root.clearLocation();
             return;
         }
-        // Results for an earlier, shorter spelling are not what was typed.
-        if (geocodeProc.running || root.geocodeActiveQuery !== root.locationInputText.trim()) {
+        geocodeDebounce.stop();
+        // Results for an earlier, shorter spelling are not what was typed: look
+        // it up and take the first match as soon as it is there.
+        if (root.locationInputText.trim().length >= 2 && (geocodeProc.running
+                || root.geocodeActiveQuery !== root.locationInputText.trim())) {
+            root.commitWhenReady = true;
             root.requestGeocode();
             return;
         }
@@ -228,7 +236,7 @@ Panel {
             root.commitSuggestion(root.suggestions[index]);
             return;
         }
-        root.geocodeError = "No matching location yet — type a city name and pick a result";
+        root.geocodeError = "No matching location";
     }
 
     function requestGeocode() {
@@ -361,6 +369,13 @@ Panel {
                     Qt.callLater(root.startGeocode);
                 } else if (root.editingLocation) {
                     root.suggestionIndex = 0;
+                    if (root.commitWhenReady) {
+                        root.commitWhenReady = false;
+                        if (root.suggestions.length > 0)
+                            root.commitSuggestion(root.suggestions[0]);
+                        else
+                            root.geocodeError = "No matching location";
+                    }
                 }
             }
         }
@@ -563,6 +578,8 @@ Panel {
                         font.pixelSize: 13
                         onTextChanged: {
                             root.locationInputText = text;
+                            root.commitWhenReady = false;
+                            root.geocodeError = "";
                             if (root.editingLocation)
                                 geocodeDebounce.restart();
                         }
