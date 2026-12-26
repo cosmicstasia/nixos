@@ -175,6 +175,9 @@ in
           disable_hyprland_logo = true,
           disable_splash_rendering = true,
           focus_on_activate = true,
+          -- Let a restarted lock screen take over from one that crashed;
+          -- otherwise the session stays locked with nothing to unlock it.
+          allow_session_lock_restore = true,
         },
         input = {
           kb_layout = "us",

@@ -15,7 +15,10 @@ Item {
     readonly property color bad: Theme.base08
     readonly property bool fpSuccess: context.fpStatus === "success"
     readonly property bool fpFailed: context.fpStatus === "failed"
-    readonly property bool fpBusy: context.fpStatus === "ready" || context.fpStatus === "scanning"
+    // Off for the hidden copy that only takes over for the fade-out.
+    property bool live: true
+    readonly property bool lively: root.live && context.lively
+    readonly property bool fpPulse: root.lively && context.fpStatus === "ready"
     readonly property color fpColor: fpSuccess ? ok : fpFailed ? bad
         : context.fpStatus === "unavailable" ? Theme.base03 : accent
 
@@ -126,6 +129,7 @@ Item {
         color: Theme.base0D
         opacity: 0.06
         SequentialAnimation on opacity {
+            running: root.lively
             loops: Animation.Infinite
             NumberAnimation { to: 0.11; duration: 7000; easing.type: Easing.InOutSine }
             NumberAnimation { to: 0.05; duration: 7000; easing.type: Easing.InOutSine }
@@ -140,6 +144,7 @@ Item {
         color: Theme.base0E
         opacity: 0.06
         SequentialAnimation on opacity {
+            running: root.lively
             loops: Animation.Infinite
             NumberAnimation { to: 0.11; duration: 8500; easing.type: Easing.InOutSine }
             NumberAnimation { to: 0.05; duration: 8500; easing.type: Easing.InOutSine }
@@ -241,7 +246,8 @@ Item {
                         opacity: 0
 
                         SequentialAnimation {
-                            running: root.fpBusy
+                            running: root.fpPulse
+                            alwaysRunToEnd: true
                             loops: Animation.Infinite
                             PauseAnimation { duration: pulseRing.index * 850 }
                             ParallelAnimation {
@@ -327,7 +333,8 @@ Item {
                         Behavior on color { ColorAnimation { duration: 220 } }
 
                         SequentialAnimation on scale {
-                            running: root.fpBusy
+                            running: root.fpPulse
+                            alwaysRunToEnd: true
                             loops: Animation.Infinite
                             NumberAnimation {
                                 from: 1.0
@@ -363,11 +370,9 @@ Item {
                         return "Unlocked";
                     switch (root.context.fpStatus) {
                     case "unavailable":
-                        return "Use your password";
+                        return root.context.fpReason;
                     case "failed":
                         return "Not recognized — try again";
-                    case "scanning":
-                        return "Scanning fingerprint…";
                     default:
                         return "Touch the fingerprint sensor";
                     }
@@ -446,7 +451,20 @@ Item {
                             root.context.password = text;
                     }
                     onAccepted: root.context.submitPassword()
-                    Keys.onEscapePressed: root.context.clearPassword()
+                    Keys.onPressed: event => {
+                        root.context.stir();
+                        if (event.key === Qt.Key_CapsLock)
+                            root.context.refreshCapsLock();
+                        else if (event.key === Qt.Key_Escape)
+                            root.context.clearPassword();
+                        else
+                            return;
+                        event.accepted = true;
+                    }
+                    Keys.onReleased: event => {
+                        if (event.key === Qt.Key_CapsLock)
+                            root.context.refreshCapsLock();
+                    }
                     Component.onCompleted: forceActiveFocus()
                 }
 
@@ -477,9 +495,12 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.context.passwordBusy ? "Verifying password…"
-                    : root.context.passwordError.length > 0 ? root.context.passwordError
+                    : root.context.passwordError.length > 0
+                        ? root.context.passwordError + (root.context.capsLock ? " — Caps Lock is on" : "")
+                    : root.context.capsLock ? "Caps Lock is on"
                     : "Press Enter to unlock"
-                color: root.context.passwordError.length > 0 ? root.bad : root.tint(Theme.base05, 0.45)
+                color: root.context.passwordError.length > 0 ? root.bad
+                    : root.context.capsLock ? Theme.base0A : root.tint(Theme.base05, 0.45)
                 font.family: Theme.font
                 font.pixelSize: 11
                 Behavior on color { ColorAnimation { duration: 180 } }
@@ -491,6 +512,8 @@ Item {
     MouseArea {
         anchors.fill: parent
         z: 1
+        hoverEnabled: true
+        onPositionChanged: root.context.stir()
         onClicked: passwordInput.forceActiveFocus()
     }
 

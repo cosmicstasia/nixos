@@ -97,6 +97,7 @@ ShellRoot {
                 context: lockContext
                 enabled: false
                 animateIntro: false
+                live: false
                 opacity: lockContext.fadeOpacity
             }
         }

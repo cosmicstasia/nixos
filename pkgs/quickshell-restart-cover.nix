@@ -50,7 +50,8 @@ pkgs.writeShellApplication {
     if ! systemctl --user is-active --quiet hyprland-session.target; then
       exit 0
     fi
-    if pgrep -f -- '(^|/)(qs|quickshell) --config lock( |$)' >/dev/null 2>&1; then
+    if systemctl --user is-active --quiet lock-screen.service \
+      || systemctl --user is-active --quiet lock-screen-fallback.service; then
       exit 0
     fi
     if [ -e "$runtime/quickshell-lock.ready" ]; then

@@ -2,6 +2,7 @@
 // the background while password auth starts on demand. Either method unlocks.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pam
 
 Scope {
@@ -10,9 +11,12 @@ Scope {
     signal unlocked()
     signal fadeFinished()
 
-    // "ready" | "scanning" | "failed" | "success" | "unavailable"
+    // "ready" | "failed" | "success" | "unavailable"
     property string fpStatus: "ready"
-    property string fpMessage: ""
+    // Why the sensor is off, while fpStatus is "unavailable".
+    property string fpReason: ""
+    // The last failure was a finger that did not match, not a sensor problem.
+    property bool fpMismatch: false
     property bool fpAvailable: true
     property int fpFailures: 0
     property bool fpTimedOut: false
@@ -24,12 +28,31 @@ Scope {
     // True briefly while a wake-from-sleep reset aborts/restarts PAM.
     property bool resetting: false
     property int resumeCount: 0
+    property bool capsLock: false
+    // Animations run for a few seconds after something happens and then rest:
+    // redrawing them all the time keeps the CPU and GPU busy while locked.
+    property bool lively: true
     // Fade-out opacity of the layer-shell copy that bridges into the desktop.
     property real fadeOpacity: 1
     // Disabled by the visual test harness.
     property bool autoFingerprint: true
 
+    function stir() {
+        root.lively = true;
+        restTimer.restart();
+    }
+
+    function refreshCapsLock() {
+        capsDelay.restart();
+    }
+
     onPasswordChanged: {
+        root.stir();
+        // Do not leave a typed password waiting for someone to press Enter.
+        if (root.password.length > 0)
+            forgetTimer.restart();
+        else
+            forgetTimer.stop();
         if (root.password.length > 0 && root.passwordError.length > 0)
             root.passwordError = "";
     }
@@ -42,6 +65,7 @@ Scope {
         root.passwordError = "";
         root.fpTimedOut = false;
         root.resetting = false;
+        fpRetryLater.stop();
         resumeResetTimer.stop();
         fpRestart.stop();
         fingerprintPam.abort();
@@ -60,7 +84,10 @@ Scope {
         if (root.unlocking)
             return;
         root.resetting = true;
+        root.stir();
+        root.refreshCapsLock();
         fpRestart.stop();
+        fpRetryLater.stop();
         resumeResetTimer.stop();
         fingerprintPam.abort();
         passwordPam.abort();
@@ -68,7 +95,6 @@ Scope {
         root.passwordBusy = false;
         root.passwordError = "";
         root.fpStatus = "ready";
-        root.fpMessage = "";
         root.fpAvailable = true;
         root.fpFailures = 0;
         root.fpTimedOut = false;
@@ -81,11 +107,21 @@ Scope {
             return;
         if (!fingerprintPam.active) {
             root.fpTimedOut = false;
-            if (!fingerprintPam.start()) {
-                root.fpAvailable = false;
-                root.fpStatus = "unavailable";
-                root.fpMessage = "Fingerprint unavailable";
-            }
+            root.fpMismatch = false;
+            if (!fingerprintPam.start())
+                root.fingerprintOff();
+        }
+    }
+
+    function fingerprintOff() {
+        root.fpAvailable = false;
+        root.fpStatus = "unavailable";
+        if (root.fpMismatch) {
+            root.fpReason = "Fingerprint off after 4 tries — use your password";
+        } else {
+            // A busy or missing sensor may come back.
+            root.fpReason = "Fingerprint reader unavailable — use your password";
+            fpRetryLater.restart();
         }
     }
 
@@ -97,20 +133,19 @@ Scope {
         if (root.fpTimedOut) {
             root.fpTimedOut = false;
             root.fpStatus = "ready";
-            root.fpMessage = "";
             fpRestart.restart();
             return;
         }
         root.fpFailures += 1;
         if (root.fpFailures >= 4) {
-            root.fpAvailable = false;
-            root.fpStatus = "unavailable";
-            root.fpMessage = "Fingerprint unavailable";
+            root.fingerprintOff();
             return;
         }
-        root.fpStatus = "failed";
-        if (root.fpMessage.length === 0)
-            root.fpMessage = "Fingerprint not recognized";
+        // Sensor errors are retried quietly; only a wrong finger is shown.
+        if (root.fpMismatch) {
+            root.fpStatus = "failed";
+            root.stir();
+        }
         fpRestart.restart();
     }
 
@@ -154,8 +189,55 @@ Scope {
             if (root.unlocking || root.resetting || !root.fpAvailable || !root.autoFingerprint)
                 return;
             root.fpStatus = "ready";
-            root.fpMessage = "";
             root.startFingerprint();
+        }
+    }
+
+    Timer {
+        id: fpRetryLater
+        interval: 60000
+        onTriggered: {
+            root.fpFailures = 0;
+            root.fpAvailable = true;
+            root.fpStatus = "ready";
+            root.startFingerprint();
+        }
+    }
+
+    Timer {
+        id: restTimer
+        interval: 8000
+        running: true
+        onTriggered: root.lively = false
+    }
+
+    Timer {
+        id: forgetTimer
+        interval: 30000
+        onTriggered: {
+            if (!root.passwordBusy && !root.unlocking)
+                root.clearPassword();
+        }
+    }
+
+    // Read the state just after the key event has been applied to it.
+    Timer {
+        id: capsDelay
+        interval: 60
+        onTriggered: capsProc.running = true
+    }
+
+    Process {
+        id: capsProc
+        command: ["hyprctl", "-j", "devices"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.capsLock = JSON.parse(text).keyboards.some(k => k.capsLock === true);
+                } catch (e) {
+                    root.capsLock = false;
+                }
+            }
         }
     }
 
@@ -179,14 +261,8 @@ Scope {
             const msg = fingerprintPam.message;
             if (/timed out/i.test(msg))
                 root.fpTimedOut = true;
-            if (msg.length > 0)
-                root.fpMessage = msg;
-            if (fingerprintPam.messageIsError) {
-                if (root.fpStatus !== "success")
-                    root.fpStatus = "failed";
-            } else if (msg.length > 0 && root.fpStatus !== "success" && root.fpStatus !== "unavailable") {
-                root.fpStatus = "scanning";
-            }
+            else if (/failed to match/i.test(msg))
+                root.fpMismatch = true;
         }
 
         onCompleted: result => {
@@ -194,7 +270,6 @@ Scope {
                 return;
             if (result === PamResult.Success) {
                 root.fpStatus = "success";
-                root.fpMessage = "Fingerprint matched";
                 root.unlock();
             } else if (result !== PamResult.Error) {
                 root.fingerprintFailed();
@@ -226,7 +301,6 @@ Scope {
             if (result === PamResult.Success) {
                 root.passwordError = "";
                 root.fpStatus = "success";
-                root.fpMessage = "Authenticated";
                 root.unlock();
             } else {
                 root.password = "";
@@ -243,5 +317,8 @@ Scope {
         }
     }
 
-    Component.onCompleted: root.startFingerprint()
+    Component.onCompleted: {
+        root.startFingerprint();
+        root.refreshCapsLock();
+    }
 }

@@ -352,10 +352,8 @@ Singleton {
 
     Process {
         id: lockCheck
-        // The lock screen's ready file is a cheap test; pgrep, which reads every
-        // command line, only confirms it was not left behind.
-        command: ["sh", "-c",
-            "test -e \"$1\" && pgrep -f -- '(^|/)(qs|quickshell) --config lock( |$)'", "sh",
+        // Exists exactly while the session is locked (lock-screen.service).
+        command: ["test", "-e",
             (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/quickshell-lock.ready"]
         onExited: code => root.locked = (code === 0)
     }

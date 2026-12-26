@@ -68,6 +68,59 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     };
   };
 
+  # The lock screen itself, started by `lock-screen`. It must outlive whatever
+  # asked for it: Hyprland keeps the session locked when the locker dies.
+  systemd.user.services.lock-screen = {
+    Unit = {
+      Description = "Lock screen";
+      ConditionEnvironment = "WAYLAND_DISPLAY";
+      PartOf = [ "hyprland-session.target" ];
+      # `update` while locked must leave the running lock alone.
+      X-SwitchMethod = "keep-old";
+      StartLimitIntervalSec = 10;
+      StartLimitBurst = 3;
+      OnFailure = [ "lock-screen-fallback.service" ];
+    };
+    Service = {
+      # Let systemd handle crashes instead of Quickshell's own reporter.
+      Environment = [ "QS_DISABLE_CRASH_HANDLER=1" "QS_NO_RELOAD_POPUP=1" "QT_QPA_PLATFORM=wayland" ];
+      ExecStartPre = [
+        "${pkgs.coreutils}/bin/rm -f %t/quickshell-lock.ready"
+        # The lock screen watches this file, so it has to exist.
+        "${pkgs.coreutils}/bin/touch %t/quickshell-lock.resume"
+      ];
+      ExecStart = "${pkgs.quickshell}/bin/qs --config lock";
+      ExecStopPost = "${pkgs.coreutils}/bin/rm -f %t/quickshell-lock.ready";
+      # It only exits cleanly after an unlock. "direct" keeps OnFailure= for
+      # when restarting has not helped, not for the first crash.
+      Restart = "on-failure";
+      RestartMode = "direct";
+      RestartSec = "200ms";
+      TimeoutStopSec = "2s";
+    };
+  };
+  # Plain backup for when that one cannot start.
+  systemd.user.services.lock-screen-fallback = {
+    Unit = {
+      Description = "Backup lock screen";
+      ConditionEnvironment = "WAYLAND_DISPLAY";
+      PartOf = [ "hyprland-session.target" ];
+      Conflicts = [ "lock-screen.service" ];
+      After = [ "lock-screen.service" ];
+      X-SwitchMethod = "keep-old";
+    };
+    Service = {
+      # Returns once the session is locked.
+      Type = "forking";
+      ExecStart = "${pkgs.swaylock}/bin/swaylock --daemonize --color 1a1b26 --indicator-idle-visible --indicator-caps-lock";
+      ExecStartPost = "${pkgs.coreutils}/bin/touch %t/quickshell-lock.ready";
+      ExecStopPost = "${pkgs.coreutils}/bin/rm -f %t/quickshell-lock.ready";
+      Restart = "on-failure";
+      RestartSec = "200ms";
+      TimeoutStartSec = "4s";
+    };
+  };
+
   # Night light in the evening. The warm override unit is started on demand
   # by `night-light` when the indicator or Quick Settings toggles it on
   # outside the sunrise/sunset schedule.

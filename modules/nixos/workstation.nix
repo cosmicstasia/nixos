@@ -249,11 +249,16 @@ in
   # PAM configs for the Quickshell lock screen (pam_start_confdir reads its
   # own directory, so fingerprint and password are separate conversations).
   environment.etc."quickshell/lock-pam/fingerprint.conf".text = ''
-    auth required ${config.services.fprintd.package}/lib/security/pam_fprintd.so max-tries=1 timeout=20
+    auth required ${config.services.fprintd.package}/lib/security/pam_fprintd.so max-tries=1 timeout=300
   '';
   environment.etc."quickshell/lock-pam/password.conf".text = ''
     auth required ${pkgs.linux-pam}/lib/security/pam_unix.so
   '';
+  # Backup locker, password only (home/gui/session.nix).
+  security.pam.services.swaylock.fprintAuth = false;
+  # Sleep waits this long for the lock. The default 5 seconds is too short if
+  # the backup locker has to step in.
+  services.logind.settings.Login.InhibitDelayMaxSec = 15;
   services.udisks2.enable = true;
 
   # Default terminal for apps / xdg-terminal-exec.
