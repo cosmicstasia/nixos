@@ -152,3 +152,9 @@ Press **`SUPER+/`** anywhere for the live cheat sheet.
 | [`docs/theming.md`](docs/theming.md) | Theme engine CLI, wallpaper cycling, contrast ramps, adding custom themes |
 | [`docs/operations.md`](docs/operations.md) | Rebuilds, rollbacks, Snapper/Limine recovery, Restic + sops secrets, troubleshooting |
 | [`hosts/framework/README.md`](hosts/framework/README.md) | First-time deployment checklist for the Framework Laptop 13 Pro |
+
+---
+
+## Credits
+
+- **[Omarchy](https://omarchy.org)** inspired these dotfiles, along with some of the Quickshell components, architecture and features used here.
