@@ -227,7 +227,10 @@ PanelWindow {
     var count = window.dock ? window.dock.itemModel.count : 0
     return Math.max(0, Math.min(count, Math.round((along - first) / window.slotSize)))
   }
-  property var menuItem: null
+  // The app whose menu is open, looked up afresh as its windows come and go, so
+  // the menu never offers to quit one that has already closed.
+  property string menuKey: ""
+  readonly property var menuItem: menuKey && dock ? dock.itemFor(menuKey) : null
   property Item menuSlot: null
   // The apps button's menu: where the dock sits, when the dock is out, and how
   // its shelf is drawn. Each opens its choices in a submenu beside it, on
@@ -246,12 +249,12 @@ PanelWindow {
   }
   function openMenu(item, slot) {
     window.settingsMenu = false
-    window.menuItem = item
+    window.menuKey = item ? item.key : ""
     window.menuSlot = slot
   }
 
   function openSettingsMenu(slot) {
-    window.menuItem = null
+    window.menuKey = ""
     window.openSubmenu = ""
     window.settingsMenu = true
     window.menuSlot = slot
@@ -278,7 +281,7 @@ PanelWindow {
   }
 
   function closeMenu() {
-    window.menuItem = null
+    window.menuKey = ""
     window.settingsMenu = false
     window.openSubmenu = ""
     window.menuSlot = null
