@@ -6,13 +6,24 @@ the kernel/initrd of the NixOS generation whose /etc/static matches the
 snapshot.  The clone lives in the top-level subvolume @limine-snapshot-boot and
 its /etc/fstab is rewritten to point its root line at that clone, so the
 system's remount-fs step sees a consistent root subvolume.
+
+With --secure-boot, Limine only accepts the menu whose hash is embedded in its
+signed EFI binary, so every menu change also needs a newly signed binary. The
+finished menu goes next to that binary (EFI/limine/limine.conf), which Limine
+reads before /limine/limine.conf. NixOS generations from before Secure Boot
+only edit the latter, so booting one cannot break the signed pair. The menu is
+always built from a root-owned copy of what the NixOS installer wrote, never
+from the unprotected EFI partition.
 """
 
 import argparse
 import fcntl
+import functools
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +34,7 @@ from pathlib import Path
 BEGIN = "# >>> limine-snapper-sync"
 END = "# <<< limine-snapper-sync"
 CLONE_SUBVOL = "@limine-snapshot-boot"
+UNBOOTABLE = 3  # exit status: Limine would refuse its current menu
 
 
 def dest_name(path):
@@ -309,6 +321,18 @@ def cmdline_for(gen, args, clone_subvol):
     return " ".join(parts)
 
 
+@functools.lru_cache(maxsize=None)
+def file_hash(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "blake2b").hexdigest()
+
+
+def boot_uri(args, store_path):
+    uri = "boot():/limine/kernels/" + dest_name(store_path)
+    # Hash the store file, not the copy on the unprotected EFI partition.
+    return f"{uri}#{file_hash(store_path)}" if args.secure_boot else uri
+
+
 def render_entries(args, snapshots, mappings):
     lines = [
         "/+Snapshots",
@@ -334,38 +358,132 @@ def render_entries(args, snapshots, mappings):
             f"//{label}",
             f"comment: Snapper snapshot {sid}, NixOS generation {gen['num']}, subvol {clone_subvol}",
             "protocol: linux",
-            "kernel_path: boot():/limine/kernels/" + dest_name(gen["kernel"]),
+            "kernel_path: " + boot_uri(args, gen["kernel"]),
             "cmdline: " + cmdline_for(gen, args, clone_subvol),
         ]
         if initrd is not None:
-            lines.append("module_path: boot():/limine/kernels/" + dest_name(gen["initrd"]))
+            lines.append("module_path: " + boot_uri(args, gen["initrd"]))
         count += 1
     if count == 0:
         lines.append("comment: No bootable snapshots found")
     return "\n".join(lines)
 
 
-def update_config(path, block):
-    path = Path(path)
-    text = path.read_text()
+def merge_block(text, block):
     if BEGIN in text and END in text:
         start = text.index(BEGIN)
         end = text.index(END, start)
-        new = text[:start] + BEGIN + "\n" + block + "\n" + END + text[end + len(END) :]
-    else:
-        if text and not text.endswith("\n"):
-            text += "\n"
-        new = text + f"\n{BEGIN}\n{block}\n{END}\n"
-    if new == text:
-        return False
+        return text[:start] + BEGIN + "\n" + block + "\n" + END + text[end + len(END) :]
+    if text and not text.endswith("\n"):
+        text += "\n"
+    return text + f"\n{BEGIN}\n{block}\n{END}\n"
+
+
+def write_atomic(path, data):
     tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w") as f:
-        f.write(new)
+    with open(tmp, "wb") as f:
+        f.write(data)
         f.flush()
         os.fsync(f.fileno())
     os.chmod(tmp, 0o644)
     os.replace(tmp, path)
+
+
+def update_config(path, block):
+    path = Path(path)
+    text = path.read_text()
+    new = merge_block(text, block)
+    if new == text:
+        return False
+    write_atomic(path, new.encode())
     return True
+
+
+class SignedMenu:
+    """The signed Limine binary and the one menu it accepts."""
+
+    def __init__(self, args):
+        self.efi = Path(args.efi_binary)
+        self.menu = self.efi.with_name("limine.conf")
+        self.installer_menu = Path(args.limine_config)
+        self.pristine = Path(args.pristine_efi)
+        self.keys = Path(args.sbctl_dir) / "keys"
+        self.base = Path(args.state_dir) / "base.conf"
+
+    def accepts(self, data, efi=None):
+        """Whether the binary is signed by us and embeds the hash of data."""
+        efi = efi or self.efi
+        if not efi.is_file() or hashlib.blake2b(data).hexdigest().encode() not in efi.read_bytes():
+            return False
+        cert = str(self.keys / "db/db.pem")
+        result = subprocess.run(["sbverify", "--cert", cert, str(efi)], capture_output=True)
+        return result.returncode == 0
+
+    def bootable(self):
+        live = self.menu if self.menu.is_file() else self.installer_menu
+        return live.is_file() and self.accepts(live.read_bytes())
+
+    def capture(self):
+        """Adopt the menu the NixOS installer has just written."""
+        data = self.installer_menu.read_bytes()
+        self.base.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        write_atomic(self.base, data)
+        # The installer signed its own menu, so the previous one must go now:
+        # that pair boots even if the rest of the sync fails.
+        if self.accepts(data):
+            self.menu.unlink(missing_ok=True)
+
+    def publish(self, text):
+        data = text.encode()
+        if self.menu.is_file() and self.menu.read_bytes() == data and self.accepts(data):
+            return False
+        new = self.efi.with_name(self.efi.name + ".new")
+        try:
+            shutil.copyfile(self.pristine, new)
+            for command in (
+                ["limine", "enroll-config", str(new), hashlib.blake2b(data).hexdigest()],
+                ["sbctl", "sign", str(new)],
+            ):
+                proc = subprocess.run(command, text=True, capture_output=True)
+                if proc.returncode != 0:
+                    raise RuntimeError(f"{' '.join(command[:2])} failed: {(proc.stderr or proc.stdout).strip()}")
+            if not self.accepts(data, new):
+                raise RuntimeError("the newly signed Limine binary did not verify")
+            with open(new, "rb+") as f:
+                os.fsync(f.fileno())
+            # Both files are ready; only two renames separate old from new.
+            write_atomic(self.menu, data)
+            os.replace(new, self.efi)
+        finally:
+            new.unlink(missing_ok=True)
+            os.sync()
+        return True
+
+
+def sync_signed(args):
+    signed = SignedMenu(args)
+    if not args.installed and not (signed.keys.is_dir() and signed.base.is_file()):
+        # `nh os switch` activates before it installs the bootloader, so this
+        # runs once before there are keys. The old menu still boots.
+        print("waiting for the signed bootloader to be installed")
+        return 0
+    try:
+        if not signed.keys.is_dir():
+            raise RuntimeError(f"no Secure Boot keys in {signed.keys}")
+        if args.installed:
+            signed.capture()
+        elif (current_root_subvol() or "").startswith(CLONE_SUBVOL):
+            # A booted snapshot holds an outdated copy of the menu.
+            print("running from a snapshot; leaving the boot menu alone")
+            return 0
+        snapshots = load_snapshots(args, load_generations(args.profiles_dir))
+        mappings = manage_clones(args, snapshots)
+        block = render_entries(args, snapshots, mappings)
+        signed.publish(merge_block(signed.base.read_text(), block))
+        return 0
+    except (OSError, RuntimeError) as error:
+        print(f"limine-snapper-sync: {error}", file=sys.stderr)
+        return 1 if signed.bootable() else UNBOOTABLE
 
 
 def main(argv=None):
@@ -379,6 +497,13 @@ def main(argv=None):
     parser.add_argument("--snapshot-subvol", default="@snapshots")
     parser.add_argument("--lock-file", default="/run/limine-snapper-sync.lock")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--secure-boot", action="store_true")
+    parser.add_argument("--installed", action="store_true",
+                        help="the NixOS installer has just written the menu")
+    parser.add_argument("--efi-binary", default="/boot/efi/limine/BOOTX64.EFI")
+    parser.add_argument("--pristine-efi")
+    parser.add_argument("--sbctl-dir", default="/var/lib/sbctl")
+    parser.add_argument("--state-dir", default="/var/lib/limine-snapper-sync")
     args = parser.parse_args(argv)
 
     if args.dry_run:
@@ -395,6 +520,8 @@ def main(argv=None):
         if not config_path.exists():
             print(f"limine config not found: {config_path}", file=sys.stderr)
             return 1
+        if args.secure_boot:
+            return sync_signed(args)
         snapshots = load_snapshots(args, load_generations(args.profiles_dir))
         mappings = manage_clones(args, snapshots)
         update_config(config_path, render_entries(args, snapshots, mappings))

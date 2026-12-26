@@ -29,6 +29,23 @@ class SyncTests(unittest.TestCase):
             self.assertEqual(deleted, [str(top / "6")])
             self.assertFalse((top / ".6.revision").exists())
 
+    def test_signed_sync_waits_for_first_install(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "limine.conf"
+            config.write_text("menu")
+            with patch.object(sync, "manage_clones") as clones:
+                result = sync.main(["--root-device", "test", "--root-spec", "test",
+                                    "--secure-boot", "--pristine-efi", "unused",
+                                    "--efi-binary", f"{directory}/BOOTX64.EFI",
+                                    "--sbctl-dir", f"{directory}/sbctl",
+                                    "--state-dir", f"{directory}/state",
+                                    "--limine-config", str(config),
+                                    "--lock-file", f"{directory}/lock"])
+            # nh aborts the whole update if this service fails.
+            self.assertEqual(result, 0)
+            clones.assert_not_called()
+            self.assertEqual(config.read_text(), "menu")
+
     def test_discovery_and_update_share_lock(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "limine.conf"

@@ -76,6 +76,23 @@ When a menu entry expires, sync removes its clone only if the Btrfs UUID and gen
 
 For a full system rollback, prefer choosing an older NixOS generation in Limine or running `sudo nixos-rebuild switch --rollback`. Use `/+Snapshots` for inspecting or recovering individual files.
 
+## Secure Boot
+
+Limine is always signed with keys generated on the machine (`/var/lib/sbctl`), but the firmware enforces nothing until you add them:
+
+1. `update`, then `sudo secure-boot status`. All three checks should pass.
+2. `systemctl reboot --firmware-setup`. In the Secure Boot settings delete all keys, which puts the firmware in setup mode. On the Dell this is under Expert Key Management / Custom Mode.
+3. Back in NixOS: `sudo secure-boot enroll`. Microsoft's and the vendor's keys stay trusted, because GPU and firmware-update code is signed with them.
+4. Reboot, turn Secure Boot on in the firmware if it is still off, and check `sudo secure-boot status` again.
+
+The signed Limine only accepts the exact menu it was signed for, and each kernel and initrd must match its hash. The Snapper sync therefore re-signs Limine whenever the snapshot list changes, and writes the finished menu to `/boot/EFI/limine/limine.conf`; `/boot/limine/limine.conf` is only its input. Never edit either by hand.
+
+- **Machine will not boot:** turn Secure Boot off and pick **NixOS recovery** in the firmware boot menu (or boot `\EFI\limine-recovery\BOOTX64.EFI`), then run `update`. It is an unsigned Limine without the menu check. The menu check applies even with Secure Boot off, so the normal entry can refuse a damaged menu either way.
+- **Rolling back past the change that added this** (`switch --rollback` to an older generation): turn Secure Boot off first and delete `/boot/EFI/limine/limine.conf`, since the old installer does not sign Limine or know about that file. Picking an older generation in the boot menu is fine.
+- **What it does not cover:** the disk is not encrypted. Someone with the laptop in hand can still read or change files on it, including the signing keys.
+
+End-to-end VM test: `nix build --impure -L -f tests/secure-boot-vm.nix`.
+
 ## Backups (Restic + S3)
 
 Nightly backups run at ~02:00 to `s3:https://s3.brookmimir.com/dell-xps-nixos-backups` (`hosts/nixos/default.nix`).

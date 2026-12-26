@@ -32,6 +32,18 @@ let
   limineMountPoint = config.boot.loader.efi.efiSysMountPoint;
   limineDir = "${limineMountPoint}/limine";
   limineConfig = "${limineDir}/limine.conf";
+  secureBoot = config.boot.loader.limine.secureBoot;
+  # Status 3 means Limine would refuse its menu, so the install must fail loudly.
+  syncOnInstall = ''
+    status=0
+    ${script}/bin/limine-snapper-sync --installed || status=$?
+    if [ "$status" = 3 ]; then
+      echo "error: the signed boot menu is broken. Do not reboot; fix the error above and run update again." >&2
+      exit 1
+    elif [ "$status" != 0 ]; then
+      echo "warning: Limine snapshot sync failed. Recovery entries may be stale." >&2
+    fi
+  '';
   syncOnSwitch = ''
     if ! ${script}/bin/limine-snapper-sync; then
       warning="Limine snapshot sync failed. Recovery entries may be stale. Run limine-snapper-sync as root to retry."
@@ -47,6 +59,10 @@ let
       rootDevice
       snapshotSubvol
       ;
+    secureBoot = secureBoot.enable;
+    inherit (secureBoot) sbctl;
+    limine = config.boot.loader.limine.package;
+    efiBinary = "${limineMountPoint}/efi/limine/BOOTX64.EFI";
   };
 in
 {
@@ -83,7 +99,7 @@ in
         '';
 
         # Refresh the snapshot menu right after Limine rewrites limine.conf.
-        boot.loader.limine.extraInstallCommands = lib.mkAfter syncOnSwitch;
+        boot.loader.limine.extraInstallCommands = lib.mkAfter syncOnInstall;
         system.activationScripts.limineSnapperSync = lib.mkAfter syncOnSwitch;
 
         environment.systemPackages = [ script ];

@@ -2,6 +2,9 @@
 let
   jbConsoleFont = pkgs.callPackage ../../pkgs/jetbrains-mono-console-font.nix { };
   batteryThresholdCtl = pkgs.callPackage ../../pkgs/battery-threshold-ctl.nix { };
+  secureBoot = pkgs.callPackage ../../pkgs/secure-boot.nix {
+    espMountPoint = config.boot.loader.efi.efiSysMountPoint;
+  };
   webapp = pkgs.callPackage ../../pkgs/webapp.nix { };
 
   # Default Tokyo Night base16 palette for the login screen; theme.py rewrites
@@ -55,6 +58,16 @@ in
     maxGenerations = 10;
     # Don't allow editing kernel cmdline from the menu (init=/bin/sh).
     enableEditor = false;
+    # Sign Limine with keys generated on this machine. The firmware enforces
+    # nothing until they are added with `sudo secure-boot enroll`.
+    secureBoot = {
+      enable = true;
+      autoGenerateKeys = true;
+      signAdditionalFiles.skip = [ "efi/limine-recovery/BOOTX64.EFI" ];
+    };
+    # Unsigned and without a menu check, so it only starts with Secure Boot off.
+    additionalFiles."efi/limine-recovery/BOOTX64.EFI" =
+      "${config.boot.loader.limine.package}/share/limine/BOOTX64.EFI";
     # Tokyo Night look: scenic wallpaper, translucent terminal background,
     # Tokyo Night palette, NixOS branding.
     style = {
@@ -360,6 +373,7 @@ in
 
   environment.systemPackages = with pkgs; [
     batteryThresholdCtl
+    secureBoot
     bibata-cursors
     neovim
     ghostty
