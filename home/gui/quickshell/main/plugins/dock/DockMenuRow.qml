@@ -7,6 +7,7 @@ Rectangle {
 
     property string text: ""
     property bool checked: false
+    property bool danger: false
     property bool highlighted: false
     property bool submenu: false
     property bool submenuBefore: false
@@ -16,7 +17,7 @@ Rectangle {
 
     width: parent ? parent.width : 0
     height: visible ? DockStyle.spacing.popupRowHeight : 0
-    radius: DockStyle.cornerRadius
+    radius: DockStyle.surfaceRadius - DockStyle.spacing.sm
     color: rowMouse.containsMouse || highlighted ? DockStyle.hoverFill : "transparent"
 
     Text {
@@ -25,8 +26,10 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: DockStyle.spacing.controlPaddingX
         textFormat: Text.PlainText
+        width: Math.min(implicitWidth, row.width - DockStyle.spacing.controlPaddingX * 2 - (row.checked || row.submenu ? DockStyle.space(18) : 0))
+        elide: Text.ElideRight
         text: row.text
-        color: DockColors.popups.text
+        color: row.danger ? DockColors.urgent : DockColors.popups.text
         font.family: DockStyle.font.family
         font.pixelSize: DockStyle.font.body
     }

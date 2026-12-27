@@ -667,20 +667,26 @@ Scope {
 
   // Unread by card, so handling one on screen takes it off the count.
   property var unreadKeys: ({})
-  function markUnread(key) {
+  function markUnread(key, row) {
     if (NotifState.centerOpen) return
-    unreadKeys[key] = true
-    NotifState.unread = Object.keys(unreadKeys).length
+    unreadKeys[key] = { app: String(row.app || ""), icon: String(row.appIcon || "") }
+    showUnread()
   }
   function markRead(key) {
     if (!unreadKeys[key]) return
     delete unreadKeys[key]
-    NotifState.unread = Object.keys(unreadKeys).length
+    showUnread()
+  }
+  function showUnread() {
+    NotifState.unreadCards = Object.keys(unreadKeys).map(function(key) { return unreadKeys[key] })
+    NotifState.unread = NotifState.unreadCards.length
   }
   Connections {
     target: NotifState
     function onCenterOpenChanged() {
-      if (NotifState.centerOpen) service.unreadKeys = ({})
+      if (!NotifState.centerOpen) return
+      service.unreadKeys = ({})
+      service.showUnread()
     }
   }
 
@@ -703,7 +709,7 @@ Scope {
     // Quiet (manual Do Not Disturb or a fullscreen window on the target display)
     // still records it (unless ephemeral), straight to history.
     var muted = Delivery.quietReason(row, doNotDisturb, fullscreenOn(targetDisplayName))
-    if (isNew && !(muted && Delivery.isEphemeral(row))) markUnread(key)
+    if (isNew && !(muted && Delivery.isEphemeral(row))) markUnread(key, row)
     if (muted) {
       if (!Delivery.isEphemeral(row)) {
         storeRecord(row, muted)
@@ -1464,7 +1470,7 @@ Scope {
     unreadKeys = ({})
     saveSoon("history")
     syncNotifStateHistory()
-    NotifState.unread = 0
+    showUnread()
   }
 
   function removeHistoryAt(index) {

@@ -1,7 +1,10 @@
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
+import "../.."
 import "DockModel.js" as DockModel
 
 // An app dock: pinned apps, running apps, and a grid of every app. A floating
@@ -34,6 +37,10 @@ Item {
   property string configuredPosition: "bottom"
   property string configuredVisibility: "always"
   property string configuredBackground: "auto"
+  property int iconSize: 44
+  property string magnification: "normal"
+  // The Downloads stack and the Trash at the end of the dock.
+  property bool places: true
   property var pinned: []
   property bool stateLoaded: false
 
@@ -114,6 +121,9 @@ Item {
           else b = "auto"
         }
         background = b
+        root.iconSize = Math.max(24, Math.min(80, Math.round(Number(data.iconSize) || 44)))
+        root.magnification = ["off", "normal", "large"].indexOf(data.magnification) >= 0 ? data.magnification : "normal"
+        root.places = data.places !== false
         if (Array.isArray(data.pinned)) pins = root.normalizePinnedList(data.pinned)
       }
     } catch (e) {
@@ -136,6 +146,9 @@ Item {
       position: root.configuredPosition,
       visibility: root.configuredVisibility,
       background: root.configuredBackground,
+      iconSize: root.iconSize,
+      magnification: root.magnification,
+      places: root.places,
       pinned: root.pinned
     }, null, 2) + "\n")
   }
@@ -168,6 +181,175 @@ Item {
     root.configuredBackground = mode
     root.saveState()
     return mode
+  }
+
+  function setIconSize(value) {
+    root.iconSize = Math.max(24, Math.min(80, Math.round(Number(value) || 44)))
+    root.saveState()
+    return String(root.iconSize)
+  }
+
+  function setMagnification(value) {
+    if (["off", "normal", "large"].indexOf(value) < 0) return "invalid"
+    root.magnification = value
+    root.saveState()
+    return value
+  }
+
+  function setPlaces(value) {
+    root.places = value === true || value === "true"
+    root.saveState()
+    return root.places ? "shown" : "hidden"
+  }
+
+  // Minimized windows, which wait at the end of the dock.
+  readonly property var minimizedWindows: {
+    var out = []
+    for (var i = 0; i < root.items.length; i++)
+      for (var j = 0; j < root.items[i].windows.length; j++)
+        if (root.items[i].windows[j].minimized)
+          out.push(Object.assign({ app: root.items[i].key }, root.items[i].windows[j]))
+    return out
+  }
+
+  function minimize(item) {
+    var addresses = (item ? item.windows : []).filter(function(window) { return !window.minimized })
+      .map(function(window) { return String(window.address).indexOf("0x") === 0 ? window.address : "0x" + window.address })
+    if (addresses.length > 0)
+      Quickshell.execDetached(["sh", "-c", "for a; do dotfiles-window-minimize \"$a\"; done", "sh"].concat(addresses))
+  }
+
+  readonly property string downloadsPath: Quickshell.env("XDG_DOWNLOAD_DIR") || Quickshell.env("HOME") + "/Downloads"
+  readonly property string trashPath: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/Trash/files"
+  property int trashCount: 0
+  // The newest downloads, and how many there are in all.
+  property var newest: []
+  property int downloadsCount: 0
+
+  // The models do not announce a new count themselves.
+  function countTrash() {
+    root.trashCount = String(trashModel.folder) === root.fileUrl(root.trashPath) ? trashModel.count : 0
+  }
+
+  function listDownloads() {
+    var out = []
+    for (var i = 0; i < Math.min(16, downloadsModel.count); i++)
+      out.push({
+        name: String(downloadsModel.get(i, "fileName")),
+        path: String(downloadsModel.get(i, "filePath")),
+        folder: downloadsModel.get(i, "fileIsDir") === true
+      })
+    root.downloadsCount = downloadsModel.count
+    if (JSON.stringify(out) !== JSON.stringify(root.newest)) root.newest = out
+  }
+
+
+  function fileUrl(path) {
+    return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+  }
+
+  function pathOf(url) {
+    var text = String(url)
+    return text.indexOf("file://") === 0 ? decodeURIComponent(text.slice(7)) : ""
+  }
+
+  function filesIn(drop) {
+    var paths = []
+    for (var i = 0; i < drop.urls.length; i++) {
+      var path = root.pathOf(drop.urls[i])
+      if (path) paths.push(path)
+    }
+    return paths
+  }
+
+  FolderListModel {
+    id: downloadsModel
+    folder: root.fileUrl(root.downloadsPath)
+    showDirs: true
+    showDirsFirst: false
+    sortField: FolderListModel.Time
+    onStatusChanged: Qt.callLater(root.listDownloads)
+    onRowsInserted: Qt.callLater(root.listDownloads)
+    onRowsRemoved: Qt.callLater(root.listDownloads)
+    onModelReset: Qt.callLater(root.listDownloads)
+    onLayoutChanged: Qt.callLater(root.listDownloads)
+    onDataChanged: Qt.callLater(root.listDownloads)
+  }
+
+  // A folder that is not there cannot be watched.
+  Process {
+    running: true
+    command: ["sh", "-c", "umask 077; mkdir -p \"$1/files\" \"$1/info\"", "sh", root.trashPath.replace(/\/files$/, "")]
+    onExited: trashModel.folder = root.fileUrl(root.trashPath)
+  }
+
+  FolderListModel {
+    id: trashModel
+    showDirs: true
+    showHidden: true
+    onStatusChanged: Qt.callLater(root.countTrash)
+    onRowsInserted: Qt.callLater(root.countTrash)
+    onRowsRemoved: Qt.callLater(root.countTrash)
+    onModelReset: Qt.callLater(root.countTrash)
+    onLayoutChanged: Qt.callLater(root.countTrash)
+    onDataChanged: Qt.callLater(root.countTrash)
+  }
+
+  function openPath(path) {
+    AppLaunch.run(["xdg-open", path])
+  }
+
+  // The Trash folder is only made when something is first thrown away.
+  function openTrash() {
+    AppLaunch.run(["sh", "-c", "mkdir -p \"$1\" && exec xdg-open \"$1\"", "sh", root.trashPath])
+  }
+
+  function trashFiles(paths) {
+    if (paths.length > 0) trashJob.start(["gio", "trash", "--"].concat(paths), "Could not move to the Trash")
+  }
+
+  function emptyTrash() {
+    trashJob.start(["gio", "trash", "--empty"], "Could not empty the Trash")
+  }
+
+  Process {
+    id: trashJob
+    property string failure: ""
+    property var queued: []
+    function start(command, failure) {
+      if (running) {
+        queued = queued.concat([[command, failure]])
+        return
+      }
+      trashJob.failure = failure
+      trashJob.command = command
+      running = true
+    }
+    stderr: StdioCollector { id: trashErrors }
+    onExited: function(code) {
+      // The folder may only just have come to be, which its watcher misses.
+      trashModel.folder = ""
+      trashModel.folder = root.fileUrl(root.trashPath)
+      if (code !== 0)
+        Quickshell.execDetached(["notify-send", "-a", "Dock", "--", trashJob.failure, String(trashErrors.text || "").trim()])
+      if (queued.length === 0) return
+      var next = queued[0]
+      queued = queued.slice(1)
+      Qt.callLater(function() { trashJob.start(next[0], next[1]) })
+    }
+  }
+
+  function canOpen(item) {
+    return DockModel.commandWith(root.entryFor(item), []) !== null
+  }
+
+  // Files dropped on an app open in it.
+  function openWith(item, paths) {
+    var entry = root.entryFor(item)
+    var command = DockModel.commandWith(entry, paths)
+    if (!command || paths.length === 0) return
+    root.noteLaunch(item)
+    AppLaunch.entry({ command: command, runInTerminal: entry.runInTerminal, workingDirectory: entry.workingDirectory })
   }
 
   function setEnabled(value) {
@@ -292,7 +474,10 @@ Item {
 
   ListModel { id: itemModel }
 
-  onItemsChanged: syncItemModel()
+  onItemsChanged: {
+    syncItemModel()
+    Qt.callLater(root.countUnread)
+  }
 
   function shownKeys() {
     return root.items.map(function(item) { return item.key })
@@ -313,7 +498,7 @@ Item {
     root.settleLaunches()
   }
 
-  // An app launched from the dock pulses until a new window of it shows up
+  // An app launched from the dock bounces until a new window of it shows up
   // or ten seconds pass.
   property var launches: ({})
   readonly property int launchTimeout: 10000
@@ -358,12 +543,81 @@ Item {
     return Quickshell.iconPath("application-x-executable", true)
   }
 
-  function launch(item) {
+  function nameFor(item) {
     var entry = entryFor(item)
-    if (!entry) return
+    return entry && entry.name ? entry.name : item ? item.key : ""
+  }
+
+  // What the app can do besides open, such as a private window. A plain new
+  // window is a row of the dock's own.
+  function actionsFor(item) {
+    var entry = entryFor(item)
+    var actions = entry && entry.actions ? entry.actions : []
+    var out = []
+    for (var i = 0; i < actions.length && out.length < 5; i++) {
+      if (actions[i].name && !/^(open )?(a )?new window$/i.test(actions[i].name)) out.push(actions[i])
+    }
+    return out
+  }
+
+  // Unread notifications by app. Looking at the app counts as seeing them; the
+  // bar's own count is left alone.
+  property var unread: ({})
+  property var seenCards: []
+
+  function countUnread() {
+    var cards = NotifState.unreadCards
+    var seen = root.seenCards.filter(function(card) { return cards.indexOf(card) >= 0 })
+    var fresh = cards.filter(function(card) { return seen.indexOf(card) < 0 })
+    var next = {}
+    for (var i = 0; i < root.items.length && fresh.length > 0; i++) {
+      var item = root.items[i]
+      var entry = root.entryFor(item)
+      var names = [item.key, entry ? entry.name : "", entry ? entry.startupClass : "", entry ? entry.icon : ""]
+      var mine = fresh.filter(function(card) { return DockModel.unreadFor(names, [card]) > 0 })
+      if (mine.length === 0) continue
+      if (item.windows.some(function(window) { return window.toplevel === ToplevelManager.activeToplevel }))
+        seen = seen.concat(mine)
+      else next[item.key] = mine.length
+    }
+    root.seenCards = seen
+    if (JSON.stringify(next) !== JSON.stringify(root.unread)) root.unread = next
+  }
+
+  Connections {
+    target: NotifState
+    function onUnreadCardsChanged() { Qt.callLater(root.countUnread) }
+  }
+  Connections {
+    target: ToplevelManager
+    function onActiveToplevelChanged() { Qt.callLater(root.countUnread) }
+  }
+
+  function cycle(item, step) {
+    if (!item || item.windows.length === 0) return
+    var monitor = Hyprland.focusedMonitor
+    var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
+    var index = DockModel.cycleWindow(item.windows.map(function(window) {
+      return { workspaceId: window.workspaceId, minimized: window.minimized, activated: window.toplevel.activated }
+    }), workspaceId, step)
+    if (index >= 0) root.bringForward(item.windows[index])
+  }
+
+  function launchAction(item, action) {
+    root.noteLaunch(item)
+    AppLaunch.entry(action)
+  }
+
+  function noteLaunch(item) {
     var next = Object.assign({}, root.launches)
     next[item.key] = { at: Date.now(), windows: item.windows.length }
     root.launches = next
+  }
+
+  function launch(item) {
+    var entry = entryFor(item)
+    if (!entry) return
+    root.noteLaunch(item)
     root.launchEntry(entry)
   }
 
@@ -442,11 +696,17 @@ Item {
       Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + workspace + "\", " + target + " })")
       scheduleNoAnimUnset(address)
     }
-    Hyprland.dispatch("hl.dsp.focus({ window = hl.get_window(\"address:" + address + "\") })")
+    // The pointer stays on the dock, for the next click or turn of the wheel.
     // Raising a floating window also changes the order cycle_next walks.
     Hyprland.dispatch(`function()
       local window = hl.get_window("address:${address}")
-      if window and window.floating then
+      if not window then return end
+      local still = hl.get_config("cursor.no_warps")
+      hl.config({ cursor = { no_warps = true } })
+      local ok, problem = pcall(hl.dispatch, hl.dsp.focus({ window = window }))
+      hl.config({ cursor = { no_warps = still } })
+      if not ok then error(problem) end
+      if window.floating then
         hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = window }))
       end
     end`)

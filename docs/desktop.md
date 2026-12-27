@@ -115,15 +115,18 @@ The **time-machine** plugin replaces the old system-tray backup indicator with a
 
 The **dock** plugin adds a themed glass app dock and a full-screen **app grid** without changing the existing launcher (**`SUPER+Space`**). The shelf uses the active desktop theme and is blurred behind by Hyprland.
 
-- The dock sits on the bottom by default, stays clear of the top bar, and reserves its strip while it is out so tiled windows sit above it with the normal gaps. It shows the app-grid button, pinned apps, then running apps.
-- **Left-click** a running app to focus it (re-clicking cycles its windows; a minimized window comes back to the current workspace), or launch it when not running. **Middle-click** launches a new instance. **Right-click** opens a menu for a new window, pin/unpin, or quit.
-- **Drag pinned icons** along the dock to reorder them; the new order is saved. **Drag the apps button** toward another screen edge to move the dock there (top is left to the bar).
-- **Right-click the apps button** for dock settings: **Position** (bottom, left, right), **Visibility** (always visible, until a window opens, or only while the pointer is at the edge), and **Background** (auto, glassy shelf, or clear icons).
-- **`SUPER+M`** minimizes the active window to the dock; clicking its icon restores it. Turning the dock off returns parked windows to their workspaces.
+- The dock sits on the bottom by default, stays clear of the top bar, and reserves its strip while it is out so tiled windows sit above it with the normal gaps. It shows the app-grid button, pinned apps, running apps, minimized windows, then **Downloads** and the **Trash**. Set to always visible, it also stays beside a maximized window.
+- Icons swell under the pointer and push their neighbours aside. A **dot** marks each open window (up to three), the first stretched and coloured for the focused app. A **badge** counts an app's unread notifications until you look at the app. A starting app **bounces**.
+- **Hover** an app for its name and a picture of each window, taken as the preview opens: click one to go to it, middle-click or `×` to close it.
+- **Left-click** a running app to focus it (re-clicking cycles its windows; a minimized window comes back to the current workspace), or launch it when not running. **Scroll** over it to go through its windows. The pointer stays on the dock. **Middle-click** launches a new instance. **Right-click** lists its windows, its own actions (such as a private window), and new window, pin/unpin, minimize and quit.
+- **Drag** an icon along the dock to reorder it, or pull it off the dock to unpin it. **Drag the apps button** toward another screen edge to move the dock there (top is left to the bar). **Drag a divider** to resize the dock.
+- **Drop files** on an app to open them in it, or on the Trash to throw them away. Right-click the Trash to empty it (asks once more). Click Downloads for a stack of the newest files.
+- **Right-click the apps button** or a divider for dock settings: **Size**, **Magnification** (off, normal, large), **Position** (bottom, left, right), **Visibility** (always visible, until a window opens, or only while the pointer is at the edge), **Background** (auto, glassy shelf, or clear icons), and whether **Downloads and Trash** show.
+- **`SUPER+M`** minimizes the active window to the dock, where it waits as a small picture; clicking it, or its app, restores it. Turning the dock off returns parked windows to their workspaces.
 - **`SUPER+Alt+D`** toggles the app grid: type to filter, use the arrows to move, **Enter** launches, **Esc** clears the search or closes, drag an app toward the dock to pin it, and **right-click** any app to open it or pin/unpin it. The focused app shows its generic name beneath the label.
 - **`SUPER+Alt+Shift+D`** (or the **Toggle Dock** launcher command / IPC) shows or hides the dock.
-- Dock settings and pinned order persist in `~/.local/state/dotfiles/dock.json` (`enabled`, `position`, `visibility`, `background`, `pinned`).
-- IPC: `qs -c main ipc call plugins toggle dock` (app grid), `qs -c main ipc call plugins call dock toggleEnabled` (dock), `qs -c main ipc call plugins callArg dock togglePin <desktop-id>`, and `setDockPosition` / `setDockVisibility` / `setDockBackground`.
+- Dock settings and pinned order persist in `~/.local/state/dotfiles/dock.json` (`enabled`, `position`, `visibility`, `background`, `iconSize`, `magnification`, `places`, `pinned`).
+- IPC: `qs -c main ipc call plugins toggle dock` (app grid), `qs -c main ipc call plugins call dock toggleEnabled` (dock), `qs -c main ipc call plugins callArg dock togglePin <desktop-id>`, and `setDockPosition` / `setDockVisibility` / `setDockBackground` / `setIconSize` / `setMagnification`.
 
 ## Bar Clock Resync After Wake & Shell Restart Cover
 

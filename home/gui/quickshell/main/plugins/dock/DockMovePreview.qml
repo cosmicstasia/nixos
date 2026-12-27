@@ -41,7 +41,7 @@ PanelWindow {
   Rectangle {
     readonly property real thickness: preview.dock ? preview.dock.moveThickness : 0
     readonly property real length: preview.dock ? preview.dock.moveLength : 0
-    readonly property real gap: DockStyle.spacing.xs
+    readonly property real gap: DockStyle.spacing.sm
     readonly property real keepLeft: preview.reserved[0] || 0
     readonly property real keepTop: preview.reserved[1] || 0
     readonly property real keepRight: preview.reserved[2] || 0
@@ -55,7 +55,7 @@ PanelWindow {
       : keepTop + Math.round((preview.height - keepTop - keepBottom - height) / 2)
     width: preview.vertical ? thickness : length
     height: preview.vertical ? length : thickness
-    radius: DockStyle.cornerRadius
+    radius: DockStyle.surfaceRadius
     color: Qt.rgba(DockColors.accent.r, DockColors.accent.g, DockColors.accent.b, 0.18)
     border.color: DockColors.accent
     border.width: DockStyle.normalBorderWidth

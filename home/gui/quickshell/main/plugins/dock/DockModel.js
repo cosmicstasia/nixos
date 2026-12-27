@@ -249,6 +249,108 @@ function pickClickWindow(mode, windows, workspaceId) {
   return picked < 0 ? -1 : candidates[picked]
 }
 
+// The slot the running apps start at, or -1. There is only a line to draw when
+// every pinned app comes before every other.
+function looseStart(items) {
+  var list = items || []
+  var first = -1
+  for (var i = 0; i < list.length; i++) {
+    if (!list[i].pinned && first < 0) first = i
+    else if (list[i].pinned && first >= 0) return -1
+  }
+  return first > 0 ? first : -1
+}
+
+// The dock swelling around a pointer at this many slots along it. grow is how
+// much the icon right under it gains, in pixels. Each icon has its scale and how
+// far it moves to make room; before and after are how much longer the dock gets
+// at either end. The point under the pointer stays where it is, so what is
+// drawn there is what a click there hits.
+function swell(at, count, grow, iconSize) {
+  var wave = { scale: [], shift: [], edge: [], before: 0, after: 0 }
+  var extra = [], total = 0, before = 0
+  for (var i = 0; i < count; i++) {
+    var more = grow * magnify(at - i - 0.5)
+    extra.push(more)
+    total += more
+    before += more * Math.max(0, Math.min(1, at - i))
+  }
+  var sum = 0
+  for (var j = 0; j < count; j++) {
+    wave.scale.push(1 + extra[j] / iconSize)
+    wave.edge.push(sum - before)
+    wave.shift.push(sum + extra[j] / 2 - before)
+    sum += extra[j]
+  }
+  wave.edge.push(sum - before)
+  wave.before = before
+  wave.after = total - before
+  return wave
+}
+
+// The icon size that fits, at most the one asked for.
+function fitIcon(wanted, room, count, inset) {
+  return Math.max(20, Math.min(wanted, Math.floor(room / Math.max(1, count)) - inset * 2))
+}
+
+// An app's command with files to open, or null when it takes none.
+function commandWith(entry, paths) {
+  if (!entry || !entry.command || entry.command.length === 0) return null
+  if (!/%[fFuU]/.test(String(entry.execString || ""))) return null
+  var command = []
+  for (var i = 0; i < entry.command.length; i++) command.push(String(entry.command[i]))
+  return command.concat(paths)
+}
+
+// The icon for a file by its name.
+function fileIcon(name, isFolder) {
+  if (isFolder) return "folder"
+  var end = String(name).toLowerCase().split(".").pop()
+  var kinds = {
+    "application-pdf": "pdf", "image-x-generic": "png jpg jpeg gif webp svg avif heic bmp",
+    "video-x-generic": "mp4 mkv webm mov avi", "audio-x-generic": "mp3 flac wav ogg opus m4a",
+    "package-x-generic": "zip tar gz xz zst 7z rar deb rpm iso appimage",
+    "x-office-document": "doc docx odt rtf", "x-office-spreadsheet": "xls xlsx ods csv",
+    "x-office-presentation": "ppt pptx odp", "text-x-script": "sh py js ts rs go lua nix"
+  }
+  for (var icon in kinds) if (kinds[icon].split(" ").indexOf(end) >= 0) return icon
+  return "text-x-generic"
+}
+
+// How much an icon grows, 0 to 1, for a pointer this many slots away.
+function magnify(slots) {
+  var reach = 2.6
+  var distance = Math.abs(slots)
+  if (!(distance < reach)) return 0
+  var wave = Math.cos(distance / reach * Math.PI / 2)
+  return wave * wave
+}
+
+// The window scrolling over an app goes to: the next or previous one after the
+// focused one, or the first a click would pick. -1 when there is none to go to.
+function cycleWindow(windows, workspaceId, step) {
+  var list = windows || []
+  for (var i = 0; i < list.length; i++) {
+    if (!list[i].activated) continue
+    if (list.length === 1) return -1
+    return (i + (step < 0 ? list.length - 1 : 1)) % list.length
+  }
+  return pickWindow(list, workspaceId)
+}
+
+// How many unread cards are an app's. names are the ones it goes by.
+function unreadFor(names, cards) {
+  var known = {}
+  for (var i = 0; i < (names || []).length; i++) {
+    var name = normalizeId(names[i]).toLowerCase()
+    if (name) known["=" + name] = true
+  }
+  return (cards || []).filter(function(card) {
+    return known["=" + normalizeId(card.app).toLowerCase()] === true
+      || known["=" + normalizeId(card.icon).toLowerCase()] === true
+  }).length
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     normalizePosition: normalizePosition,
@@ -269,6 +371,14 @@ if (typeof module !== "undefined") {
     orderWithKeyAt: orderWithKeyAt,
     dropIndex: dropIndex,
     pinsInOrder: pinsInOrder,
+    looseStart: looseStart,
+    magnify: magnify,
+    swell: swell,
+    fitIcon: fitIcon,
+    commandWith: commandWith,
+    fileIcon: fileIcon,
+    cycleWindow: cycleWindow,
+    unreadFor: unreadFor,
     pickWindow: pickWindow,
     pickClickWindow: pickClickWindow
   }

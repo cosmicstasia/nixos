@@ -25,6 +25,20 @@ eq('shrunk display above another',at(Mo.closeUp([box('A',0,0,1280,720),box('B',0
 eq('a layout that fits is left alone',Mo.closeUp([box('A',0,0,1280,800),box('B',1280,0,1920,1080)],'A'),null);
 eq('a display that is off is left out',Mo.parseDisplays('[{"name":"A","disabled":false},{"name":"B","disabled":true}]').map(d=>d.name),['A']);
 
+const Dk=load('plugins/dock/DockModel.js');
+const sw=Dk.swell(3.25,7,30,44);
+eq('dock grows as much as its icons',Math.round((sw.before+sw.after)*100),Math.round(sw.scale.reduce((t,x)=>t+(x-1)*44,0)*100));
+eq('icon under the pointer grows most',sw.scale.indexOf(Math.max(...sw.scale)),3);
+// What is drawn under the pointer is the slot the click goes to, at the same place in it.
+eq('swollen dock clicks true',[0.1,2.5,3.25,6.9].every(at=>{const w=Dk.swell(at,7,30,44),k=Math.floor(at),slot=60*k+w.edge[k],width=60+w.edge[k+1]-w.edge[k];return Math.abs(slot+(at-k)*width-at*60)<0.01}),true);
+eq('no pointer near, no swell',Dk.swell(-9,3,30,44).scale,[1,1,1]);
+eq('running apps start after the pins',Dk.looseStart([{pinned:true},{pinned:false},{pinned:false}]),1);
+eq('no line through mixed apps',Dk.looseStart([{pinned:true},{pinned:false},{pinned:true}]),-1);
+eq('wheel goes on from the focused window',[1,-1].map(d=>Dk.cycleWindow([{activated:true},{activated:false},{activated:false}],1,d)),[1,2]);
+eq('unread by name or icon',Dk.unreadFor(['signal','Signal'],[{app:'Signal',icon:''},{app:'x',icon:'signal'},{app:'Mail',icon:''}]),2);
+eq('dock shrinks to fit',Dk.fitIcon(44,1000,40,8)<44&&Dk.fitIcon(44,1000,5,8)===44,true);
+eq('files only to apps that take them',[Dk.commandWith({command:['a'],execString:'a %U'},['/f']),Dk.commandWith({command:['a'],execString:'a'},['/f'])],[['a','/f'],null]);
+
 // Night shading on the globe, compared point by point with the real terminator.
 const Gl=load('plugins/world-clock/GlobeModel.js');
 const inside=(poly,x,y)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c}return c};

@@ -12,6 +12,8 @@ Singleton {
     property bool dnd: false
     property bool centerOpen: false
     property int unread: 0
+    // The unread cards as { app, icon }, for the dock's badges.
+    property var unreadCards: []
     property ListModel history: ListModel {}
     property var service: null
 

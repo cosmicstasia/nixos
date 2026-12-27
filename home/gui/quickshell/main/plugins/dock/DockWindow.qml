@@ -61,12 +61,19 @@ PanelWindow {
   // stays while the pointer, a menu, or a drag still needs it. As it comes, the
   // dock stays out on an empty workspace, where it is the way to start
   // something, and hides once the workspace has a window. It can also be set to
-  // stay out always or to hide always. A maximized window hides it either way,
-  // so it can still be called up.
-  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || fullscreenMode === 1 || (dock.visibility === "first-app" && occupied))
+  // stay out always or to hide always. One that stays out does so beside a
+  // maximized window too: its strip is reserved, and would only stand empty.
+  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || (fullscreenMode === 1 && dock.visibility !== "always") || (dock.visibility === "first-app" && occupied))
   property bool revealed: false
-  readonly property bool menuOpen: menuItem !== null || settingsMenu
-  readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
+  readonly property bool menuOpen: menuItem !== null || settingsMenu || placeMenu !== "" || stackOpen
+  // The right-click menu of "downloads" or "trash", and the open stack.
+  property string placeMenu: ""
+  property bool stackOpen: false
+  // Emptying the Trash cannot be undone, so it takes a second click.
+  property bool emptyArmed: false
+  // What is being held over: an app's key, "trash", or nothing.
+  property string dropKey: ""
+  readonly property bool tucked: autohide && !(revealed || menuOpen || hintKey !== "" || dragging || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
   // Reserve the dock's strip on its edge while it is meant to be out, so tiled
   // windows sit above it instead of underneath. Auto-hidden docks reserve
@@ -74,19 +81,27 @@ PanelWindow {
   readonly property bool reserveSpace: !!dock && (dock.visibility === "always"
     || (dock.visibility === "first-app" && !occupied))
 
-  readonly property int gap: DockStyle.spacing.xs
-  readonly property int iconSize: Math.round(36 * DockStyle.fontScale)
+  readonly property int gap: DockStyle.spacing.sm
+  // Smaller than asked for when the dock would outgrow the screen.
+  readonly property int iconSize: DockModel.fitIcon(dock ? dock.iconSize : 44,
+    (vertical ? (screen ? screen.height : 1080) - DockStyle.space(80) : (screen ? screen.width : 1920)) - DockStyle.space(60), slotCount, iconInset)
+  // The apps button, the apps, the minimized windows, Downloads and the Trash.
+  readonly property int slotCount: 1 + (dock ? dock.itemModel.count + dock.minimizedWindows.length + (dock.places ? 2 : 0) : 0)
   // Each slot includes the gap at the screen edge. These offsets keep the
   // icons and shelf inset when the extra space comes before them.
-  readonly property int iconInset: DockStyle.spacing.md
+  readonly property int iconInset: DockStyle.space(8)
   readonly property int slotSize: iconSize + iconInset * 2
   readonly property int leftInset: position === "left" ? gap : 0
   readonly property int topInset: position === "top" ? gap : 0
-  // An app that is starting pulses down to this.
-  readonly property real pulseOpacity: 0.7
-  // Room inward of the dock for its menus: the tallest, the apps button's,
-  // has three rows with padding to spare.
-  readonly property int popupRoom: DockStyle.spacing.popupRowHeight * 4 + DockStyle.spacing.sm * 2 + DockStyle.normalBorderWidth * 2 + gap * 2
+  // How much the icon under the pointer grows, in pixels.
+  readonly property real magnification: !dock || dock.magnification === "off" ? 0
+    : Math.round(iconSize * (dock.magnification === "large" ? 1 : 0.6))
+  // The surface keeps room for the largest dock, so that resizing one does not
+  // resize the surface under the pointer doing it.
+  readonly property int largestSlot: DockStyle.space(80) + iconInset * 2
+  // Room inward of the dock for its menus and previews. The tallest menu is
+  // that of an app with several windows and actions of its own.
+  readonly property int popupRoom: DockStyle.space(80) + DockStyle.spacing.popupRowHeight * 13 + DockStyle.spacing.sm * 2 + DockStyle.normalBorderWidth * 2 + gap * 2
   // A submenu opens beside the menu, which a vertical dock needs the width for.
   // It is as wide as the widest choice any of the submenus holds, so none is
   // clipped by the window, and the window does not resize as one opens.
@@ -113,9 +128,20 @@ PanelWindow {
   property point dropPoint
   // Where an app dragged in from the app grid would land, or -1.
   property int insertIndex: -1
+  // How far the dragged app has been pulled away from the edge, and whether
+  // letting go there takes it out of the dock.
+  property real dragLift: 0
+  readonly property bool unpinning: dragging && dragLift > slotSize * 1.1 && !!dragItem && dragItem.pinned
+  readonly property var dragItem: {
+    if (dragIndex < 0 || !dock) return null
+    var item = dock.items[dragIndex]
+    return item ? item : null
+  }
   // The apps button dragged toward another screen edge moves the dock there,
   // to any edge but the bar's.
   property bool movingDock: false
+  // A divider being dragged to resize the dock.
+  property bool resizing: false
   // A dock that has just moved stays out a moment, auto-hide or not, so it is
   // seen to have arrived rather than vanishing as it lands.
   property bool holdOpen: false
@@ -244,18 +270,30 @@ PanelWindow {
   onShownChanged: {
     if (shown) return
     closeMenu()
+    closeHint()
     endMove()
     window.revealed = false
   }
   function openMenu(item, slot) {
-    window.settingsMenu = false
+    window.closeMenu()
     window.menuKey = item ? item.key : ""
     window.menuSlot = slot
   }
 
+  function openPlaceMenu(place, slot) {
+    window.closeMenu()
+    window.placeMenu = place
+    window.menuSlot = slot
+  }
+
+  function openStack(slot) {
+    window.closeMenu()
+    window.stackOpen = true
+    window.menuSlot = slot
+  }
+
   function openSettingsMenu(slot) {
-    window.menuKey = ""
-    window.openSubmenu = ""
+    window.closeMenu()
     window.settingsMenu = true
     window.menuSlot = slot
   }
@@ -271,6 +309,63 @@ PanelWindow {
     window.dragIndex = -1
     window.dropIndex = -1
     window.dragOffset = 0
+    window.dragLift = 0
+  }
+
+  // The app whose name and windows are shown above the dock. It opens after a
+  // moment, follows the pointer from app to app, and stays while the pointer is
+  // on it.
+  property string hintKey: ""
+  property Item hintSlot: null
+  property string wantedKey: ""
+  property Item wantedSlot: null
+  readonly property string appsKey: "\u0000apps"
+  readonly property var hintItem: hintKey && dock ? dock.itemFor(hintKey) : null
+  readonly property var hintWindows: hintItem ? hintItem.windows : []
+
+  function wantHint(key, slot) {
+    if (window.menuOpen || window.dragging || window.movingDock) return
+    window.wantedKey = key
+    window.wantedSlot = slot
+    hintLeave.stop()
+    if (window.hintKey !== "") window.showHint()
+    else hintDelay.restart()
+  }
+
+  function showHint() {
+    window.hintSlot = window.wantedSlot
+    window.hintKey = window.wantedSlot ? window.wantedKey : ""
+  }
+
+  // Entering one icon can be reported before leaving the last.
+  function leaveHint(key) {
+    if (window.wantedKey !== key) return
+    hintDelay.stop()
+    hintLeave.restart()
+  }
+
+  function closeHint() {
+    hintDelay.stop()
+    hintLeave.stop()
+    window.hintKey = ""
+    window.hintSlot = null
+    if (window.autohide) hideTimer.restart()
+  }
+
+  onHintSlotChanged: if (!window.hintSlot && window.hintKey !== "") window.closeHint()
+  onMenuOpenChanged: if (window.menuOpen) window.closeHint()
+
+  Timer {
+    id: hintDelay
+    interval: 280
+    onTriggered: window.showHint()
+  }
+
+  Timer {
+    id: hintLeave
+    // Long enough to cross from the icon to its previews.
+    interval: 220
+    onTriggered: if (!hintHover.hovered) window.closeHint()
   }
 
   // The app under an open menu, or being dragged, can go away at any time.
@@ -284,6 +379,9 @@ PanelWindow {
     window.menuKey = ""
     window.settingsMenu = false
     window.openSubmenu = ""
+    window.placeMenu = ""
+    window.stackOpen = false
+    window.emptyArmed = false
     window.menuSlot = null
     if (window.autohide) hideTimer.restart()
   }
@@ -341,15 +439,17 @@ PanelWindow {
     right: window.position !== "left"
   }
 
-  implicitWidth: window.vertical ? window.gap + window.slotSize + window.popupRoom + window.submenuRoom : 0
-  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.popupRoom
+  implicitWidth: window.vertical ? window.gap + window.largestSlot + window.popupRoom + window.submenuRoom : 0
+  implicitHeight: window.vertical ? 0 : window.gap + window.largestSlot + window.popupRoom
 
   mask: Region {
-    item: window.contentShown ? body : null
+    item: window.contentShown ? reach : null
+    Region { item: stack.visible ? stack : null }
 
     Region { item: window.shown && window.autohide ? edgeTrigger : null }
     Region { item: menu.visible ? menu : null }
     Region { item: submenu.visible ? submenu : null }
+    Region { item: hint.visible ? hintReach : null }
   }
 
   onAutohideChanged: window.revealed = false
@@ -359,7 +459,7 @@ PanelWindow {
     // Long enough to cross a gap between the edge and the icons, no longer.
     interval: 150
     onTriggered: {
-      if (!bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
+      if (!bodyHover.hovered && !edgeHover.hovered && window.dropKey === "" && !window.menuOpen && window.hintKey === "" && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
     }
   }
 
@@ -379,6 +479,13 @@ PanelWindow {
     y: window.position === "top" ? 0 : window.position === "bottom" ? window.height - depth : body.y - margin
     width: window.vertical ? depth : length
     height: window.vertical ? length : depth
+
+    // Files dragged to the edge call the dock out as the pointer does.
+    DropArea {
+      anchors.fill: parent
+      onEntered: window.revealed = true
+      onExited: hideTimer.restart()
+    }
 
     HoverHandler {
       id: edgeHover
@@ -402,14 +509,14 @@ PanelWindow {
   // dock is over: any choice made by that was wrong on some window.
   //
   // The shelf belongs to the dock, and slides and dims with it. It wraps the
-  // icons and not the slots the icons sit in, so it is slim and stands clear
+  // icons and not the slots the icons sit in, so it stands clear
   // of the screen edge, with more room past the ends than across: equal
   // room looks tighter at the ends, where the icons' own shapes fall away.
-  // Along a side it is as wide as the slots: icons are as wide as they get
-  // more often than as tall, and a slim shelf pinches them.
   Rectangle {
-    readonly property int inset: window.iconInset - DockStyle.spacing.sm
-    readonly property int past: DockStyle.spacing.xxs
+    readonly property int past: DockStyle.spacing.xs
+    // Longer while the icons swell, by as much as they do.
+    readonly property real before: past + (body.wave ? body.wave.before : 0)
+    readonly property real after: past + (body.wave ? body.wave.after : 0)
 
     id: shelf
 
@@ -435,12 +542,29 @@ PanelWindow {
 
     visible: on && window.present && body.tuck < window.slotSize + window.gap
     opacity: body.opacity
-    color: DockStyle.alpha(DockColors.background, 0.35)
-    radius: Math.round(window.slotSize * 0.2)
-    x: window.vertical ? body.x + window.leftInset : body.x - past
-    y: window.vertical ? body.y - past : body.y + window.topInset + inset
-    width: window.vertical ? window.slotSize : body.width + past * 2
-    height: window.vertical ? body.height + past * 2 : window.slotSize - inset * 2
+    // Glass: lit from above, over the blur.
+    gradient: Gradient {
+      GradientStop { position: 0; color: DockStyle.alpha(Qt.tint(DockColors.background, DockStyle.alpha(DockColors.foreground, 0.12)), 0.6) }
+      GradientStop { position: 1; color: DockStyle.alpha(DockColors.background, 0.6) }
+    }
+    border.width: DockStyle.normalBorderWidth
+    border.color: DockStyle.alpha(DockColors.foreground, 0.2)
+    radius: Math.round(window.slotSize * 0.3)
+    x: window.vertical ? body.x + window.leftInset : body.x - before
+    y: window.vertical ? body.y - before : body.y + window.topInset
+    width: window.vertical ? window.slotSize : body.width + before + after
+    height: window.vertical ? body.height + before + after : window.slotSize
+  }
+
+  // Where the dock takes the pointer: the strip, and as far inward as an icon
+  // has grown.
+  Item {
+    id: reach
+    readonly property real more: body.swell > 0 ? window.magnification : 0
+    x: body.x - (window.position === "right" ? more : 0)
+    y: body.y - (window.position === "bottom" ? more : 0)
+    width: body.width + (window.vertical ? more : 0)
+    height: body.height + (window.vertical ? 0 : more)
   }
 
   Item {
@@ -527,21 +651,119 @@ PanelWindow {
 
     HoverHandler {
       id: bodyHover
-      onHoveredChanged: if (!hovered && window.autohide) hideTimer.restart()
+      margin: reach.more
+      onHoveredChanged: {
+        if (hovered) body.follow(point.position)
+        else if (window.autohide) hideTimer.restart()
+      }
       // Only a real move clears it: the release itself reports the pointer too.
       onPointChanged: {
+        if (hovered) body.follow(point.position)
         if (!window.hoverStale || window.dragging) return
         var at = point.position
         if (Math.hypot(at.x - window.dropPoint.x, at.y - window.dropPoint.y) > DockStyle.space(4)) window.hoverStale = false
       }
     }
 
+    // The slot under the pointer, or -1.
+    readonly property int pointed: bodyHover.hovered ? Math.floor(pointerAlong / window.slotSize) : -1
+
+    // Icons swell around the pointer, and settle once it leaves.
+    property real pointerAlong: 0
+    property real swell: bodyHover.hovered && !window.dragging && !window.movingDock && !window.hoverStale && !window.menuOpen && !window.resizing ? 1 : 0
+    Behavior on swell { NumberAnimation { duration: DockStyle.duration(140); easing.type: Easing.OutCubic } }
+
+    function follow(at) {
+      pointerAlong = window.vertical ? at.y : at.x
+    }
+
+    readonly property var wave: swell > 0 && window.magnification > 0
+      ? DockModel.swell(pointerAlong / window.slotSize, window.slotCount, window.magnification * swell, window.iconSize) : null
+
+    // Of the icon in a slot, counting the apps button as the first.
+    function scaleAt(slot) {
+      return wave && slot < wave.scale.length ? wave.scale[slot] : 1
+    }
+
+    function shiftAt(slot) {
+      return wave && slot < wave.shift.length ? wave.shift[slot] : 0
+    }
+
+    // One line sets off the apps button, one the apps that are only running, and
+    // one what waits at the end. Dragging a line across the dock resizes it.
+    component Divider: Item {
+      id: divider
+      property int slot: 0
+      property bool wanted: true
+      readonly property real shift: body.wave && slot < body.wave.edge.length ? body.wave.edge[slot] : 0
+      visible: wanted && !window.dragging && window.insertIndex < 0
+      z: 1
+      width: window.vertical ? window.slotSize : DockStyle.space(8)
+      height: window.vertical ? DockStyle.space(8) : window.slotSize
+      x: window.vertical ? window.leftInset : slot * window.slotSize + shift - width / 2
+      y: window.vertical ? slot * window.slotSize + shift - height / 2 : window.topInset
+
+      Rectangle {
+        anchors.centerIn: parent
+        color: DockStyle.alpha(DockColors.foreground, resizeMouse.containsMouse || resizeMouse.pressed ? 0.6 : 0.22)
+        width: window.vertical ? Math.round(window.iconSize * 0.8) : 1
+        height: window.vertical ? 1 : Math.round(window.iconSize * 0.8)
+      }
+
+      MouseArea {
+        id: resizeMouse
+        property real from: 0
+        property int sizeFrom: 0
+        anchors.fill: parent
+        hoverEnabled: true
+        preventStealing: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: window.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor
+        // Measured against the window, as the line moves with the size.
+        function inward(event) {
+          var at = mapToItem(window.contentItem, event.x, event.y)
+          return window.position === "left" ? at.x : window.position === "right" ? window.width - at.x
+            : window.position === "top" ? at.y : window.height - at.y
+        }
+        onPressed: function(event) {
+          if (event.button !== Qt.LeftButton || !window.dock) return
+          window.closeMenu()
+          window.closeHint()
+          from = inward(event)
+          sizeFrom = window.iconSize
+          window.resizing = true
+        }
+        onPositionChanged: function(event) {
+          if (window.resizing) window.dock.iconSize = Math.max(24, Math.min(80, Math.round(sizeFrom + inward(event) - from)))
+        }
+        onReleased: {
+          if (!window.resizing) return
+          window.resizing = false
+          window.dock.saveState()
+        }
+        onCanceled: window.resizing = false
+        onClicked: function(event) {
+          if (event.button === Qt.RightButton) window.openSettingsMenu(appsButton)
+        }
+      }
+    }
+    Divider { slot: 1; wanted: appRepeater.count > 0 }
+    Divider {
+      readonly property int start: window.dock ? DockModel.looseStart(window.dock.items) : -1
+      slot: start + 1
+      wanted: start > 0
+    }
+    Divider {
+      slot: appRepeater.count + 1
+      wanted: window.slotCount > slot
+    }
+
     Grid {
       id: slots
       anchors.centerIn: parent
-      columns: window.vertical ? 1 : appRepeater.count + 1
+      columns: window.vertical ? 1 : window.slotCount
 
-      AppsSlot {}
+      AppsSlot { id: appsButton }
 
       Repeater {
         id: appRepeater
@@ -549,7 +771,48 @@ PanelWindow {
 
         delegate: AppSlot {}
       }
+
+      Repeater {
+        id: minimizedRepeater
+        // Kept by window, so a thumbnail survives other windows coming and going.
+        model: ScriptModel {
+          objectProp: "address"
+          values: window.dock ? window.dock.minimizedWindows : []
+        }
+
+        delegate: MinimizedSlot {}
+      }
+
+      PlaceSlot {
+        place: "downloads"
+        slotIndex: 1 + appRepeater.count + minimizedRepeater.count
+      }
+
+      PlaceSlot {
+        place: "trash"
+        slotIndex: 2 + appRepeater.count + minimizedRepeater.count
+      }
     }
+  }
+
+  // Where icons have grown past the strip: a click or a turn of the wheel there
+  // is for the icon it lands on.
+  MouseArea {
+    id: overhang
+    visible: reach.more > 0
+    x: window.position === "left" ? body.x + body.width : reach.x
+    y: window.position === "top" ? body.y + body.height : reach.y
+    width: window.vertical ? reach.more : body.width
+    height: window.vertical ? body.height : reach.more
+    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+    cursorShape: Qt.PointingHandCursor
+    readonly property var under: {
+      for (var i = 0; i < slots.children.length; i++)
+        if (slots.children[i].visible && slots.children[i].slotIndex === body.pointed && slots.children[i].mouse) return slots.children[i].mouse
+      return null
+    }
+    onClicked: function(event) { if (under) under.clicked(event) }
+    onWheel: function(event) { if (under) under.wheel(event) }
   }
 
   component Slot: Item {
@@ -557,7 +820,14 @@ PanelWindow {
 
     // Only the dragged icon is lifted while a drag is on; none of the others
     // pop as it passes over them.
-    property bool hovered: mouse.containsMouse && !window.hoverStale && !window.dragging
+    property int slotIndex: 0
+    // How far a swelling dock has pushed what is drawn here along.
+    readonly property real spread: body.shiftAt(slotIndex)
+    readonly property real spreadX: window.vertical ? 0 : spread
+    readonly property real spreadY: window.vertical ? spread : 0
+    // Told from where the pointer is along the dock: Qt drops an item's hover
+    // partway up a grown icon, which is outside the slot's own bounds.
+    readonly property bool hovered: visible && body.pointed === slotIndex && !window.hoverStale && !window.dragging
     property bool pressed: mouse.pressed
     property alias mouse: mouse
 
@@ -605,6 +875,7 @@ PanelWindow {
       if (!window.movingDock) {
         if (Math.hypot(event.x - appsSlot.pressPoint.x, event.y - appsSlot.pressPoint.y) < DockStyle.space(6)) return
         window.closeMenu()
+        window.closeHint()
         appsSlot.dragged = true
         window.movingDock = true
       }
@@ -630,10 +901,6 @@ PanelWindow {
       NumberAnimation { duration: DockStyle.duration(150); easing.type: Easing.Bezier; easing.bezierCurve: DockStyle.easeOut }
     }
 
-    transform: Translate {
-      x: window.vertical ? 0 : appsSlot.displayedShift
-      y: window.vertical ? appsSlot.displayedShift : 0
-    }
 
     mouse.onClicked: function(event) {
       // A drag ends in a release over the button, which is not a click on it.
@@ -646,8 +913,11 @@ PanelWindow {
         return
       }
       window.closeMenu()
+      window.closeHint()
       if (window.dock) window.dock.openApps()
     }
+
+    onHoveredChanged: hovered ? window.wantHint(window.appsKey, appsSlot) : window.leaveHint(window.appsKey)
 
     // A grid of app squares reads as "all apps" in any icon theme. Drawn
     // rather than taken from a font, so its edges stay crisp on the
@@ -657,10 +927,12 @@ PanelWindow {
       y: window.topInset + window.iconInset
       width: window.iconSize
       height: window.iconSize
-      scale: appsSlot.hovered ? 1.15 : 1
+      scale: body.scaleAt(0)
       transformOrigin: window.popOrigin
-
-      Behavior on scale { NumberAnimation { duration: DockStyle.duration(120); easing.type: Easing.OutCubic } }
+      transform: Translate {
+        x: (window.vertical ? 0 : appsSlot.displayedShift) + appsSlot.spreadX
+        y: (window.vertical ? appsSlot.displayedShift : 0) + appsSlot.spreadY
+      }
 
       Grid {
         // Snapped to device pixels, so a scaled display can use its half steps.
@@ -693,12 +965,34 @@ PanelWindow {
 
     required property int index
     required property string key
+    slotIndex: index + 1
     readonly property var modelData: window.dock ? window.dock.itemFor(key) : null
     readonly property bool launching: !!window.dock && window.dock.isLaunching(key)
     readonly property bool lifted: window.dragIndex === index
     property point pressPoint
     property bool dragged: false
-    property real pulse: 1
+    // 0 at rest, 1 at the top of a launching app's bounce.
+    property real hop: 0
+    readonly property var windows: modelData ? modelData.windows : []
+    readonly property bool focused: windows.some(function(window) { return window.toplevel && window.toplevel.activated })
+    readonly property bool parked: windows.length > 0 && windows.every(function(window) { return window.minimized })
+    readonly property int unread: window.dock && window.dock.unread[key] ? window.dock.unread[key] : 0
+    // How far the icon stands off the edge: bouncing, or pulled off the dock.
+    readonly property real lift: hop * DockStyle.space(16) + (lifted ? window.dragLift : 0)
+    readonly property real liftX: window.position === "left" ? lift : window.position === "right" ? -lift : 0
+    readonly property real liftY: window.position === "top" ? lift : window.position === "bottom" ? -lift : 0
+
+    onHoveredChanged: hovered ? window.wantHint(key, appSlot) : window.leaveHint(key)
+
+    // A notch of the wheel, or as much on a touchpad, goes to the next window.
+    property real wheelTravel: 0
+    mouse.onWheel: function(event) {
+      wheelTravel += event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+      if (Math.abs(wheelTravel) < 120) return
+      var step = wheelTravel > 0 ? -1 : 1
+      wheelTravel = 0
+      if (window.dock) window.dock.cycle(appSlot.modelData, step)
+    }
 
     // Slots between where the dragged app was and where it would land step
     // aside to make room; the dragged one follows the pointer.
@@ -735,11 +1029,16 @@ PanelWindow {
       if (!(appSlot.mouse.pressedButtons & Qt.LeftButton)) return
       var point = appSlot.bodyPoint(event)
       var delta = window.vertical ? point.y - appSlot.pressPoint.y : point.x - appSlot.pressPoint.x
+      var away = window.position === "left" ? point.x - appSlot.pressPoint.x
+        : window.position === "right" ? appSlot.pressPoint.x - point.x
+        : window.position === "top" ? point.y - appSlot.pressPoint.y
+        : appSlot.pressPoint.y - point.y
       // A press that wanders is a drag in the making, not a click.
       if (Math.hypot(point.x - appSlot.pressPoint.x, point.y - appSlot.pressPoint.y) > DockStyle.space(4)) appSlot.dragged = true
       if (!window.dragging) {
-        if (Math.abs(delta) < DockStyle.space(6)) return
+        if (Math.abs(delta) < DockStyle.space(6) && away < DockStyle.space(12)) return
         window.closeMenu()
+        window.closeHint()
         // The landing slot first: with the dragged slot set and no landing
         // slot yet, every slot before it would count as in between and step
         // aside for a moment.
@@ -748,7 +1047,8 @@ PanelWindow {
       }
       if (!appSlot.lifted) return
       window.dragOffset = delta
-      window.dropIndex = DockModel.dropIndex(appSlot.index, delta, window.slotSize, appRepeater.count)
+      window.dragLift = Math.max(0, away)
+      window.dropIndex = window.unpinning ? appSlot.index : DockModel.dropIndex(appSlot.index, delta, window.slotSize, appRepeater.count)
     }
 
     mouse.onReleased: function(event) {
@@ -756,9 +1056,12 @@ PanelWindow {
       window.dropPoint = appSlot.mapToItem(body, event.x, event.y)
       var from = window.dragIndex
       var to = window.dropIndex
+      var unpin = window.unpinning
+      var key = appSlot.key
       appSlot.dragged = true
       window.endDrag()
-      window.dock.moveItem(from, to)
+      if (unpin) window.dock.setPinned(key, false)
+      else window.dock.moveItem(from, to)
     }
 
     mouse.onCanceled: if (appSlot.lifted) window.endDrag()
@@ -774,37 +1077,233 @@ PanelWindow {
         return
       }
       window.closeMenu()
+      window.closeHint()
       if (event.button === Qt.MiddleButton) window.dock.launch(appSlot.modelData)
       else window.dock.activate(appSlot.modelData)
     }
 
-    // Apps are drawn in full, running or not, and one that is starting pulses.
-    AppIcon {
+    Item {
+      id: iconBox
       x: window.leftInset + window.iconInset
       y: window.topInset + window.iconInset
       width: window.iconSize
       height: window.iconSize
-      source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
-      opacity: appSlot.launching ? appSlot.pulse : 1
+      opacity: appSlot.lifted && window.unpinning ? 0.45 : appSlot.parked ? 0.6 : 1
       transform: Translate {
-        x: window.vertical ? 0 : appSlot.displayedShift
-        y: window.vertical ? appSlot.displayedShift : 0
+        x: (window.vertical ? 0 : appSlot.displayedShift) + appSlot.liftX + appSlot.spreadX
+        y: (window.vertical ? appSlot.displayedShift : 0) + appSlot.liftY + appSlot.spreadY
       }
-      scale: appSlot.lifted || appSlot.hovered ? 1.15 : 1
+      scale: appSlot.lifted ? 1.15 : body.scaleAt(appSlot.slotIndex) * (window.dropKey === appSlot.key ? 1.12 : 1)
       transformOrigin: window.popOrigin
 
-      Behavior on scale { NumberAnimation { duration: DockStyle.duration(120); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: DockStyle.duration(120) } }
+
+      AppIcon {
+        anchors.fill: parent
+        source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
+      }
+
+      // Unread notifications.
+      Rectangle {
+        visible: appSlot.unread > 0
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: -DockStyle.space(4)
+        width: Math.max(height, badge.implicitWidth + DockStyle.space(8))
+        height: DockStyle.space(16)
+        radius: height / 2
+        color: DockColors.urgent
+
+        Text {
+          id: badge
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: appSlot.unread > 99 ? "99+" : appSlot.unread
+          color: DockColors.background
+          font.family: DockStyle.font.family
+          font.pixelSize: DockStyle.font.caption
+          font.bold: true
+        }
+      }
     }
 
-    // With animations off it holds still rather than spinning through
-    // zero-length steps.
+    // A dot for each window, up to three; the first stretches while the app has
+    // the focus. They sit between the icon and the screen edge.
+    Grid {
+      id: marks
+      readonly property int thickness: DockStyle.space(4)
+      readonly property real inset: (window.iconInset - thickness) / 2
+      readonly property bool atStart: window.position === "left" || window.position === "top"
+      readonly property real across: atStart ? inset : window.slotSize - inset - thickness
+
+      visible: appSlot.windows.length > 0 && !appSlot.lifted
+      columns: window.vertical ? 1 : 3
+      spacing: DockStyle.space(3)
+      x: window.vertical ? window.leftInset + across : Math.round((window.slotSize - width) / 2) + appSlot.displayedShift + appSlot.spreadX
+      y: window.vertical ? Math.round((window.slotSize - height) / 2) + appSlot.displayedShift + appSlot.spreadY : window.topInset + across
+
+      Repeater {
+        model: Math.min(3, appSlot.windows.length)
+
+        delegate: Rectangle {
+          required property int index
+          property real length: appSlot.focused && index === 0 ? DockStyle.space(14) : marks.thickness
+
+          width: window.vertical ? marks.thickness : length
+          height: window.vertical ? length : marks.thickness
+          radius: marks.thickness / 2
+          color: appSlot.focused ? DockColors.accent : DockStyle.alpha(DockColors.foreground, appSlot.parked ? 0.35 : 0.7)
+
+          Behavior on length { NumberAnimation { duration: DockStyle.duration(160); easing.type: Easing.OutCubic } }
+          Behavior on color { ColorAnimation { duration: DockStyle.duration(160) } }
+        }
+      }
+    }
+
+    // Files dropped on the app open in it, if it takes any.
+    DropArea {
+      anchors.fill: parent
+      onEntered: function(drag) {
+        if (drag.hasUrls && window.dock.canOpen(appSlot.modelData)) window.dropKey = appSlot.key
+        else drag.accepted = false
+      }
+      onExited: if (window.dropKey === appSlot.key) window.dropKey = ""
+      onDropped: function(drop) {
+        window.dropKey = ""
+        window.dock.openWith(appSlot.modelData, window.dock.filesIn(drop))
+        drop.accept(Qt.CopyAction)
+      }
+    }
+
+    // An app that is starting bounces until its window is there.
     SequentialAnimation {
       running: appSlot.launching && !DockStyle.reduceMotion
       loops: Animation.Infinite
-      onRunningChanged: if (!running) appSlot.pulse = 1
+      onRunningChanged: if (!running) settle.restart()
 
-      NumberAnimation { target: appSlot; property: "pulse"; from: 1; to: window.pulseOpacity; duration: DockStyle.duration(500); easing.type: Easing.InOutSine }
-      NumberAnimation { target: appSlot; property: "pulse"; to: 1; duration: DockStyle.duration(500); easing.type: Easing.InOutSine }
+      NumberAnimation { target: appSlot; property: "hop"; to: 1; duration: 260; easing.type: Easing.OutQuad }
+      NumberAnimation { target: appSlot; property: "hop"; to: 0; duration: 260; easing.type: Easing.InQuad }
+      PauseAnimation { duration: 90 }
+    }
+    NumberAnimation { id: settle; target: appSlot; property: "hop"; to: 0; duration: 140; easing.type: Easing.InQuad }
+  }
+
+  // A window minimized to the dock: a picture of it, with its app's icon in the
+  // corner. A click brings it back.
+  component MinimizedSlot: Slot {
+    id: parkedSlot
+
+    required property var modelData
+    required property int index
+    readonly property var item: window.dock ? window.dock.itemFor(modelData.app) : null
+    slotIndex: 1 + appRepeater.count + index
+
+    onHoveredChanged: hovered ? window.wantHint("\u0000window:" + modelData.address, parkedSlot)
+      : window.leaveHint("\u0000window:" + modelData.address)
+    readonly property string hintText: modelData.toplevel && modelData.toplevel.title ? modelData.toplevel.title : "Minimized window"
+
+    mouse.onClicked: function(event) {
+      window.closeMenu()
+      if (event.button === Qt.RightButton) {
+        window.openMenu(parkedSlot.item, parkedSlot)
+        return
+      }
+      window.closeHint()
+      window.dock.bringForward(modelData)
+    }
+
+    Item {
+      id: frame
+      x: window.leftInset + window.iconInset
+      y: window.topInset + window.iconInset
+      width: window.iconSize
+      height: window.iconSize
+      scale: body.scaleAt(parkedSlot.slotIndex)
+      transformOrigin: window.popOrigin
+      transform: Translate { x: parkedSlot.spreadX; y: parkedSlot.spreadY }
+
+      ScreencopyView {
+        id: shot
+        readonly property real fit: sourceSize.width > 0 && sourceSize.height > 0
+          ? Math.min(parent.width / sourceSize.width, parent.height / sourceSize.height) : 0
+        anchors.centerIn: parent
+        width: Math.round(sourceSize.width * fit)
+        height: Math.round(sourceSize.height * fit)
+        captureSource: parkedSlot.modelData.toplevel
+        live: false
+      }
+
+      Rectangle {
+        visible: shot.hasContent
+        anchors.fill: shot
+        color: "transparent"
+        border.width: 1
+        border.color: DockStyle.alpha(DockColors.foreground, 0.3)
+      }
+
+      Image {
+        readonly property real part: shot.hasContent ? 0.45 : 1
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: Math.round(parent.width * part)
+        height: width
+        sourceSize: Qt.size(96, 96)
+        source: window.dock && parkedSlot.item ? window.dock.iconFor(parkedSlot.item) : ""
+        smooth: true
+        mipmap: true
+      }
+    }
+  }
+
+  // Downloads, which opens as a stack, or the Trash.
+  component PlaceSlot: Slot {
+    id: placeSlot
+
+    property string place: ""
+    readonly property bool isTrash: place === "trash"
+    readonly property string hintText: isTrash ? "Trash" : "Downloads"
+    readonly property string hintKey: "\u0000" + place
+    visible: !!window.dock && window.dock.places
+
+    onHoveredChanged: hovered ? window.wantHint(hintKey, placeSlot) : window.leaveHint(hintKey)
+
+    mouse.onClicked: function(event) {
+      var again = window.stackOpen
+      window.closeMenu()
+      window.closeHint()
+      if (event.button === Qt.RightButton) window.openPlaceMenu(placeSlot.place, placeSlot)
+      else if (placeSlot.isTrash) window.dock.openTrash()
+      else if (!again) window.openStack(placeSlot)
+    }
+
+    Image {
+      x: window.leftInset + window.iconInset
+      y: window.topInset + window.iconInset
+      width: window.iconSize
+      height: window.iconSize
+      sourceSize: Qt.size(160, 160)
+      source: !window.dock || !window.dock.appLibrary ? ""
+        : window.dock.appLibrary.iconSource(!placeSlot.isTrash ? "folder-download" : window.dock.trashCount > 0 ? "user-trash-full" : "user-trash")
+      smooth: true
+      mipmap: true
+      scale: body.scaleAt(placeSlot.slotIndex) * (window.dropKey === placeSlot.place ? 1.12 : 1)
+      transformOrigin: window.popOrigin
+      transform: Translate { x: placeSlot.spreadX; y: placeSlot.spreadY }
+    }
+
+    DropArea {
+      anchors.fill: parent
+      enabled: placeSlot.isTrash
+      onEntered: function(drag) {
+        if (drag.hasUrls) window.dropKey = "trash"
+        else drag.accepted = false
+      }
+      onExited: if (window.dropKey === "trash") window.dropKey = ""
+      onDropped: function(drop) {
+        window.dropKey = ""
+        window.dock.trashFiles(window.dock.filesIn(drop))
+        drop.accept(Qt.CopyAction)
+      }
     }
   }
 
@@ -844,7 +1343,8 @@ PanelWindow {
     Image {
       id: current
       anchors.fill: parent
-      sourceSize: Qt.size(window.iconSize * 2, window.iconSize * 2)
+      // Sharp at its largest too.
+      sourceSize: Qt.size(160, 160)
       fillMode: Image.PreserveAspectFit
       asynchronous: true
       smooth: true
@@ -869,13 +1369,23 @@ PanelWindow {
     readonly property var item: window.menuItem
     readonly property bool hasEntry: !!item && !!window.dock && !!window.dock.entryFor(item)
     readonly property bool running: !!item && item.windows.length > 0
+    readonly property var actions: item && window.dock ? window.dock.actionsFor(item) : []
 
-    visible: window.contentShown && (!!item || window.settingsMenu)
-    width: Math.max(DockStyle.space(140), menuColumn.implicitWidth) + padding * 2
+    function widestRow() {
+      var width = 0
+      for (var i = 0; i < menuColumn.children.length; i++) {
+        var row = menuColumn.children[i]
+        if (row.visible && row.contentWidth > width) width = row.contentWidth
+      }
+      return Math.min(width, DockStyle.space(320))
+    }
+
+    visible: window.contentShown && (!!item || window.settingsMenu || window.placeMenu !== "")
+    width: Math.max(DockStyle.space(140), Math.ceil(widestRow())) + padding * 2
     height: menuColumn.implicitHeight + padding * 2
     x: window.popupX(window.menuSlot, menu)
     y: window.popupY(window.menuSlot, menu)
-    radius: DockStyle.cornerRadius
+    radius: DockStyle.surfaceRadius
     color: DockColors.popups.background
     border.color: DockColors.popups.border
     border.width: DockStyle.normalBorderWidth
@@ -886,6 +1396,85 @@ PanelWindow {
       x: menu.contentLeftInset
       y: menu.contentTopInset
       width: menu.width - menu.contentLeftInset - menu.contentRightInset
+
+      // The app's windows, by name.
+      Repeater {
+        model: menu.item ? menu.item.windows.slice(0, 5) : []
+
+        delegate: DockMenuRow {
+          required property var modelData
+
+          text: modelData.toplevel && modelData.toplevel.title ? modelData.toplevel.title : "Untitled"
+          checked: !!modelData.toplevel && modelData.toplevel.activated
+          onTriggered: {
+            window.dock.bringForward(modelData)
+            window.closeMenu()
+          }
+        }
+      }
+
+      Rectangle {
+        visible: menu.running
+        width: parent.width
+        height: 1
+        color: DockStyle.alpha(DockColors.popups.text, 0.14)
+      }
+
+      DockMenuRow {
+        visible: window.placeMenu !== ""
+        text: "Open"
+        onTriggered: {
+          if (window.placeMenu === "trash") window.dock.openTrash()
+          else window.dock.openPath(window.dock.downloadsPath)
+          window.closeMenu()
+        }
+      }
+
+      DockMenuRow {
+        readonly property int count: window.dock ? window.dock.trashCount : 0
+        visible: window.placeMenu === "trash" && count > 0
+        text: !window.emptyArmed ? "Empty Trash…" : "Delete " + count + (count === 1 ? " item" : " items") + " for good"
+        danger: window.emptyArmed
+        onTriggered: {
+          if (!window.emptyArmed) {
+            window.emptyArmed = true
+            return
+          }
+          window.dock.emptyTrash()
+          window.closeMenu()
+        }
+      }
+
+      DockMenuRow {
+        visible: window.placeMenu !== ""
+        text: "Hide Downloads and Trash"
+        onTriggered: {
+          window.dock.setPlaces(false)
+          window.closeMenu()
+        }
+      }
+
+      DockMenuRow {
+        id: sizeRow
+        visible: window.settingsMenu
+        text: "Size"
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "size"
+        onHoveredChanged: if (hovered) window.openSubmenu = "size"
+        onTriggered: window.openSubmenu = "size"
+      }
+
+      DockMenuRow {
+        id: magnifyRow
+        visible: window.settingsMenu
+        text: "Magnification"
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "magnify"
+        onHoveredChanged: if (hovered) window.openSubmenu = "magnify"
+        onTriggered: window.openSubmenu = "magnify"
+      }
 
       DockMenuRow {
         id: positionRow
@@ -921,11 +1510,36 @@ PanelWindow {
       }
 
       DockMenuRow {
+        visible: window.settingsMenu
+        text: "Downloads and Trash"
+        checked: !!window.dock && window.dock.places
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          window.dock.setPlaces(!window.dock.places)
+          window.closeMenu()
+        }
+      }
+
+      DockMenuRow {
         visible: menu.hasEntry && menu.running
         text: "New Window"
         onTriggered: {
           window.dock.launch(menu.item)
           window.closeMenu()
+        }
+      }
+
+      Repeater {
+        model: menu.actions
+
+        delegate: DockMenuRow {
+          required property var modelData
+
+          text: modelData.name
+          onTriggered: {
+            window.dock.launchAction(menu.item, modelData)
+            window.closeMenu()
+          }
         }
       }
 
@@ -939,11 +1553,367 @@ PanelWindow {
       }
 
       DockMenuRow {
+        visible: menu.running && menu.item.windows.some(function(window) { return !window.minimized })
+        text: "Minimize"
+        onTriggered: {
+          window.dock.minimize(menu.item)
+          window.closeMenu()
+        }
+      }
+
+      DockMenuRow {
         visible: menu.running
-        text: "Quit"
+        text: menu.running && menu.item.windows.length > 1 ? "Quit " + menu.item.windows.length + " Windows" : "Quit"
         onTriggered: {
           window.dock.quit(menu.item)
           window.closeMenu()
+        }
+      }
+    }
+  }
+
+  // The newest downloads, as a stack that opens from the dock.
+  DockSurface {
+    id: stack
+
+    readonly property int columns: 4
+    readonly property int cell: DockStyle.space(92)
+    readonly property int most: columns * (window.vertical ? 4 : 3)
+    readonly property var files: window.dock ? window.dock.newest.slice(0, most) : []
+    readonly property int shown: files.length
+    readonly property int hidden: window.dock ? window.dock.downloadsCount - shown : 0
+
+    visible: window.contentShown && window.stackOpen
+    // Grows out of its icon.
+    property real grown: visible ? 1 : 0
+    Behavior on grown { NumberAnimation { duration: DockStyle.duration(180); easing.type: Easing.OutCubic } }
+    opacity: grown
+    scale: 0.85 + 0.15 * grown
+    transformOrigin: window.popOrigin
+
+    width: columns * cell + padding * 2
+    height: stackColumn.implicitHeight + padding * 2
+    x: window.popupX(window.menuSlot, stack)
+    y: window.popupY(window.menuSlot, stack)
+    radius: DockStyle.surfaceRadius
+    color: DockColors.popups.background
+    border.color: DockColors.popups.border
+    border.width: DockStyle.normalBorderWidth
+    padding: DockStyle.spacing.md
+
+    Column {
+      id: stackColumn
+      x: stack.padding
+      y: stack.padding
+      width: parent.width - stack.padding * 2
+      spacing: DockStyle.spacing.sm
+
+      Text {
+        visible: stack.shown === 0
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        topPadding: DockStyle.spacing.xl
+        bottomPadding: DockStyle.spacing.xl
+        text: "No downloads"
+        color: DockColors.muted
+        font.family: DockStyle.font.family
+        font.pixelSize: DockStyle.font.body
+      }
+
+      Grid {
+        columns: stack.columns
+
+        Repeater {
+          model: stack.visible ? stack.files : []
+
+          delegate: Rectangle {
+            id: file
+            required property var modelData
+            readonly property string name: modelData.name
+            readonly property string path: modelData.path
+            readonly property bool folder: modelData.folder
+            readonly property string kind: DockModel.fileIcon(name, folder)
+
+            width: stack.cell
+            height: stack.cell
+            radius: DockStyle.surfaceRadius - DockStyle.spacing.sm
+            color: fileMouse.containsMouse ? DockStyle.hoverFill : "transparent"
+
+            Image {
+              id: fileImage
+              // A picture shows itself; anything else, or one that will not load,
+              // its kind.
+              property bool plain: file.kind !== "image-x-generic"
+              anchors.horizontalCenter: parent.horizontalCenter
+              y: DockStyle.spacing.sm
+              width: DockStyle.space(48)
+              height: width
+              asynchronous: true
+              fillMode: Image.PreserveAspectFit
+              sourceSize: Qt.size(128, 128)
+              source: plain ? window.dock.appLibrary.iconSource([file.kind, "text-x-generic"]) : window.dock.fileUrl(file.path)
+              onStatusChanged: if (status === Image.Error && !plain) plain = true
+              smooth: true
+              mipmap: true
+            }
+
+            Text {
+              anchors.horizontalCenter: parent.horizontalCenter
+              anchors.top: fileImage.bottom
+              anchors.topMargin: DockStyle.spacing.xs
+              width: parent.width - DockStyle.spacing.sm * 2
+              horizontalAlignment: Text.AlignHCenter
+              textFormat: Text.PlainText
+              text: file.name
+              elide: Text.ElideMiddle
+              color: DockColors.popups.text
+              font.family: DockStyle.font.family
+              font.pixelSize: DockStyle.font.caption
+            }
+
+            MouseArea {
+              id: fileMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: {
+                window.dock.openPath(file.path)
+                window.closeMenu()
+              }
+            }
+          }
+        }
+      }
+
+      DockMenuRow {
+        text: stack.hidden > 0 ? "Open Downloads (" + stack.hidden + " more)" : "Open Downloads"
+        onTriggered: {
+          window.dock.openPath(window.dock.downloadsPath)
+          window.closeMenu()
+        }
+      }
+    }
+  }
+
+  // The preview and the gap around it, so a slow pointer can cross to it.
+  Item {
+    id: hintReach
+    readonly property int margin: window.gap + DockStyle.space(4)
+    x: hint.x - margin
+    y: hint.y - margin
+    width: hint.width + margin * 2
+    height: hint.height + margin * 2
+  }
+
+  // The app's name, over a picture of each of its windows.
+  DockSurface {
+    id: hint
+
+    // What is not an app says itself what it is called.
+    readonly property string label: window.hintKey === window.appsKey ? "All apps"
+      : window.hintSlot && window.hintSlot.hintText !== undefined ? window.hintSlot.hintText : ""
+    readonly property bool isLabel: label !== ""
+    // Clear of an icon at its largest. A bare name rides along with its icon;
+    // previews hold still to be clicked.
+    readonly property real off: Math.max(0, window.magnification - window.iconInset + window.gap)
+    readonly property real ride: window.hintWindows.length === 0 && window.hintSlot ? window.hintSlot.spread : 0
+    readonly property int cardWidth: DockStyle.space(192)
+    readonly property int cardHeight: DockStyle.space(116)
+    // As many as fit along the screen.
+    readonly property int most: Math.max(1, Math.min(window.vertical ? 4 : 5, Math.floor(window.vertical
+      ? (window.height - DockStyle.space(60)) / (cardHeight + DockStyle.space(34))
+      : (window.width - DockStyle.space(40)) / (cardWidth + DockStyle.spacing.md))))
+    readonly property int hidden: Math.max(0, window.hintWindows.length - most)
+
+    visible: window.contentShown && (isLabel || !!window.hintItem) && !window.menuOpen && !window.dragging && !window.movingDock
+    width: hintColumn.implicitWidth + padding * 2
+    height: hintColumn.implicitHeight + padding * 2
+    x: window.popupX(window.hintSlot, hint) + (window.position === "left" ? off : window.position === "right" ? -off : ride)
+    y: window.popupY(window.hintSlot, hint) + (window.position === "top" ? off : window.position === "bottom" ? -off : ride)
+    radius: window.hintWindows.length > 0 ? DockStyle.surfaceRadius : DockStyle.cornerRadius
+    color: DockColors.popups.background
+    border.color: DockColors.popups.border
+    border.width: DockStyle.normalBorderWidth
+    padding: window.hintWindows.length > 0 ? DockStyle.spacing.md : DockStyle.spacing.sm
+
+    // Points at the icon it is about: a tip behind the edge, and a patch over the
+    // stretch of border it comes out of.
+    Rectangle {
+      id: tip
+      readonly property real middle: {
+        if (!window.hintSlot || !hint.visible) return 0
+        var at = window.hintSlot.mapToItem(window.contentItem, window.hintSlot.width / 2, window.hintSlot.height / 2)
+        return (window.vertical ? at.y - hint.y : at.x - hint.x) + (window.hintSlot ? window.hintSlot.spread : 0)
+      }
+      z: -1
+      width: DockStyle.space(11)
+      height: width
+      rotation: 45
+      color: hint.color
+      border.width: hint.border.width
+      border.color: hint.border.color
+      x: window.position === "left" ? -width / 2 : window.position === "right" ? hint.width - width / 2 : middle - width / 2
+      y: window.position === "top" ? -height / 2 : window.position === "bottom" ? hint.height - height / 2 : middle - height / 2
+    }
+
+    Rectangle {
+      readonly property real length: tip.width * 1.41 - 2
+      color: hint.color
+      width: window.vertical ? 2 : length
+      height: window.vertical ? length : 2
+      x: window.position === "left" ? 0 : window.position === "right" ? hint.width - 2 : tip.middle - length / 2
+      y: window.position === "top" ? 0 : window.position === "bottom" ? hint.height - 2 : tip.middle - length / 2
+    }
+
+    HoverHandler {
+      id: hintHover
+      margin: hintReach.margin
+      onHoveredChanged: hovered ? hintLeave.stop() : hintLeave.restart()
+    }
+
+    Column {
+      id: hintColumn
+      x: hint.padding
+      y: hint.padding
+      spacing: DockStyle.spacing.sm
+
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(implicitWidth, DockStyle.space(260))
+        elide: Text.ElideRight
+        leftPadding: DockStyle.spacing.xs
+        rightPadding: DockStyle.spacing.xs
+        textFormat: Text.PlainText
+        text: hint.isLabel ? hint.label
+          : (window.dock ? window.dock.nameFor(window.hintItem) : "") + (hint.hidden > 0 ? "  +" + hint.hidden + " more" : "")
+        color: DockColors.popups.text
+        font.family: DockStyle.font.family
+        font.pixelSize: DockStyle.font.body
+        font.bold: window.hintWindows.length > 0
+      }
+
+      Grid {
+        visible: window.hintWindows.length > 0
+        columns: window.vertical ? 1 : Math.max(1, Math.min(hint.most, window.hintWindows.length))
+        spacing: DockStyle.spacing.md
+
+        Repeater {
+          model: hint.visible ? window.hintWindows.slice(0, hint.most) : []
+
+          delegate: Column {
+            id: card
+
+            required property var modelData
+            readonly property var toplevel: modelData.toplevel
+            readonly property bool active: !!toplevel && toplevel.activated
+
+            spacing: DockStyle.spacing.xs
+
+            Rectangle {
+              width: hint.cardWidth
+              height: hint.cardHeight
+              radius: DockStyle.surfaceRadius - DockStyle.spacing.sm
+              color: cardMouse.containsMouse || closeMouse.containsMouse ? DockStyle.selectedFill : DockStyle.hoverFill
+              border.width: DockStyle.normalBorderWidth
+              border.color: card.active ? DockColors.accent : DockStyle.alpha(DockColors.foreground, 0.12)
+
+              // Stands in until the picture is there.
+              Image {
+                visible: !picture.hasContent
+                anchors.centerIn: parent
+                width: DockStyle.space(40)
+                height: width
+                sourceSize: Qt.size(80, 80)
+                source: window.dock && window.hintItem ? window.dock.iconFor(window.hintItem) : ""
+                opacity: 0.5
+              }
+
+              ScreencopyView {
+                id: picture
+                readonly property real room: DockStyle.spacing.xs
+                readonly property real fit: sourceSize.width > 0 && sourceSize.height > 0
+                  ? Math.min((parent.width - room * 2) / sourceSize.width, (parent.height - room * 2) / sourceSize.height) : 0
+                anchors.centerIn: parent
+                width: Math.round(sourceSize.width * fit)
+                height: Math.round(sourceSize.height * fit)
+                captureSource: card.toplevel
+                // One picture as the preview opens, not a live one: Hyprland 0.57
+                // crashes on logout while a window is still being captured.
+                live: false
+              }
+
+              MouseArea {
+                id: cardMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                onClicked: function(event) {
+                  if (event.button === Qt.MiddleButton) {
+                    card.toplevel.close()
+                    return
+                  }
+                  window.dock.bringForward(card.modelData)
+                  window.closeHint()
+                }
+              }
+
+              Rectangle {
+                visible: cardMouse.containsMouse || closeMouse.containsMouse
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: DockStyle.spacing.sm
+                width: DockStyle.space(20)
+                height: width
+                radius: width / 2
+                color: closeMouse.containsMouse ? DockColors.urgent : DockColors.background
+
+                Text {
+                  anchors.centerIn: parent
+                  text: "×"
+                  color: closeMouse.containsMouse ? DockColors.background : DockColors.foreground
+                  font.family: DockStyle.font.family
+                  font.pixelSize: DockStyle.font.heading
+                }
+
+                MouseArea {
+                  id: closeMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: card.toplevel.close()
+                }
+              }
+            }
+
+            Item {
+              width: hint.cardWidth
+              height: title.implicitHeight
+
+              Text {
+                id: title
+                anchors.left: parent.left
+                anchors.right: place.left
+                anchors.rightMargin: DockStyle.spacing.sm
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                text: card.toplevel && card.toplevel.title ? card.toplevel.title : "Untitled"
+                color: card.active ? DockColors.accent : DockColors.popups.text
+                font.family: DockStyle.font.family
+                font.pixelSize: DockStyle.font.caption
+              }
+
+              Text {
+                id: place
+                anchors.right: parent.right
+                textFormat: Text.PlainText
+                text: card.modelData.minimized ? "minimized" : "workspace " + card.modelData.workspaceId
+                color: DockColors.muted
+                font.family: DockStyle.font.family
+                font.pixelSize: DockStyle.font.caption
+              }
+            }
+          }
         }
       }
     }
@@ -966,6 +1936,8 @@ PanelWindow {
     readonly property Item row: window.openSubmenu === "position" ? positionRow
       : window.openSubmenu === "visibility" ? visibilityRow
       : window.openSubmenu === "background" ? backgroundRow
+      : window.openSubmenu === "size" ? sizeRow
+      : window.openSubmenu === "magnify" ? magnifyRow
       : null
 
     visible: menu.visible && window.settingsMenu && !!row
@@ -973,7 +1945,7 @@ PanelWindow {
     height: submenuColumn.implicitHeight + padding * 2
     x: window.submenuX(submenu)
     y: window.submenuY(row, submenu)
-    radius: DockStyle.cornerRadius
+    radius: DockStyle.surfaceRadius
     color: DockColors.popups.background
     border.color: DockColors.popups.border
     border.width: DockStyle.normalBorderWidth
@@ -1014,6 +1986,38 @@ PanelWindow {
           checked: !!window.dock && window.dock.visibility === modelData[0]
           onTriggered: {
             if (window.dock) window.dock.setDockVisibility(modelData[0])
+            window.closeMenu()
+          }
+        }
+      }
+
+      Repeater {
+        model: [[32, "Small"], [44, "Medium"], [56, "Large"], [72, "Extra large"]]
+
+        delegate: DockMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "size"
+          text: modelData[1]
+          checked: !!window.dock && window.dock.iconSize === modelData[0]
+          onTriggered: {
+            if (window.dock) window.dock.setIconSize(modelData[0])
+            window.closeMenu()
+          }
+        }
+      }
+
+      Repeater {
+        model: [["off", "Off"], ["normal", "Normal"], ["large", "Large"]]
+
+        delegate: DockMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "magnify"
+          text: modelData[1]
+          checked: !!window.dock && window.dock.magnification === modelData[0]
+          onTriggered: {
+            if (window.dock) window.dock.setMagnification(modelData[0])
             window.closeMenu()
           }
         }

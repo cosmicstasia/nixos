@@ -8,6 +8,8 @@ QtObject {
 
     readonly property real fontScale: 1.0
     readonly property int cornerRadius: 10
+    // The shelf, menus and previews, as round as the bar's popups.
+    readonly property int surfaceRadius: 14
     readonly property int gapsOut: 10
     readonly property int normalBorderWidth: 1
     readonly property bool reduceMotion: false
