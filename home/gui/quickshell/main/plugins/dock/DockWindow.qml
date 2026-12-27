@@ -73,7 +73,7 @@ PanelWindow {
   property bool emptyArmed: false
   // What is being held over: an app's key, "trash", or nothing.
   property string dropKey: ""
-  readonly property bool tucked: autohide && !(revealed || menuOpen || hintKey !== "" || dragging || movingDock || holdOpen || insertIndex >= 0)
+  readonly property bool tucked: autohide && !(revealed || menuOpen || hintKey !== "" || dragging || resizing || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
   // Reserve the dock's strip on its edge while it is meant to be out, so tiled
   // windows sit above it instead of underneath. Auto-hidden docks reserve
@@ -335,10 +335,13 @@ PanelWindow {
   property Item wantedSlot: null
   readonly property string appsKey: "\u0000apps"
   readonly property var hintItem: hintKey && dock ? dock.itemFor(hintKey) : null
-  readonly property var hintWindows: hintItem ? hintItem.windows : []
+  // The name comes at once, the pictures once the pointer has settled on the
+  // app; from then on they follow it.
+  property bool picturesDue: false
+  readonly property var hintWindows: hintItem && picturesDue ? hintItem.windows : []
 
   function wantHint(key, slot) {
-    if (window.menuOpen || window.dragging || window.movingDock) return
+    if (window.menuOpen || window.dragging || window.movingDock || window.resizing) return
     window.wantedKey = key
     window.wantedSlot = slot
     hintLeave.stop()
@@ -349,6 +352,7 @@ PanelWindow {
   function showHint() {
     window.hintSlot = window.wantedSlot
     window.hintKey = window.wantedSlot ? window.wantedKey : ""
+    if (!window.picturesDue) pictureDelay.restart()
   }
 
   // Entering one icon can be reported before leaving the last.
@@ -361,6 +365,8 @@ PanelWindow {
   function closeHint() {
     hintDelay.stop()
     hintLeave.stop()
+    pictureDelay.stop()
+    window.picturesDue = false
     window.hintKey = ""
     window.hintSlot = null
     if (window.autohide) hideTimer.restart()
@@ -370,8 +376,14 @@ PanelWindow {
   onMenuOpenChanged: if (window.menuOpen) window.closeHint()
 
   Timer {
+    id: pictureDelay
+    interval: 450
+    onTriggered: window.picturesDue = true
+  }
+
+  Timer {
     id: hintDelay
-    interval: 280
+    interval: 120
     onTriggered: window.showHint()
   }
 
@@ -440,7 +452,8 @@ PanelWindow {
   color: "transparent"
   WlrLayershell.namespace: "dotfiles-dock"
   WlrLayershell.layer: WlrLayer.Top
-  WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+  // Only while a menu or the stack is open, for Escape.
+  WlrLayershell.keyboardFocus: menuOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
   // The dock surface reaches inward for its menus, so only the shelf strip is
   // reserved. Tiled windows then stay above the dock, clear of the top bar.
   exclusionMode: ExclusionMode.Normal
@@ -473,7 +486,7 @@ PanelWindow {
     // Long enough to cross a gap between the edge and the icons, no longer.
     interval: 150
     onTriggered: {
-      if (!bodyHover.hovered && !edgeHover.hovered && window.dropKey === "" && !window.menuOpen && window.hintKey === "" && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
+      if (!bodyHover.hovered && !edgeHover.hovered && window.dropKey === "" && !window.menuOpen && window.hintKey === "" && !window.dragging && !window.movingDock && !window.resizing && !window.holdOpen) window.revealed = false
     }
   }
 
@@ -486,7 +499,7 @@ PanelWindow {
     id: edgeTrigger
 
     readonly property int margin: Math.round((window.slotSize + window.gap) / 2)
-    readonly property int depth: window.tucked ? (window.gap + DockStyle.spacing.xxs) * 2 : window.gap + window.slotSize + margin
+    readonly property int depth: window.tucked ? DockStyle.space(2) : window.gap + window.slotSize + margin
     readonly property int length: (window.vertical ? body.height : body.width) + margin * 2
 
     x: window.position === "left" ? 0 : window.position === "right" ? window.width - depth : body.x - margin
@@ -508,6 +521,11 @@ PanelWindow {
         else hideTimer.restart()
       }
     }
+  }
+
+  Item {
+    focus: true
+    Keys.onEscapePressed: window.closeMenu()
   }
 
   HyprlandFocusGrab {
@@ -564,10 +582,10 @@ PanelWindow {
     border.width: DockStyle.normalBorderWidth
     border.color: DockStyle.alpha(DockColors.foreground, 0.2)
     radius: Math.round(window.slotSize * 0.3)
-    x: window.vertical ? body.x + window.leftInset : body.x - before
-    y: window.vertical ? body.y - before : body.y + window.topInset
-    width: window.vertical ? window.slotSize : body.width + before + after
-    height: window.vertical ? body.height + before + after : window.slotSize
+    x: window.vertical ? body.x + window.leftInset : body.x + body.nudge - before
+    y: window.vertical ? body.y + body.nudge - before : body.y + window.topInset
+    width: window.vertical ? window.slotSize : body.width - body.nudge * 2 + before + after
+    height: window.vertical ? body.height - body.nudge * 2 + before + after : window.slotSize
   }
 
   // Where the dock takes the pointer: the strip, and as far inward as an icon
@@ -687,7 +705,9 @@ PanelWindow {
     property real swell: bodyHover.hovered && !window.dragging && !window.movingDock && !window.hoverStale && !window.menuOpen && !window.resizing ? 1 : 0
     Behavior on swell { NumberAnimation { duration: DockStyle.duration(140); easing.type: Easing.OutCubic } }
 
+    // Not while the dock itself moves under a pointer that has not.
     function follow(at) {
+      if (nudgeMotion.running) return
       pointerAlong = window.vertical ? at.y : at.x
     }
 
@@ -696,6 +716,7 @@ PanelWindow {
 
     // Of the icon in a slot, counting the apps button as the first.
     function scaleAt(slot) {
+      if (window.magnification === 0) return pointed === slot && swell > 0 ? 1 + 0.12 * swell : 1
       return wave && slot < wave.scale.length ? wave.scale[slot] : 1
     }
 
@@ -745,15 +766,22 @@ PanelWindow {
           window.closeHint()
           from = inward(event)
           sizeFrom = window.iconSize
-          window.resizing = true
         }
         onPositionChanged: function(event) {
-          if (window.resizing) window.dock.iconSize = Math.max(24, Math.min(80, Math.round(sizeFrom + inward(event) - from)))
+          if (!(pressedButtons & Qt.LeftButton)) return
+          // A click that slips is no wish for another size.
+          if (!window.resizing) {
+            if (Math.abs(inward(event) - from) < DockStyle.space(6)) return
+            from = inward(event)
+            window.resizing = true
+          }
+          window.dock.iconSize = Math.max(24, Math.min(80, Math.round(sizeFrom + inward(event) - from)))
         }
         onReleased: {
           if (!window.resizing) return
           window.resizing = false
           window.dock.saveState()
+          if (window.autohide) hideTimer.restart()
         }
         onCanceled: window.resizing = false
         onClicked: function(event) {
@@ -772,10 +800,38 @@ PanelWindow {
       wanted: window.slotCount > slot
     }
 
+    // An app that joins or leaves moves the rest along instead of making them
+    // jump: the dock starts from where it was and closes up.
+    property real nudge: 0
+    property int slotsBefore: -1
+    readonly property int slotsNow: window.slotCount
+    onSlotsNowChanged: {
+      if (slotsBefore >= 0 && window.contentShown && !window.dragging && window.insertIndex < 0) {
+        nudgeMotion.stop()
+        nudge += (slotsNow - slotsBefore) * window.slotSize / 2
+        nudgeMotion.start()
+      }
+      slotsBefore = slotsNow
+    }
+    NumberAnimation { id: nudgeMotion; target: body; property: "nudge"; to: 0; duration: DockStyle.duration(200); easing.type: Easing.OutCubic
+      onFinished: if (bodyHover.hovered) body.follow(bodyHover.point.position) }
+    transform: Translate { x: window.vertical ? 0 : body.nudge; y: window.vertical ? body.nudge : 0 }
+
     Grid {
       id: slots
+      // Not after a drag, whose icons are already where they belong.
+      move: Transition {
+        enabled: window.animateShifts && !window.dragging && nudgeMotion.running
+        NumberAnimation { properties: "x,y"; duration: DockStyle.duration(200); easing.type: Easing.OutCubic }
+      }
+      add: Transition {
+        enabled: nudgeMotion.running
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: DockStyle.duration(200) }
+      }
       anchors.centerIn: parent
-      columns: window.vertical ? 1 : window.slotCount
+      // Always one row. Following the count would wrap the last icon onto a
+      // second one for as long as the count is ahead of the icons.
+      columns: window.vertical ? 1 : 200
 
       AppsSlot { id: appsButton }
 
@@ -841,7 +897,7 @@ PanelWindow {
     readonly property real spreadY: window.vertical ? spread : 0
     // Told from where the pointer is along the dock: Qt drops an item's hover
     // partway up a grown icon, which is outside the slot's own bounds.
-    readonly property bool hovered: visible && body.pointed === slotIndex && !window.hoverStale && !window.dragging
+    readonly property bool hovered: visible && body.pointed === slotIndex && !window.hoverStale && !window.dragging && !window.resizing
     property bool pressed: mouse.pressed
     property alias mouse: mouse
 
