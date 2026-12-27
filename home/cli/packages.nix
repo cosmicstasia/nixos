@@ -78,6 +78,7 @@ in
           fastfetch
           # Git and code review (gh, lazygit, delta via programs.*)
           glab
+          forgejo-cli # fj
           gitleaks
           worktrunk
           git-filter-repo
