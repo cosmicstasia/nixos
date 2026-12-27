@@ -23,6 +23,9 @@ import Quickshell
 import QtQuick
 import Quickshell.Io
 import "services"
+// Only plugins use these, and they load by address: Quickshell needs to see the
+// folder imported once to serve it to them.
+import "Ui" as PluginParts
 
 ShellRoot {
     id: shellRoot

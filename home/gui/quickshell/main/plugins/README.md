@@ -92,6 +92,11 @@ Plugin files get the shell-root singletons (`Theme`, `Ui`, `NotifState`, ...) vi
 `import "../.."`; root QML files are declared in `home/gui/quickshell/main/qmldir`,
 so list any new root singleton/component there.
 
+A plugin with more than one QML file needs its own `qmldir` listing them, like
+`dock` and `world-clock`. Plugins load under Quickshell's own address
+(`qs:@/qs/...`) so that they share the shell's singletons instead of getting
+copies, and a folder's other files are not found there without one.
+
 ## IPC
 
 The shared target is `plugins`:

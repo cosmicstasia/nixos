@@ -398,7 +398,13 @@ Singleton {
         var resolved = base.replace(/\/+$/, "") + "/" + entry;
         if (resolved.indexOf("..") !== -1)
             return "";
-        return "file://" + resolved.split("/").map(encodeURIComponent).join("/");
+        // The shell's own files go by Quickshell's address for them. Under
+        // file:// a plugin would get its own copies of Ui, NotifState and the
+        // other singletons, and nothing it set there would reach the shell.
+        const own = root.shellDir.replace(/\/+$/, "") + "/";
+        const inside = resolved.indexOf(own) === 0;
+        return (inside ? "qs:@/qs/" : "file:///")
+            + resolved.slice(inside ? own.length : 1).split("/").map(encodeURIComponent).join("/");
     }
 
     function primaryLoaderKind(manifest) {
