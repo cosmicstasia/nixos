@@ -258,7 +258,7 @@ in
         ignore_alpha = 0.3,
       })
       hl.layer_rule({
-        match = { namespace = "^(dotfiles-dock|dotfiles-dock-preview|dotfiles-dock-apps)$" },
+        match = { namespace = "^(dotfiles-dock|dotfiles-dock-preview|dotfiles-dock-apps|dotfiles-dock-genie)$" },
         no_anim = true,
         animation = "none",
       })
@@ -429,11 +429,14 @@ in
       -- Windows and session
       hl.bind(mod .. " + W", hl.dsp.window.close())
       hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
-      hl.bind(mod .. " + M", hl.dsp.exec_cmd("${windowMinimize}"))
+      hl.bind(mod .. " + M", hl.dsp.exec_cmd([[[ "$(${qs} -c main ipc call plugins call dock minimizeActive)" = ok ] || ${windowMinimize}]]))
       hl.bind(mod .. " + T", hl.dsp.window.float({ action = "toggle" }))
       hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("${lockScreen}"))
       hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("${qs} -c main ipc call power toggle"))
-      hl.bind(mod .. " + SHIFT + Q", hl.dsp.exit())
+      -- Hyprland 0.57 crashes on exit while a window is being captured, as the
+      -- dock does for its previews, and the watchdog then starts it again. A
+      -- capture is over within a second. The shell's Log Out waits likewise.
+      hl.bind(mod .. " + SHIFT + Q", hl.dsp.exec_cmd([[sleep 1.2; hyprctl dispatch 'hl.dsp.exit()']]))
       hl.bind("PRINT", hl.dsp.exec_cmd("${screenshot}"))
       hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("${screenshot}"))
       hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("${screenshot} region"))

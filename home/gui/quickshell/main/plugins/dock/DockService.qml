@@ -124,11 +124,14 @@ Item {
         root.iconSize = Math.max(24, Math.min(80, Math.round(Number(data.iconSize) || 44)))
         root.magnification = ["off", "normal", "large"].indexOf(data.magnification) >= 0 ? data.magnification : "normal"
         root.places = data.places !== false
+        root.minimizeEffect = ["genie", "scale", "off"].indexOf(data.minimizeEffect) >= 0 ? data.minimizeEffect : "genie"
+        root.loginApps = root.normalizePinnedList(data.openAtLogin)
         if (Array.isArray(data.pinned)) pins = root.normalizePinnedList(data.pinned)
       }
     } catch (e) {
       // Keep defaults on malformed or missing state.
     }
+    if (!root.stateLoaded) loginJob.running = true
     root.stateLoaded = true
     root.configuredPosition = position
     root.configuredVisibility = visibility
@@ -149,6 +152,8 @@ Item {
       iconSize: root.iconSize,
       magnification: root.magnification,
       places: root.places,
+      minimizeEffect: root.minimizeEffect,
+      openAtLogin: root.loginApps,
       pinned: root.pinned
     }, null, 2) + "\n")
   }
@@ -196,6 +201,39 @@ Item {
     return value
   }
 
+  // Apps that open with the session.
+  property var loginApps: []
+
+  function opensAtLogin(key) {
+    return root.loginApps.indexOf(DockModel.normalizeId(key)) >= 0
+  }
+
+  function toggleLogin(key) {
+    var id = DockModel.normalizeId(key)
+    if (!id) return "unknown"
+    var on = !root.opensAtLogin(id)
+    root.loginApps = on ? root.loginApps.concat([id]) : root.loginApps.filter(function(other) { return other !== id })
+    root.saveState()
+    return on ? "opens at login" : "does not open at login"
+  }
+
+  // Once for each Hyprland session: the shell itself restarts during one, and
+  // must not open everything again.
+  Process {
+    id: loginJob
+    command: ["sh", "-c", "f=\"$XDG_RUNTIME_DIR/dotfiles-dock-login-$HYPRLAND_INSTANCE_SIGNATURE\"; [ ! -e \"$f\" ] && touch \"$f\""]
+    onExited: function(code) { if (code === 0) loginTimer.start() }
+  }
+
+  Timer {
+    id: loginTimer
+    // The apps are known and the bar's tray is up by then.
+    interval: 1500
+    onTriggered: root.loginApps.forEach(function(id) {
+      if (!root.isRunning(id)) root.launchEntry(root.desktopEntryForId(id))
+    })
+  }
+
   function setPlaces(value) {
     root.places = value === true || value === "true"
     root.saveState()
@@ -212,11 +250,129 @@ Item {
     return out
   }
 
+  function fullAddress(window) {
+    var address = String(window && window.address || "")
+    return address.indexOf("0x") === 0 ? address : "0x" + address
+  }
+
   function minimize(item) {
-    var addresses = (item ? item.windows : []).filter(function(window) { return !window.minimized })
-      .map(function(window) { return String(window.address).indexOf("0x") === 0 ? window.address : "0x" + window.address })
+    root.minimizeWindows((item ? item.windows : []).filter(function(window) { return !window.minimized }).map(root.fullAddress))
+  }
+
+  // For the shortcut. Anything but "ok" leaves the window to the helper.
+  function minimizeActive() {
+    var active = Hyprland.activeToplevel
+    if (!root.dockEnabled || root.minimizeEffect === "off" || !active) return "off"
+    var workspace = active.workspace
+    if (!workspace || workspace.id < 1) return "off"
+    root.minimizeWindows([root.fullAddress(active)])
+    return "ok"
+  }
+
+  // "genie", "scale" or "off".
+  property string minimizeEffect: "genie"
+  // Windows on their way, by address, and where each was before it went.
+  property var flights: ({})
+  property var homes: ({})
+
+  function setMinimizeEffect(value) {
+    if (["genie", "scale", "off"].indexOf(value) < 0) return "invalid"
+    root.minimizeEffect = value
+    root.saveState()
+    return value
+  }
+
+  function isFlying(window) {
+    return root.flights[root.fullAddress(window)] === true
+  }
+
+  function setFlying(address, on) {
+    var next = Object.assign({}, root.flights)
+    if (on) next[address] = true
+    else delete next[address]
+    root.flights = next
+  }
+
+  function landed(address) {
+    root.setFlying(address, false)
+  }
+
+  function parkNow(addresses) {
     if (addresses.length > 0)
       Quickshell.execDetached(["sh", "-c", "for a; do dotfiles-window-minimize \"$a\"; done", "sh"].concat(addresses))
+  }
+
+  function minimizeWindows(addresses) {
+    addresses = addresses.filter(function(address) { return root.flights[address] !== true })
+    if (addresses.length === 0) return
+    if (root.minimizeEffect === "off" || placesJob.running) {
+      root.parkNow(addresses)
+      return
+    }
+    placesJob.addresses = addresses
+    placesJob.running = true
+  }
+
+  // Where the windows are right now, which Quickshell only knows as of its last
+  // refresh.
+  Process {
+    id: placesJob
+    property var addresses: []
+    command: ["hyprctl", "-j", "clients"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var clients = []
+        try { clients = JSON.parse(text) } catch (e) {}
+        placesJob.addresses.forEach(function(address) {
+          if (!root.sendOff(address, clients.filter(function(client) { return client.address === address })[0]))
+            root.parkNow([address])
+        })
+      }
+    }
+  }
+
+  function genieOn(monitorId) {
+    for (var i = 0; i < genies.instances.length; i++) {
+      var monitor = Hyprland.monitorFor(genies.instances[i].screen)
+      if (monitor && monitor.id === monitorId) return { overlay: genies.instances[i], monitor: monitor }
+    }
+    return null
+  }
+
+  function toplevelAt(address) {
+    var list = Hyprland.toplevels.values
+    for (var i = 0; i < list.length; i++) if (root.fullAddress(list[i]) === address) return list[i].wayland
+    return null
+  }
+
+  function sendOff(address, client) {
+    var toplevel = root.toplevelAt(address)
+    var place = client ? root.genieOn(client.monitor) : null
+    // One that is not in view, or covers the dock, just goes.
+    if (!toplevel || !place || client.fullscreen >= 2 || !place.monitor.activeWorkspace
+        || place.monitor.activeWorkspace.id !== client.workspace.id) return false
+    var from = Qt.rect(client.at[0] - place.monitor.x, client.at[1] - place.monitor.y, client.size[0], client.size[1])
+    var homes = Object.assign({}, root.homes)
+    homes[address] = from
+    root.homes = homes
+    root.setFlying(address, true)
+    Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", window = \"address:" + address + "\" })")
+    place.overlay.fly(address, toplevel, from, false, function() {
+      root.parkNow([address])
+      root.scheduleNoAnimUnset(address)
+    })
+    return true
+  }
+
+  // The window's place in the dock on a screen, or the middle of the dock's
+  // edge when the dock is out of sight there.
+  function slotRect(screen, address) {
+    var target = root.dockOn(screen)
+    var rect = target ? target.parkedRect(address) : null
+    if (rect) return rect
+    var size = 24
+    return Qt.rect(root.position === "left" ? 0 : root.position === "right" ? screen.width - size : (screen.width - size) / 2,
+      root.vertical ? (screen.height - size) / 2 : root.position === "top" ? 0 : screen.height - size, size, size)
   }
 
   readonly property string downloadsPath: Quickshell.env("XDG_DOWNLOAD_DIR") || Quickshell.env("HOME") + "/Downloads"
@@ -670,6 +826,22 @@ Item {
 
   // A minimized window first comes back to the workspace in front of the user.
   function bringForward(window) {
+    if (window.minimized && Hyprland.usingLua && root.minimizeEffect !== "off") {
+      var home = root.fullAddress(window)
+      if (root.flights[home]) return
+      var place = Hyprland.focusedMonitor ? root.genieOn(Hyprland.focusedMonitor.id) : null
+      if (place && window.toplevel) {
+        var screen = place.overlay.screen
+        var from = root.homes[home] || Qt.rect(screen.width * 0.15, screen.height * 0.15, screen.width * 0.7, screen.height * 0.7)
+        root.setFlying(home, true)
+        place.overlay.fly(home, window.toplevel, from, true, function() { root.focusWindow(window) })
+        return
+      }
+    }
+    root.focusWindow(window)
+  }
+
+  function focusWindow(window) {
     var address = String(window.address || "").trim()
     if (address && address.indexOf("0x") !== 0) address = "0x" + address
     if (!/^0x[0-9a-f]+$/i.test(address)) {
@@ -903,6 +1075,20 @@ Item {
 
     delegate: Component {
       DockWindow {
+        required property var modelData
+
+        screen: modelData
+        dock: root
+      }
+    }
+  }
+
+  Variants {
+    id: genies
+    model: Quickshell.screens
+
+    delegate: Component {
+      DockGenie {
         required property var modelData
 
         screen: modelData

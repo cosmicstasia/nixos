@@ -86,7 +86,7 @@ PanelWindow {
   readonly property int iconSize: DockModel.fitIcon(dock ? dock.iconSize : 44,
     (vertical ? (screen ? screen.height : 1080) - DockStyle.space(80) : (screen ? screen.width : 1920)) - DockStyle.space(60), slotCount, iconInset)
   // The apps button, the apps, the minimized windows, Downloads and the Trash.
-  readonly property int slotCount: 1 + (dock ? dock.itemModel.count + dock.minimizedWindows.length + (dock.places ? 2 : 0) : 0)
+  readonly property int slotCount: 1 + (dock ? dock.items.length + dock.minimizedWindows.length + (dock.places ? 2 : 0) : 0)
   // Each slot includes the gap at the screen edge. These offsets keep the
   // icons and shelf inset when the extra space comes before them.
   readonly property int iconInset: DockStyle.space(8)
@@ -101,7 +101,7 @@ PanelWindow {
   readonly property int largestSlot: DockStyle.space(80) + iconInset * 2
   // Room inward of the dock for its menus and previews. The tallest menu is
   // that of an app with several windows and actions of its own.
-  readonly property int popupRoom: DockStyle.space(80) + DockStyle.spacing.popupRowHeight * 13 + DockStyle.spacing.sm * 2 + DockStyle.normalBorderWidth * 2 + gap * 2
+  readonly property int popupRoom: DockStyle.space(80) + DockStyle.spacing.popupRowHeight * 15 + DockStyle.spacing.sm * 2 + DockStyle.normalBorderWidth * 2 + gap * 2
   // A submenu opens beside the menu, which a vertical dock needs the width for.
   // It is as wide as the widest choice any of the submenus holds, so none is
   // clipped by the window, and the window does not resize as one opens.
@@ -128,6 +128,20 @@ PanelWindow {
   property point dropPoint
   // Where an app dragged in from the app grid would land, or -1.
   property int insertIndex: -1
+  // Where a minimized window is shown, on the screen, or null when the dock is
+  // out of sight.
+  function parkedRect(address) {
+    if (!window.contentShown) return null
+    for (var i = 0; i < minimizedRepeater.count; i++) {
+      var slot = minimizedRepeater.itemAt(i)
+      if (!slot || window.dock.fullAddress(slot.modelData) !== address) continue
+      var at = window.origin()
+      var point = slot.mapToItem(window.contentItem, window.leftInset + window.iconInset + slot.spreadX, window.topInset + window.iconInset + slot.spreadY)
+      return Qt.rect(at.x + point.x, at.y + point.y, window.iconSize, window.iconSize)
+    }
+    return null
+  }
+
   // How far the dragged app has been pulled away from the edge, and whether
   // letting go there takes it out of the dock.
   property real dragLift: 0
@@ -1221,6 +1235,9 @@ PanelWindow {
       scale: body.scaleAt(parkedSlot.slotIndex)
       transformOrigin: window.popOrigin
       transform: Translate { x: parkedSlot.spreadX; y: parkedSlot.spreadY }
+      // Its place is empty until it gets there, and as soon as it leaves.
+      opacity: window.dock && window.dock.isFlying(parkedSlot.modelData) ? 0 : 1
+      Behavior on opacity { NumberAnimation { duration: DockStyle.duration(100) } }
 
       ScreencopyView {
         id: shot
@@ -1477,6 +1494,17 @@ PanelWindow {
       }
 
       DockMenuRow {
+        id: effectRow
+        visible: window.settingsMenu
+        text: "Minimize effect"
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "effect"
+        onHoveredChanged: if (hovered) window.openSubmenu = "effect"
+        onTriggered: window.openSubmenu = "effect"
+      }
+
+      DockMenuRow {
         id: positionRow
         visible: window.settingsMenu
         text: "Position"
@@ -1548,6 +1576,16 @@ PanelWindow {
         text: menu.item && menu.item.pinned ? "Unpin from Dock" : "Pin to Dock"
         onTriggered: {
           window.dock.setPinned(menu.item.key, !menu.item.pinned)
+          window.closeMenu()
+        }
+      }
+
+      DockMenuRow {
+        visible: menu.hasEntry
+        text: "Open at Login"
+        checked: !!menu.item && !!window.dock && window.dock.opensAtLogin(menu.item.key)
+        onTriggered: {
+          window.dock.toggleLogin(menu.item.key)
           window.closeMenu()
         }
       }
@@ -1759,10 +1797,10 @@ PanelWindow {
     Rectangle {
       readonly property real length: tip.width * 1.41 - 2
       color: hint.color
-      width: window.vertical ? 2 : length
-      height: window.vertical ? length : 2
-      x: window.position === "left" ? 0 : window.position === "right" ? hint.width - 2 : tip.middle - length / 2
-      y: window.position === "top" ? 0 : window.position === "bottom" ? hint.height - 2 : tip.middle - length / 2
+      width: window.vertical ? 3 : length
+      height: window.vertical ? length : 3
+      x: window.position === "left" ? -1 : window.position === "right" ? hint.width - 2 : tip.middle - length / 2
+      y: window.position === "top" ? -1 : window.position === "bottom" ? hint.height - 2 : tip.middle - length / 2
     }
 
     HoverHandler {
@@ -1938,6 +1976,7 @@ PanelWindow {
       : window.openSubmenu === "background" ? backgroundRow
       : window.openSubmenu === "size" ? sizeRow
       : window.openSubmenu === "magnify" ? magnifyRow
+      : window.openSubmenu === "effect" ? effectRow
       : null
 
     visible: menu.visible && window.settingsMenu && !!row
@@ -2002,6 +2041,22 @@ PanelWindow {
           checked: !!window.dock && window.dock.iconSize === modelData[0]
           onTriggered: {
             if (window.dock) window.dock.setIconSize(modelData[0])
+            window.closeMenu()
+          }
+        }
+      }
+
+      Repeater {
+        model: [["genie", "Genie"], ["scale", "Scale"], ["off", "None"]]
+
+        delegate: DockMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "effect"
+          text: modelData[1]
+          checked: !!window.dock && window.dock.minimizeEffect === modelData[0]
+          onTriggered: {
+            if (window.dock) window.dock.setMinimizeEffect(modelData[0])
             window.closeMenu()
           }
         }

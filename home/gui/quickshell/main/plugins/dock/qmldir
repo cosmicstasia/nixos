@@ -8,3 +8,4 @@ DockMovePreview 1.0 DockMovePreview.qml
 DockWindow 1.0 DockWindow.qml
 DockService 1.0 DockService.qml
 AppGrid 1.0 AppGrid.qml
+DockGenie 1.0 DockGenie.qml
