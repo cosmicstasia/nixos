@@ -279,6 +279,11 @@ in
   # Hosts with a dGPU can override programs.steam.package in their host module.
   programs.steam.enable = true;
 
+  # Keyboard and mouse configurators: Bazecor for Dygma, Solaar for Logitech.
+  # The modules also let the logged-in user talk to the devices.
+  programs.bazecor.enable = true;
+  programs.solaar.enable = true;
+
   # Rootless Podman with a Docker-compatible CLI and DNS for container networks.
   virtualisation.podman = {
     enable = true;

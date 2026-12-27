@@ -180,6 +180,11 @@ Click the clock (or run `qs -c main ipc call calendar toggle`) for a two-pane US
 - X tiles and behaves like a normal window; press `SUPER+F` for fullscreen and `SUPER+W` to close. Relaunching it focuses the existing window instead of opening a duplicate. Sign in once on first launch; the session persists across restarts. More web apps can be added with `webapp <app-id> <url>` in `home/gui/webapps.nix`.
 - Links in X to sites outside `x.com`/`twitter.com` open in Zen through a bundled Chromium extension and native messaging host; sign-in providers stay in the app. Close and reopen the X window after updating so Chromium loads the extension.
 
+## Keyboards and Mice
+
+- **Bazecor** configures Dygma keyboards, **Solaar** Logitech devices. Both work without root; replug a device (or its receiver) once after they are first installed.
+- Solaar applies its saved settings while it runs. To have it always do so, with a tray icon, set `programs.solaar.userService.enable = true` and `window = "hide"`.
+
 ## Notion
 
 - The official Notion Linux desktop build is installed as `notion-desktop` from `pkgs/notion-desktop.nix` and appears as **Notion** in the launcher.
