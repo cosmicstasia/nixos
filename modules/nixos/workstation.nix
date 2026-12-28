@@ -396,6 +396,9 @@ in
   hardware.bluetooth.powerOnBoot = true;
   hardware.bluetooth.settings.General.Experimental = true;
 
+  # PlayStation controllers, and the interface Bluetooth input devices go through.
+  boot.kernelModules = [ "uhid" "hid_playstation" ];
+
   # Performance / storage baselines (filesystem-specific bits live in hosts).
   services.fstrim.enable = true;
   zramSwap.enable = true;
