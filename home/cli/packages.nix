@@ -106,6 +106,11 @@ in
         bun
         deno
         uv
+        rustc
+        cargo
+        clippy
+        rustfmt
+        rust-analyzer
         maven
         cmake
         clang
