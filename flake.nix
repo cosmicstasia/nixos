@@ -113,6 +113,11 @@
                       substituteInPlace src/services/polkit/agentimpl.cpp --replace-warn \
                         'if (this->queuedRequests.size() == 1) {' \
                         'if (!this->bActiveFlow.value()) {'
+                      # Only looked for NetworkManager once, at startup, so a
+                      # shell restarted while `update` had it stopped never had
+                      # Wi-Fi. The backend itself waits for it to appear.
+                      substituteInPlace src/network/qml.cpp --replace-warn \
+                        'if (nm->isAvailable()) {' 'if (nm) {'
                     '';
                   });
                   # Packages the 2026-12-26 nixpkgs cannot build. Drop each once

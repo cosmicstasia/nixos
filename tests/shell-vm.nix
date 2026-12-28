@@ -26,6 +26,7 @@ pkgs.testers.runNixOSTest {
       enable = true;
       package = system.config.programs.hyprland.package;
     };
+    networking.networkmanager.enable = true;
     security.polkit = { enable = true; enablePkexecWrapper = true; };
     services.greetd = {
       enable = true;
@@ -39,6 +40,13 @@ pkgs.testers.runNixOSTest {
     };
     environment = {
       systemPackages = [ home.home.path ];
+      etc."network-test/shell.qml".text = ''
+        import Quickshell
+        import Quickshell.Networking
+        import QtQuick
+        ShellRoot { Timer { interval: 500; repeat: true; running: true
+          onTriggered: console.warn("DEVICES", Networking.devices.values.length) } }
+      '';
       etc."hyprland-test.lua".text = ''
         hl.config({ misc = { disable_hyprland_logo = true } })
       '';
@@ -153,6 +161,16 @@ pkgs.testers.runNixOSTest {
             print(f"{call}: {before} -> {opened} -> {layers(str())}")
             assert opened > before, f"{call} did not open"
             assert layers("") == before, f"{call} did not close"
+
+    with subtest("a shell started before NetworkManager still finds it"):
+        machine.succeed("systemctl stop NetworkManager")
+        machine.succeed(user("systemd-run --user --unit=network-test -p StandardError=file:/tmp/network -p StandardOutput=file:/tmp/network quickshell -p /etc/network-test"))
+        machine.wait_until_succeeds("grep 'DEVICES 0' /tmp/network", timeout=30)
+        machine.succeed("systemctl start NetworkManager")
+        machine.wait_until_succeeds("grep 'DEVICES [1-9]' /tmp/network", timeout=30)
+        machine.succeed("systemctl restart NetworkManager")
+        machine.sleep(3)
+        machine.succeed("tail -1 /tmp/network | grep 'DEVICES [1-9]'")
 
     with subtest("no faults in the shell's log"):
         shell_log = machine.succeed("journalctl _UID=1000 -o cat | grep -E \"WARN scene|WARN qml|ERROR|TypeError|ReferenceError\" | grep -v portal || true")
