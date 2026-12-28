@@ -298,6 +298,25 @@ in
     binfmt = true;
   };
 
+  # Run ordinary Linux binaries that are not packaged for NixOS. These
+  # libraries come on top of the module's own basic set.
+  programs.nix-ld = {
+    enable = true;
+    libraries = with pkgs; [
+      stdenv.cc.cc.lib
+      libGL
+      vulkan-loader
+      libpulseaudio
+      alsa-lib
+      libxkbcommon
+      wayland
+      libx11
+      libxcursor
+      libxi
+      libxrandr
+    ];
+  };
+
   # Audio.
   services.pipewire = {
     enable = true;
