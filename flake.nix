@@ -50,7 +50,7 @@
     # with `scripts/update-tag-pins.sh`. Keep its locked nixpkgs: v1.1.0's
     # patchelf workaround does not apply to our newer nixpkgs.
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent/v1.1.0";
+      url = "github:NousResearch/hermes-agent/v1.1.2";
       inputs.home-manager.follows = "home-manager";
     };
   };
@@ -114,6 +114,41 @@
                         'if (this->queuedRequests.size() == 1) {' \
                         'if (!this->bActiveFlow.value()) {'
                     '';
+                  });
+                  # Packages the 2026-12-26 nixpkgs cannot build. Drop each once
+                  # nixpkgs has its fix; until then they do no harm.
+                  # Solaar's hid-parser asks for flit 3 but works with 4.
+                  pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+                    (_: py: {
+                      hid-parser = py.hid-parser.overridePythonAttrs (old: {
+                        postPatch = (old.postPatch or "") + ''
+                          substituteInPlace pyproject.toml \
+                            --replace-warn "flit_core >=3.2,<4" "flit_core"
+                        '';
+                      });
+                    })
+                  ];
+                  # PlatformIO pins an older marshmallow that does the same.
+                  platformio-core = prev.platformio-core.override {
+                    python3 = prev.python3 // {
+                      override = args: prev.python3.override (args // {
+                        packageOverrides = final.lib.composeExtensions (args.packageOverrides or (_: _: { })) (
+                          _: py: {
+                            marshmallow = py.marshmallow.overridePythonAttrs (old: {
+                              postPatch = (old.postPatch or "") + ''
+                                sed -i 's/flit_core *<4/flit_core/' pyproject.toml
+                              '';
+                            });
+                          }
+                        );
+                      });
+                    };
+                  };
+                  # Cargo 1.100 puts television's man page one folder deeper.
+                  television = prev.television.overrideAttrs (old: {
+                    postInstall = builtins.replaceStrings
+                      [ "linux-gnu/assets/tv.1" ] [ "linux-gnu/release/assets/tv.1" ]
+                      old.postInstall;
                   });
                   strata = final.callPackage "${strata}/package.nix" {
                     rarSupport = true;
