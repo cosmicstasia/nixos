@@ -169,7 +169,10 @@ in
   };
 
   # System-wide font and cursor so the greeter matches the desktop.
-  fonts.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+  fonts.packages = [
+    pkgs.nerd-fonts.jetbrains-mono
+    pkgs.inter
+  ];
 
   # The greeter reads the same palette and wallpaper as the desktop; theme.py
   # updates these files on each theme switch, and the defaults seed first boot.
