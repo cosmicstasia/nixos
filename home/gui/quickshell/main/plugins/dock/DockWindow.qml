@@ -824,10 +824,6 @@ PanelWindow {
         enabled: window.animateShifts && !window.dragging && nudgeMotion.running
         NumberAnimation { properties: "x,y"; duration: DockStyle.duration(200); easing.type: Easing.OutCubic }
       }
-      add: Transition {
-        enabled: nudgeMotion.running
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: DockStyle.duration(200) }
-      }
       anchors.centerIn: parent
       // Always one row. Following the count would wrap the last icon onto a
       // second one for as long as the count is ahead of the icons.
@@ -900,6 +896,12 @@ PanelWindow {
     readonly property bool hovered: visible && body.pointed === slotIndex && !window.hoverStale && !window.dragging && !window.resizing
     property bool pressed: mouse.pressed
     property alias mouse: mouse
+
+    // An app that joins fades in as the others make room. Not as the grid's own
+    // transition: the next app to join would cut it short, and at login, when
+    // they all come at once, that left their icons see-through.
+    Component.onCompleted: Qt.callLater(function() { if (slot && nudgeMotion.running) arrival.start() })
+    NumberAnimation { id: arrival; target: slot; property: "opacity"; from: 0; to: 1; duration: DockStyle.duration(200) }
 
     width: window.slotSize + (window.vertical ? window.gap : 0)
     height: window.slotSize + (window.vertical ? 0 : window.gap)
